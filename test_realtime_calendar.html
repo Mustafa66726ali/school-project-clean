@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اختبار التحديث الفوري للتقويم</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            direction: rtl;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #4e54c8;
+        }
+
+        .test-section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .test-section h3 {
+            color: #495057;
+            margin-bottom: 15px;
+        }
+
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            background: #0056b3;
+            transform: translateY(-2px);
+        }
+
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #1e7e34; }
+
+        .btn-danger { background: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+
+        .btn-warning { background: #ffc107; color: #212529; }
+        .btn-warning:hover { background: #e0a800; }
+
+        .calendar-frame {
+            width: 100%;
+            height: 600px;
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .status-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .status-card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            border-left: 4px solid;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .status-card.scheduled { border-left-color: #007bff; }
+        .status-card.today { border-left-color: #9b59b6; }
+        .status-card.ongoing { border-left-color: #ffc107; }
+        .status-card.finished { border-left-color: #28a745; }
+        .status-card.cancelled { border-left-color: #dc3545; }
+
+        .log {
+            background: #343a40;
+            color: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-calendar-check"></i> اختبار التحديث الفوري للتقويم</h1>
+            <p>اختبار شامل لوظيفة التحديث الفوري عند تعديل حالة الامتحانات</p>
+        </div>
+
+        <!-- معلومات الحالات -->
+        <div class="status-info">
+            <div class="status-card scheduled">
+                <h4><i class="fas fa-clock"></i> مجدول</h4>
+                <p>امتحانات لم تبدأ بعد</p>
+            </div>
+            <div class="status-card today">
+                <h4><i class="fas fa-calendar-day"></i> اليوم</h4>
+                <p>امتحانات مقررة اليوم</p>
+            </div>
+            <div class="status-card ongoing">
+                <h4><i class="fas fa-play-circle"></i> جاري</h4>
+                <p>امتحانات جارية حالياً</p>
+            </div>
+            <div class="status-card finished">
+                <h4><i class="fas fa-check-circle"></i> منتهي</h4>
+                <p>امتحانات انتهت</p>
+            </div>
+            <div class="status-card cancelled">
+                <h4><i class="fas fa-times-circle"></i> ملغي</h4>
+                <p>امتحانات ملغية</p>
+            </div>
+        </div>
+
+        <!-- أدوات الاختبار -->
+        <div class="test-section">
+            <h3><i class="fas fa-tools"></i> أدوات الاختبار</h3>
+            <button class="btn" onclick="openCalendar()">
+                <i class="fas fa-calendar"></i> فتح التقويم
+            </button>
+            <button class="btn btn-success" onclick="testStatusChange('مجدول')">
+                <i class="fas fa-clock"></i> تغيير إلى مجدول
+            </button>
+            <button class="btn btn-warning" onclick="testStatusChange('جاري')">
+                <i class="fas fa-play"></i> تغيير إلى جاري
+            </button>
+            <button class="btn btn-success" onclick="testStatusChange('منتهي')">
+                <i class="fas fa-check"></i> تغيير إلى منتهي
+            </button>
+            <button class="btn btn-danger" onclick="testStatusChange('ملغي')">
+                <i class="fas fa-times"></i> تغيير إلى ملغي
+            </button>
+            <button class="btn" onclick="refreshCalendar()">
+                <i class="fas fa-sync"></i> تحديث التقويم
+            </button>
+            <button class="btn" onclick="clearLog()">
+                <i class="fas fa-trash"></i> مسح السجل
+            </button>
+        </div>
+
+        <!-- التقويم المدمج -->
+        <div class="test-section">
+            <h3><i class="fas fa-calendar-alt"></i> التقويم المدمج</h3>
+            <iframe id="calendarFrame" class="calendar-frame" src="http://127.0.0.1:5000/exam/calendar"></iframe>
+        </div>
+
+        <!-- سجل الأحداث -->
+        <div class="test-section">
+            <h3><i class="fas fa-list"></i> سجل الأحداث</h3>
+            <div id="log" class="log">
+                <div>🚀 تم تحميل صفحة الاختبار - جاهز للاختبار!</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let calendarWindow = null;
+        
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString('ar-SA');
+            logDiv.innerHTML += `<div>[${timestamp}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '<div>🧹 تم مسح السجل</div>';
+        }
+
+        function openCalendar() {
+            calendarWindow = window.open('http://127.0.0.1:5000/exam/calendar', 'calendar', 'width=1200,height=800,scrollbars=yes,resizable=yes');
+            log('📅 تم فتح نافذة التقويم');
+            
+            // مراقبة إغلاق النافذة
+            const checkClosed = setInterval(() => {
+                if (calendarWindow && calendarWindow.closed) {
+                    clearInterval(checkClosed);
+                    log('❌ تم إغلاق نافذة التقويم');
+                    calendarWindow = null;
+                }
+            }, 1000);
+        }
+
+        function refreshCalendar() {
+            const iframe = document.getElementById('calendarFrame');
+            iframe.src = iframe.src;
+            log('🔄 تم تحديث التقويم المدمج');
+        }
+
+        async function testStatusChange(newStatus) {
+            try {
+                log(`⏳ جاري تغيير حالة الامتحان إلى: ${newStatus}`);
+                
+                const response = await fetch('http://127.0.0.1:5000/exam/update_status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        exam_id: 1, // امتحان الرياضيات
+                        status: newStatus
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    log(`✅ تم تغيير الحالة بنجاح إلى: ${newStatus}`);
+                    
+                    // تحديث التقويم المدمج
+                    setTimeout(() => {
+                        refreshCalendar();
+                        log('🔄 تم تحديث التقويم المدمج تلقائياً');
+                    }, 1000);
+                    
+                    // إشعار النافذة المفتوحة
+                    if (calendarWindow && !calendarWindow.closed) {
+                        calendarWindow.postMessage({
+                            type: 'EXAM_UPDATED',
+                            action: 'refresh_calendar',
+                            status: newStatus
+                        }, '*');
+                        log('📢 تم إرسال إشعار للنافذة المفتوحة');
+                    }
+                } else {
+                    log(`❌ خطأ في تغيير الحالة: ${data.message || 'خطأ غير معروف'}`);
+                }
+            } catch (error) {
+                log(`💥 خطأ في الاتصال: ${error.message}`);
+            }
+        }
+
+        // مراقبة الرسائل من النوافذ الأخرى
+        window.addEventListener('message', function(event) {
+            if (event.data.type === 'EXAM_UPDATED') {
+                log(`📨 تم استقبال إشعار تحديث: ${event.data.action}`);
+                refreshCalendar();
+            }
+        });
+
+        // مراقبة تغييرات localStorage
+        window.addEventListener('storage', function(event) {
+            if (event.key === 'examUpdated') {
+                log('💾 تم استقبال إشعار من localStorage');
+                refreshCalendar();
+            }
+        });
+
+        // رسالة ترحيب
+        setTimeout(() => {
+            log('🎯 نصائح الاختبار:');
+            log('1️⃣ افتح التقويم في نافذة منفصلة');
+            log('2️⃣ انقر على امتحان لفتح صفحة التعديل');
+            log('3️⃣ غير الحالة واحفظ');
+            log('4️⃣ راقب التحديث الفوري في التقويم');
+            log('✨ جاهز للاختبار!');
+        }, 2000);
+    </script>
+</body>
+</html>

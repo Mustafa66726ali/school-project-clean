@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-5">
+    <h2 class="mb-4 text-center">جدول الطلاب والمبالغ المدفوعة (بالآلاف)</h2>
+    <table class="table table-striped table-bordered text-center">
+        <thead class="thead-dark">
+            <tr>
+                <th>الرقم</th>
+                <th>اسم الطالب</th>
+                <th>إجمالي المدفوع (ألف جنيه)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for student in students %}
+            <tr>
+                <td>{{ student.id }}</td>
+                <td>{{ student.name }}</td>
+                <td>{{ ((student.paid_amount or 0) / 1000) | int }} ألف جنيه</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

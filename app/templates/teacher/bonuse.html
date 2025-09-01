@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% block title %}حوافز المدرّس{% endblock %}
+{% block header %}حوافز المدرّس{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <style>
+    .teacher-bon { --pri:#4e54c8; --pri2:#6c72ff; --card-bg:#ffffff; --card-br:#e5e7eb; --muted:#6b7280; --soft:#f8fafc; }
+    .teacher-bon .wrap { display:flex; flex-direction:column; gap:12px; }
+    .teacher-bon .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; padding:12px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .teacher-bon .topbar .left { display:flex; gap:8px; align-items:center; }
+    .teacher-bon .icon { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; border:1px solid var(--card-br); background:#fff; color:var(--pri); text-decoration:none; transition:all .2s ease; }
+    .teacher-bon .icon:hover { background:#f5f6ff; color:#333; border-color:#dfe3ff; }
+    .teacher-bon .title { font-weight:800; font-size:18px; color:var(--pri); margin:0; }
+
+    .teacher-bon .filters { background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; padding:12px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .teacher-bon .filters form { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+    @media (max-width: 992px){ .teacher-bon .filters form { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 640px){ .teacher-bon .filters form { grid-template-columns: 1fr 1fr; } }
+    .teacher-bon .filters label { font-size:12px; color:#374151; margin-bottom:4px; display:block; }
+    .teacher-bon .filters input { width:100%; height:36px; padding:6px 8px; border:1px solid var(--card-br); border-radius:8px; font-size:14px; background:#fff; }
+    .teacher-bon .filters .actions { display:flex; gap:8px; align-items:end; }
+    .teacher-bon .btn { height:36px; padding:0 12px; border-radius:8px; border:1px solid transparent; background:linear-gradient(90deg, var(--pri), var(--pri2)); color:#fff; font-weight:700; cursor:pointer; box-shadow:0 2px 6px rgba(78,84,200,0.2); }
+    .teacher-bon .btn.secondary { background:#fff; color:var(--pri); border:1px solid #c7c9f7; box-shadow:none; }
+
+    .teacher-bon .card { background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .teacher-bon .card-h { padding:10px 12px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; }
+    .teacher-bon .card-b { padding:12px; }
+
+    .teacher-bon table { width:100%; border-collapse:separate; border-spacing:0; }
+    .teacher-bon thead th { text-align:right; font-weight:800; color:#111827; padding:10px 8px; background:var(--soft); border-bottom:1px solid var(--card-br); }
+    .teacher-bon tbody td { padding:10px 8px; border-bottom:1px solid #f1f5f9; color:#111827; }
+    .teacher-bon tbody tr:hover { background:#fafbff; }
+    .teacher-bon .row-actions { display:flex; gap:8px; }
+
+    .teacher-bon .chart-card { background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; padding:12px; box-shadow:0 2px 6px rgba(0,0,0,0.04); position:relative; height:260px; }
+    #bonusesChart { width: 100% !important; height: 100% !important; display: block; }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="teacher-bon">
+  <div class="wrap">
+    <header class="topbar">
+      <div class="left">
+        <a class="icon" href="{{ url_for('teacher_portal.accounting') }}" title="رجوع إلى محفظة المدرّس"><i class="fas fa-wallet"></i></a>
+        <a class="icon" href="{{ url_for('teacher_portal.dashboard') }}" title="لوحة التحكم"><i class="fas fa-home"></i></a>
+        <h3 class="title">حوافز المدرّس</h3>
+      </div>
+    </header>
+
+    <section class="filters">
+      <form method="get" action="{{ url_for('teacher_portal.bonuses') }}">
+        <div>
+          <label>الشهر</label>
+          <input type="month" name="month" value="{{ filters.month }}" />
+        </div>
+        <div>
+          <label>من تاريخ</label>
+          <input type="date" name="start_date" value="{{ filters.start_date }}" />
+        </div>
+        <div>
+          <label>إلى تاريخ</label>
+          <input type="date" name="end_date" value="{{ filters.end_date }}" />
+        </div>
+        <div class="actions">
+          <button class="btn" type="submit">تطبيق</button>
+          <a class="btn secondary" href="{{ url_for('teacher_portal.bonuses') }}">إعادة تعيين</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-h">
+        <h4 style="margin:0; font-weight:800;">قائمة الحوافز</h4>
+      </div>
+      <div class="card-b">
+        <div style="overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>رقم الحافز</th>
+                <th>المبلغ</th>
+                <th>السبب</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in bonuses %}
+              <tr>
+                <td>#{{ b.id }}</td>
+                <td><b>{{ '%.0f'|format(b.amount or 0) }}</b></td>
+                <td>{{ b.reason or '-' }}</td>
+                <td>{{ b.bonus_date.strftime('%Y-%m-%d') if b.bonus_date else '-' }}</td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="4" style="text-align:center; color: var(--muted);">لا توجد حوافز مطابقة للفلتر الحالي</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="chart-card">
+      <h4 style="margin:0 0 10px 0; font-weight:800;">حوافز الأشهر (بيانات سنوية)</h4>
+      <canvas id="bonusesChart"></canvas>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    (function(){
+      var el = document.getElementById('bonusesChart');
+      if(!el) return;
+      var labels = {{ chart_labels|tojson }};
+      var values = {{ chart_values|tojson }};
+      var maxY = 0;
+      for (var i=0;i<values.length;i++){ if(values[i] > maxY) maxY = values[i]; }
+      var paddedMax = maxY > 0 ? Math.ceil(maxY * 1.1) : 10;
+      var ctx = el.getContext('2d');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'إجمالي الحوافز',
+            data: values,
+            backgroundColor: 'rgba(108, 114, 255, 0.25)',
+            borderColor: 'rgba(108, 114, 255, 1)',
+            borderWidth: 1,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          animation: false,
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, suggestedMax: paddedMax }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: function(ctx){ return ' ' + (ctx.parsed.y||0).toLocaleString(); } } }
+          }
+        }
+      });
+    })();
+  </script>
+{% endblock %}

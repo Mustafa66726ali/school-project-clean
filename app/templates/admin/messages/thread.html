@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>محادثة مع {{ teacher_user.full_name or teacher_user.username }}</title>
+  <link rel="icon" href="/static/school-icon.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body{margin:0; font-family:'Cairo', Arial, sans-serif; background:#f0f2ff;}
+    .layout{display:flex; min-height:100vh;}
+    .sidebar{width:320px; background:#ffffff; border-left:1px solid #eef1ff; padding:18px 14px; color:#4b5563;}
+    .back{display:inline-flex; align-items:center; gap:8px; color:#4e54c8; text-decoration:none; background:#f5f7ff; padding:8px 12px; border-radius:10px; border:1px solid #e7eaff}
+    .contact{margin-top:16px; display:flex; align-items:center; gap:12px;}
+    .avatar{width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg,#3b82f6,#06b6d4); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700;}
+    .c-name{color:#111827; font-weight:700;}
+    .c-mail a{color:#6b7280; text-decoration:none;}
+    .content{flex:1; display:flex; flex-direction:column;}
+    .header{display:flex; justify-content:space-between; align-items:center; padding:12px 18px; color:#1f2937; border-bottom:1px solid #eef1ff; background:linear-gradient(180deg, rgba(78,84,200,.08), rgba(255,255,255,0))}
+    .topbar{ display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid #eef1ff; background:#fff; position:sticky; top:0; z-index:5; }
+    .topbar .back-btn{ display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; border:1px solid #e7eaff; background:#f5f7ff; color:#4e54c8; text-decoration:none; }
+    .topbar .title{ display:flex; flex-direction:column; }
+    .topbar .name{ font-weight:800; color:#111827; }
+    .status{ display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#6b7280; }
+    .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+    .dot.green{ background:#10b981; }
+    .dot.red{ background:#ef4444; }
+    .chat{padding:20px; padding-bottom:120px; background:#ffffff; border:1px solid #eef1ff; border-radius:16px; margin:16px; box-shadow:0 6px 18px rgba(0,0,0,.06); overflow:visible;}
+    .msg{display:flex; margin:10px 0;}
+    .msg.mine{justify-content:flex-end;}
+    .bubble{max-width:70%; padding:10px 12px; border-radius:14px; line-height:1.8; color:#1f2937; border:1px solid #e7eaff; background:#f7f9ff;}
+    .mine .bubble{background:#4e54c8; color:#fff; border-color:transparent;}
+    .other .bubble{background:#f7f9ff;}
+    .meta{font-size:11px; color:#6b7280; margin-bottom:6px; display:flex; align-items:center; gap:8px}
+    .state-ic{ display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:999px; font-size:11px; line-height:1; border:1px solid transparent; }
+    .ic-read{ background:#ecfdf5; color:#065f46; border-color:#a7f3d0; }
+    .ic-delivered{ background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }
+    .ic-failed{ background:#fff1f2; color:#b91c1c; border-color:#fecdd3; }
+    .attachments img{max-width:220px; border-radius:10px; display:block; margin-top:8px; box-shadow:0 4px 12px rgba(0,0,0,.08)}
+    .attachments a.pdf{display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:6px 10px; border-radius:8px; background:#fff3e0; color:#6d4c41; text-decoration:none; border:1px solid #ffe0b2}
+    .props-toggle{ margin-inline-start:auto; color:#6b7280; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+    .props{ display:none; margin-top:8px; padding:8px; border-radius:10px; background:#f9fafb; border:1px solid #eef1ff; color:#374151; }
+    .mine .props{ background:#eef2ff; }
+    .props dl{ display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:0; }
+    .props dt{ color:#6b7280; font-size:12px; }
+    .props dd{ margin:0; font-size:12px; }
+    .composer{position:sticky; bottom:0; z-index:5; padding:12px; border-top:1px solid #eef1ff; background:#ffffff;}
+    .composer form{display:flex; gap:10px;}
+    textarea{flex:1; resize:vertical; min-height:46px; max-height:160px; border-radius:12px; border:1px solid #e7eaff; background:#ffffff; color:#111827; padding:10px 12px}
+    .btn{background:#4e54c8; color:#fff; border:none; padding:10px 14px; border-radius:10px; cursor:pointer}
+    .btn.attach{background:#f5f7ff; color:#4b5563; border:1px solid #e7eaff}
+    /* زر عائم للإرسال على الهاتف */
+    .fab-send{ position: fixed; inset-inline-end: 16px; inset-block-end: 88px; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: linear-gradient(135deg, #4e54c8, #8f94fb); box-shadow: 0 6px 16px rgba(0,0,0,.25); display:none; align-items:center; justify-content:center; z-index: 1000; }
+    .fab-send i{ font-size: 18px; }
+    @media (max-width: 600px){ .fab-send{ display:flex; } }
+    /* تحسين الاستجابة للهاتف */
+    @media (max-width: 900px){
+      .layout{flex-direction:column;}
+      .sidebar{width:100%; border-left:none; border-bottom:1px solid #eef1ff;}
+      .chat{margin:12px; border-radius:12px;}
+    }
+    @media (max-width: 600px){
+      .chat{margin:8px; padding:14px;}
+      .bubble{max-width:88%;}
+      .composer form{flex-direction:column;}
+      .btn{width:100%;}
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="back" href="{{ url_for('admin.messages_inbox') }}"><i class="fas fa-angle-right"></i> الوارد</a>
+      <div class="contact">
+        <div class="avatar">{{ (teacher_user.full_name or teacher_user.username)[:2] }}</div>
+        <div>
+          <div class="c-name">
+            {% if teacher_id %}
+              <a href="{{ url_for('teacher.view', id=teacher_id) }}" style="color:#111827; text-decoration:none;">{{ teacher_user.full_name or teacher_user.username }}</a>
+            {% else %}
+              {{ teacher_user.full_name or teacher_user.username }}
+            {% endif %}
+          </div>
+          <div class="c-mail"><a href="mailto:{{ teacher_user.email }}">{{ teacher_user.email }}</a></div>
+        </div>
+      </div>
+    </aside>
+    <section class="content">
+      <div class="topbar">
+        <a class="back-btn" href="{{ url_for('admin.messages_inbox') }}" title="رجوع" aria-label="رجوع"><i class="fas fa-arrow-right"></i></a>
+        <div class="title">
+          <div class="name">
+            {% if teacher_id %}
+              <a href="{{ url_for('teacher.view', id=teacher_id) }}" style="color:#111827; text-decoration:none;">{{ teacher_user.full_name or teacher_user.username }}</a>
+            {% else %}
+              {{ teacher_user.full_name or teacher_user.username }}
+            {% endif %}
+          </div>
+          <div class="status" id="contact-status"><span class="dot red"></span> جارِ التحميل...</div>
+        </div>
+      </div>
+      <div class="chat" id="chat">
+        {% if messages %}
+          {% for m in messages %}
+            {% set mine = (m.sender_user_id == current_user.id) %}
+            <div class="msg {{ 'mine' if mine else 'other' }}">
+              <div class="bubble">
+                <div class="meta">
+                  <strong>{{ 'أنا' if mine else (teacher_user.full_name or teacher_user.username) }}</strong>
+                  <span>· {{ m.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                  {% if mine %}
+                    {% if m.delivery_failed %}
+                      <span class="state-ic ic-failed" title="لم تُسلَّم"><i class="fas fa-times"></i></span>
+                    {% elif m.is_read %}
+                      <span class="state-ic ic-read" title="تمت القراءة من المعلّم"><i class="fas fa-check-double"></i></span>
+                    {% elif m.is_read is not none %}
+                      <span class="state-ic ic-delivered" title="وُصلت ولم تُقرأ من المعلّم"><i class="fas fa-check"></i></span>
+                    {% endif %}
+                  {% else %}
+                    {% if m.is_read is sameas(false) %}
+                      <span class="state-ic ic-failed" title="غير مفتوحة من المدير"><i class="fas fa-times"></i></span>
+                    {% endif %}
+                  {% endif %}
+                  <span class="props-toggle" data-toggle="props" data-id="{{ m.id }}"><i class="fas fa-info-circle"></i> خصائص</span>
+                  <span style="margin-inline-start:auto; display:inline-flex; gap:8px; align-items:center">
+                    <button class="btn-like" data-action="like" data-id="{{ m.id }}" title="إعجاب" style="background:#f5f7ff; border:1px solid #e7eaff; color:#4e54c8; padding:6px 10px; border-radius:8px; cursor:pointer"><i class="fas fa-thumbs-up"></i></button>
+                  </span>
+                </div>
+                {% set body = m.body or '' %}
+                {# حذف أي أسطر تبدأ بـ ATTACHMENT: حتى لا يظهر المسار داخل النص #}
+                {% set clean_lines = [] %}
+                {% for ln in body.split('\n') %}
+                  {% if not ln.startswith('ATTACHMENT: ') %}
+                    {% set _ = clean_lines.append(ln) %}
+                  {% endif %}
+                {% endfor %}
+                <div style="white-space: pre-wrap;">{{ clean_lines|join('\n') }}</div>
+                <div class="props" id="props-{{ m.id }}">
+                  <dl>
+                    <dt>معرّف:</dt><dd>{{ m.id }}</dd>
+                    <dt>المرسل:</dt><dd>{{ 'أنا' if mine else 'المعلّم' }}</dd>
+                    <dt>أُرسلت في:</dt><dd>{{ m.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</dd>
+                    <dt>حالة القراءة:</dt><dd>{{ 'مقروءة' if m.is_read else 'غير مقروءة' }}</dd>
+                    <dt>وقت القراءة:</dt><dd>{{ m.read_at.strftime('%Y-%m-%d %H:%M:%S') if m.read_at else '-' }}</dd>
+                    <dt>عدد المرفقات:</dt><dd>{{ (m.attachments|length) if m.attachments else 0 }}</dd>
+                  </dl>
+                </div>
+                {% set body = m.body or '' %}
+                <div class="attachments">
+                {% for ln in body.split('\n') %}
+                  {% if ln.startswith('ATTACHMENT: ') %}
+                    {% set url = ln.replace('ATTACHMENT: ','').strip() %}
+                    {% if url.endswith('.pdf') %}
+                      <a class="pdf" href="{{ url }}" target="_blank"><i class="fas fa-file-pdf"></i> فتح PDF</a>
+                    {% else %}
+                      <a href="{{ url }}" target="_blank"><img src="{{ url }}" alt="مرفق"></a>
+                    {% endif %}
+                  {% endif %}
+                {% endfor %}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div style="color:#94a3b8">لا توجد رسائل بعد.</div>
+        {% endif %}
+      </div>
+      <div class="composer">
+        <form method="post" enctype="multipart/form-data">
+          <textarea name="body" placeholder="اكتب ردك..." required></textarea>
+          <label class="btn attach" title="إضافة مرفق">
+            <i class="fas fa-paperclip"></i>
+            <input type="file" name="attachment" accept="image/*,.pdf" style="display:none">
+          </label>
+          <button class="btn" title="إرسال"><i class="fas fa-paper-plane"></i> إرسال</button>
+        </form>
+      </div>
+    </section>
+  </div>
+  <!-- زر عائم للإرسال على الهاتف -->
+  <button type="button" class="fab-send" id="fab-send-admin" title="إرسال" aria-label="إرسال"><i class="fas fa-paper-plane"></i></button>
+  {% set last_teacher_iso = '' %}
+  {% if messages %}
+    {% for m in messages %}
+      {% if m.sender_user_id == teacher_user.id %}
+        {% set last_teacher_iso = m.created_at.isoformat() %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  <script>
+    // تمرير للأسفل تلقائياً عند الفتح
+    const chat = document.getElementById('chat');
+    if(chat) { chat.scrollTop = chat.scrollHeight; }
+
+    // استطلاع دوري للرسائل الجديدة
+    // ضبط آخر طابع زمني من آخر رسالة معروضة لمنع التكرار في أول استطلاع
+    let latestTs = "{{ messages[-1].created_at.isoformat() if messages else '' }}" || null;
+
+    function nearBottom(){
+      if(!chat) return true;
+      const threshold = 120; // بكسلات
+      return (chat.scrollHeight - chat.scrollTop - chat.clientHeight) < threshold;
+    }
+
+    function fmt(ts){
+      try { return ts.replace('T',' ').slice(0,16); } catch(e){ return ts; }
+    }
+
+    function appendMessages(list){
+      if(!chat || !Array.isArray(list) || !list.length) return;
+      const stick = nearBottom();
+      list.forEach(m => {
+        const msg = document.createElement('div');
+        msg.className = 'msg ' + (m.mine ? 'mine' : 'other');
+        msg.innerHTML = `
+          <div class="bubble">
+             <div class="meta">
+               <strong>${m.mine ? 'أنا' : '{{ (teacher_user.full_name or teacher_user.username)|e }}'}</strong>
+               <span>· ${fmt(m.created_at)}</span>
+               ${m.mine ? (
+                 (m.delivery_failed === true || m.status === 'failed')
+                   ? '<span class="state-ic ic-failed" title="لم تُسلَّم"><i class="fas fa-times"></i></span>'
+                   : (m.is_read === true
+                       ? '<span class="state-ic ic-read" title="تمت القراءة"><i class="fas fa-check-double"></i></span>'
+                       : (typeof m.is_read === 'boolean'
+                           ? '<span class="state-ic ic-delivered" title="وُصلت ولم تُقرأ"><i class="fas fa-check"></i></span>'
+                           : ''))
+               ) : (
+                 (m.is_read === false ? '<span class="state-ic ic-failed" title="رسالة غير مفتوحة"><i class="fas fa-times"></i></span>' : '')
+               )}
+               <span class="props-toggle" data-toggle="props" data-id="${m.id}"><i class="fas fa-info-circle"></i> خصائص</span>
+               <span style="margin-inline-start:auto; display:inline-flex; gap:8px; align-items:center">
+                 <button class="btn-like" data-action="like" data-id="${m.id}" title="إعجاب" style="background:#f5f7ff; border:1px solid #e7eaff; color:#4e54c8; padding:6px 10px; border-radius:8px; cursor:pointer"><i class="fas fa-thumbs-up"></i></button>
+               </span>
+            </div>
+            <div style="white-space: pre-wrap;">${(m.body||'').replace('ATTACHMENT: ','')}</div>
+            <div class="props" id="props-${m.id}">
+              <dl>
+                <dt>معرّف:</dt><dd>${m.id ?? '-'}</dd>
+                <dt>المرسل:</dt><dd>${m.mine ? 'أنا' : '{{ (teacher_user.full_name or teacher_user.username)|e }}'}</dd>
+                <dt>أُرسلت في:</dt><dd>${fmt(m.created_at)}</dd>
+                <dt>حالة القراءة:</dt><dd>${m.is_read === true ? 'مقروءة' : (m.is_read === false ? 'غير مقروءة' : '-')}</dd>
+                <dt>وقت القراءة:</dt><dd>${m.read_at ? fmt(m.read_at) : '-'}</dd>
+                <dt>عدد المرفقات:</dt><dd>${Array.isArray(m.attachments) ? m.attachments.length : 0}</dd>
+              </dl>
+            </div>
+            <div class="attachments">
+              ${(m.attachments||[]).map(url => url.endsWith('.pdf')
+                ? `<a class=\"pdf\" href=\"${url}\" target=\"_blank\"><i class=\"fas fa-file-pdf\"></i> فتح PDF</a>`
+                : `<a href=\"${url}\" target=\"_blank\"><img src=\"${url}\" alt=\"مرفق\"></a>`
+              ).join('')}
+            </div>
+          </div>`;
+        chat.appendChild(msg);
+        // تحديث آخر نشاط للمدرّس عند ورود رسالة منه
+        if(!m.mine && m.created_at){ lastTeacherISO = m.created_at; updateStatusUI(); }
+      });
+      if(stick) chat.scrollTop = chat.scrollHeight;
+    }
+
+    // تبديل إظهار/إخفاء خصائص الرسالة عبر التفويض
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-toggle="props"]');
+      if(!t) return;
+      const id = t.getAttribute('data-id');
+      if(!id) return;
+      const el = document.getElementById('props-' + id);
+      if(!el) return;
+      el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+    });
+
+    // تعامل مع أزرار الإعجاب والحذف عبر التفويض
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if(!btn) return;
+      const id = btn.getAttribute('data-id');
+      const action = btn.getAttribute('data-action');
+      if(!id || !action) return;
+      if(action === 'like'){
+        try{
+          const res = await fetch(`{{ url_for('admin.api_like_message_admin', message_id=0) }}`.replace('0', id), {method:'POST'});
+          if(!res.ok){ return; }
+          // سيتم ظهور رسالة الإعجاب عبر الاستطلاع لاحقًا
+        }catch(err){ /* تجاهل */ }
+      }
+    });
+
+    // قائمة حذف بالضغط المطوّل (لرسائلي فقط): "حذف من الجميع"
+    let lpTimer = null;
+    let startPos = {x:0, y:0};
+    function showDeleteMenu(x, y, msgId){
+      // إزالة أي قائمة سابقة
+      const old = document.getElementById('ctx-del-menu');
+      if(old) old.remove();
+      const menu = document.createElement('div');
+      menu.id = 'ctx-del-menu';
+      menu.style.position = 'fixed';
+      menu.style.insetInlineStart = x + 'px';
+      menu.style.insetBlockStart = y + 'px';
+      menu.style.background = '#ffffff';
+      menu.style.border = '1px solid #e5e7eb';
+      menu.style.boxShadow = '0 8px 20px rgba(0,0,0,.12)';
+      menu.style.borderRadius = '10px';
+      menu.style.padding = '8px';
+      menu.style.zIndex = '2000';
+      menu.dir = 'rtl';
+      menu.innerHTML = `
+        <button id="ctx-del-all" style="display:block; width:100%; text-align:start; background:#fff1f2; border:1px solid #fecdd3; color:#b91c1c; padding:8px 10px; border-radius:8px; cursor:pointer">
+          <i class="fas fa-trash"></i> حذف من الجميع
+        </button>
+      `;
+      document.body.appendChild(menu);
+      const close = () => { if(menu) menu.remove(); document.removeEventListener('click', close, {capture:true}); };
+      setTimeout(()=> document.addEventListener('click', close, {capture:true, once:true}), 0);
+      document.getElementById('ctx-del-all').addEventListener('click', async () => {
+        try{
+          const res = await fetch(`{{ url_for('admin.api_delete_message_admin', message_id=0) }}`.replace('0', msgId), {method:'POST'});
+          if(res.ok){
+            const el = document.querySelector(`.msg.mine [data-toggle="props"][data-id="${msgId}"]`);
+            const wrap = el ? el.closest('.msg') : null;
+            if(wrap) wrap.remove();
+          }
+        }catch(e){}
+        close();
+      });
+    }
+    function bindLongPress(container){
+      if(!container) return;
+      container.addEventListener('mousedown', (ev) => {
+        const msgEl = ev.target.closest('.msg.mine');
+        if(!msgEl) return;
+        const idHolder = msgEl.querySelector('[data-toggle="props"]');
+        const msgId = idHolder ? idHolder.getAttribute('data-id') : null;
+        if(!msgId) return;
+        startPos = {x: ev.clientX, y: ev.clientY};
+        lpTimer = setTimeout(()=> showDeleteMenu(startPos.x, startPos.y, msgId), 600);
+      });
+      ['mouseup','mouseleave'].forEach(evt => container.addEventListener(evt, ()=>{ if(lpTimer){ clearTimeout(lpTimer); lpTimer=null; } }));
+      // لمس للأجهزة اللمسية
+      container.addEventListener('touchstart', (ev) => {
+        const t = ev.touches[0];
+        const msgEl = ev.target.closest('.msg.mine');
+        if(!msgEl) return;
+        const idHolder = msgEl.querySelector('[data-toggle="props"]');
+        const msgId = idHolder ? idHolder.getAttribute('data-id') : null;
+        if(!msgId) return;
+        startPos = {x: t.clientX, y: t.clientY};
+        lpTimer = setTimeout(()=> showDeleteMenu(startPos.x, startPos.y, msgId), 600);
+      }, {passive:true});
+      ['touchend','touchcancel'].forEach(evt => container.addEventListener(evt, ()=>{ if(lpTimer){ clearTimeout(lpTimer); lpTimer=null; } }));
+    }
+    bindLongPress(chat);
+
+    async function poll(){
+      try{
+        const url = new URL(`{{ url_for('admin.api_messages_thread', teacher_user_id=teacher_user.id) }}`, window.location.origin);
+        if(latestTs) url.searchParams.set('since', latestTs);
+        const res = await fetch(url);
+        if(!res.ok) return;
+        const data = await res.json();
+        if(Array.isArray(data.messages) && data.messages.length){
+          appendMessages(data.messages);
+        }
+        if(data.latest) latestTs = data.latest;
+      }catch(e){ /* تجاهل مؤقت */ }
+    }
+
+    // بدء الاستطلاع
+    setInterval(poll, 4000);
+    // تشغيل أولي بعد تحميل الصفحة بقليل لضمان التقاط أي رسائل متأخرة
+    setTimeout(poll, 1200);
+
+    // زر عائم: إرسال النموذج على الهاتف
+    const fabAdmin = document.getElementById('fab-send-admin');
+    const formAdmin = document.querySelector('.composer form');
+    if(fabAdmin && formAdmin){
+      fabAdmin.addEventListener('click', ()=>{
+        if (typeof formAdmin.requestSubmit === 'function') formAdmin.requestSubmit(); else formAdmin.submit();
+      });
+    }
+
+    // تحضير طابع آخر نشاط للمدرّس من الرسائل الحالية (يتم حقنه من Jinja كسلسلة)
+    let lastTeacherISO = "{{ last_teacher_iso }}";
+
+    function relTime(arISO){
+      if(!arISO) return '';
+      try{
+        const t = new Date(arISO);
+        const now = new Date();
+        const diffMs = now - t;
+        const mins = Math.floor(diffMs/60000);
+        if(mins <= 2) return 'متصل الآن';
+        if(mins < 60) return `آخر نشاط منذ ${mins} دقيقة`;
+        const hours = Math.floor(mins/60);
+        if(hours < 24) return `آخر نشاط منذ ${hours} ساعة`;
+        const days = Math.floor(hours/24);
+        return `آخر نشاط منذ ${days} يوم`;
+      }catch(e){ return ''; }
+    }
+
+    function updateStatusUI(){
+      const el = document.getElementById('contact-status');
+      if(!el){ return; }
+      const txt = relTime(lastTeacherISO);
+      if(!lastTeacherISO || txt === ''){
+        el.innerHTML = '<span class="dot red"></span> غير متوفر';
+        return;
+      }
+      if(txt === 'متصل الآن'){
+        el.innerHTML = '<span class="dot green"></span> متصل الآن';
+      } else {
+        el.innerHTML = `<span class="dot red"></span> ${txt}`;
+      }
+    }
+    updateStatusUI();
+    setInterval(updateStatusUI, 60000);
+  </script>
+</body>
+</html>

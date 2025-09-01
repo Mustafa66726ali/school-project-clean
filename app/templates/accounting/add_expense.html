@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>صرف مبلغ - نظام إدارة المدرسة</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            font-family: 'Tajawal', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+        
+        .expense-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border: none;
+        }
+        
+        .card-header h2 {
+            margin: 0;
+            font-weight: 700;
+            font-size: 2rem;
+        }
+        
+        .card-header .subtitle {
+            margin-top: 10px;
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+        
+        .card-body {
+            padding: 40px;
+        }
+        
+        .form-group {
+            margin-bottom: 25px;
+        }
+        
+        .form-label {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 8px;
+            display: block;
+            font-size: 1.1rem;
+        }
+        
+        .form-control, .form-select {
+            border: 2px solid #e8ecef;
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: #e74c3c;
+            box-shadow: 0 0 0 0.2rem rgba(231, 76, 60, 0.25);
+            background: white;
+        }
+        
+        .input-group-text {
+            background: #e74c3c;
+            color: white;
+            border: 2px solid #e74c3c;
+            border-radius: 12px 0 0 12px;
+        }
+        
+        .input-group .form-control {
+            border-radius: 0 12px 12px 0;
+            border-left: none;
+        }
+        
+        .btn-expense {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+        }
+        
+        .btn-expense:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(46, 204, 113, 0.4);
+            color: white;
+        }
+        
+        .btn-cancel {
+            background: linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%);
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(149, 165, 166, 0.3);
+        }
+        
+        .btn-cancel:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(149, 165, 166, 0.4);
+            color: white;
+        }
+        
+        .required {
+            color: #e74c3c;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+        }
+        
+        @media (max-width: 768px) {
+            .form-row {
+                flex-direction: column;
+                gap: 0;
+            }
+            
+            .card-body {
+                padding: 20px;
+            }
+            
+            .card-header {
+                padding: 20px;
+            }
+            
+            .card-header h2 {
+                font-size: 1.5rem;
+            }
+        }
+        
+        .success-animation {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .success-icon {
+            font-size: 4rem;
+            color: #27ae60;
+            margin-bottom: 20px;
+            animation: bounce 1s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateY(0);
+            }
+            40% {
+                transform: translateY(-10px);
+            }
+            60% {
+                transform: translateY(-5px);
+            }
+        }
+        
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .spinner-border {
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="expense-card">
+            <!-- Header -->
+            <div class="card-header">
+                <h2><i class="fas fa-money-bill-wave me-3"></i>صرف مبلغ</h2>
+                <div class="subtitle">إضافة مصروف جديد للنظام المالي</div>
+            </div>
+            
+            <!-- Form Body -->
+            <div class="card-body" id="expenseForm">
+                <form id="addExpenseForm">
+                    <!-- الصف الأول: اسم المصروف ونوع المصروف -->
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="expenseName" class="form-label">
+                                <i class="fas fa-tag me-2"></i>اسم المصروف <span class="required">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="expenseName" name="expense_name" 
+                                   placeholder="أدخل اسم المصروف" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="expenseType" class="form-label">
+                                <i class="fas fa-list me-2"></i>نوع المصروف <span class="required">*</span>
+                            </label>
+                            <select class="form-select" id="expenseType" name="expense_type" required>
+                                <option value="">اختر نوع المصروف</option>
+                                <option value="وجبات">وجبات</option>
+                                <option value="قرطاسية">قرطاسية</option>
+                                <option value="فعاليات">فعاليات</option>
+                                <option value="تشغيلية">تشغيلية</option>
+                                <option value="زكاة">زكاة</option>
+                                <option value="ضرائب">ضرائب</option>
+                                <option value="صيانة">صيانة</option>
+                                <option value="تبرعات">تبرعات</option>
+                                <option value="جوائز">جوائز</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- الصف الثاني: المبلغ واسم المستلم -->
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="amount" class="form-label">
+                                <i class="fas fa-dollar-sign me-2"></i>المبلغ (بالآلاف) <span class="required">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">ألف ر.س</span>
+                                <input type="number" class="form-control" id="amount" name="amount" 
+                                       placeholder="50" step="0.01" min="0" required>
+                            </div>
+                            <div class="form-text text-muted mt-1">
+                                <i class="fas fa-info-circle me-1"></i>
+                                مثال: إدخال 50 يعني 50,000 جنيه
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="recipient" class="form-label">
+                                <i class="fas fa-user me-2"></i>اسم المستلم <span class="required">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="recipient" name="recipient" 
+                                   placeholder="أدخل اسم المستلم" required>
+                        </div>
+                    </div>
+                    
+                    <!-- السبب -->
+                    <div class="form-group">
+                        <label for="reason" class="form-label">
+                            <i class="fas fa-question-circle me-2"></i>السبب <span class="required">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="reason" name="reason" 
+                               placeholder="أدخل سبب الصرف" required>
+                    </div>
+                    
+                    <!-- الملاحظات -->
+                    <div class="form-group">
+                        <label for="notes" class="form-label">
+                            <i class="fas fa-sticky-note me-2"></i>ملاحظات
+                        </label>
+                        <textarea class="form-control" id="notes" name="notes" rows="4" 
+                                  placeholder="أدخل أي ملاحظات إضافية (اختياري)"></textarea>
+                    </div>
+                    
+                    <!-- الأزرار -->
+                    <div class="d-flex justify-content-between mt-4">
+                        <button type="button" class="btn btn-cancel" id="cancelBtn">
+                            <i class="fas fa-times me-2"></i>إلغاء
+                        </button>
+                        <button type="submit" class="btn btn-expense" id="submitBtn">
+                            <i class="fas fa-check me-2"></i>صرف المبلغ
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Loading Spinner -->
+            <div class="loading-spinner" id="loadingSpinner">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">جاري التحميل...</span>
+                </div>
+                <div class="mt-3">جاري حفظ المصروف...</div>
+            </div>
+            
+            <!-- Success Animation -->
+            <div class="success-animation" id="successAnimation">
+                <div class="success-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <h3 class="text-success">تم صرف المبلغ بنجاح!</h3>
+                <p class="text-muted">سيتم توجيهك إلى صفحة المصروفات خلال ثوانٍ...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // تهيئة الصفحة
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('addExpenseForm');
+            const cancelBtn = document.getElementById('cancelBtn');
+            const submitBtn = document.getElementById('submitBtn');
+            const loadingSpinner = document.getElementById('loadingSpinner');
+            const successAnimation = document.getElementById('successAnimation');
+            const expenseForm = document.getElementById('expenseForm');
+            
+            // معالج إلغاء العملية
+            cancelBtn.addEventListener('click', function() {
+                if (confirm('هل أنت متأكد من إلغاء العملية؟ سيتم فقدان جميع البيانات المدخلة.')) {
+                    window.location.href = '/accounting/expenses';
+                }
+            });
+            
+            // معالج إرسال النموذج
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // التحقق من صحة البيانات
+                if (!validateForm()) {
+                    return;
+                }
+                
+                // إظهار مؤشر التحميل
+                showLoading();
+                
+                // جمع بيانات النموذج
+                const formData = new FormData(form);
+                const inputAmount = parseFloat(formData.get('amount'));
+                const expenseData = {
+                    name: formData.get('expense_name'),
+                    type: formData.get('expense_type'),
+                    amount: inputAmount * 1000, // ضرب في 1000 لتحويل من الآلاف إلى الجنيهات
+                    recipient: formData.get('recipient'),
+                    reason: formData.get('reason'),
+                    notes: formData.get('notes') || ''
+                };
+                
+                // إرسال البيانات إلى الخادم
+                fetch('/accounting/api/expenses/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(expenseData)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showSuccess();
+                        // التوجه إلى صفحة المصروفات بعد 3 ثوانٍ
+                        setTimeout(() => {
+                            window.location.href = '/accounting/expenses';
+                        }, 3000);
+                    } else {
+                        hideLoading();
+                        alert('حدث خطأ أثناء حفظ المصروف: ' + (data.message || 'خطأ غير معروف'));
+                    }
+                })
+                .catch(error => {
+                    hideLoading();
+                    console.error('Error:', error);
+                    alert('حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.');
+                });
+            });
+            
+            // التحقق من صحة النموذج
+            function validateForm() {
+                const requiredFields = [
+                    { id: 'expenseName', name: 'اسم المصروف' },
+                    { id: 'expenseType', name: 'نوع المصروف' },
+                    { id: 'amount', name: 'المبلغ' },
+                    { id: 'recipient', name: 'اسم المستلم' },
+                    { id: 'reason', name: 'السبب' }
+                ];
+                
+                for (let field of requiredFields) {
+                    const element = document.getElementById(field.id);
+                    if (!element.value.trim()) {
+                        alert(`يرجى إدخال ${field.name}`);
+                        element.focus();
+                        return false;
+                    }
+                }
+                
+                // التحقق من صحة المبلغ
+                const amount = parseFloat(document.getElementById('amount').value);
+                if (amount <= 0) {
+                    alert('يرجى إدخال مبلغ صحيح أكبر من الصفر');
+                    document.getElementById('amount').focus();
+                    return false;
+                }
+                
+                return true;
+            }
+            
+            // إظهار مؤشر التحميل
+            function showLoading() {
+                expenseForm.style.display = 'none';
+                loadingSpinner.style.display = 'block';
+                submitBtn.disabled = true;
+            }
+            
+            // إخفاء مؤشر التحميل
+            function hideLoading() {
+                expenseForm.style.display = 'block';
+                loadingSpinner.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+            
+            // إظهار رسالة النجاح
+            function showSuccess() {
+                loadingSpinner.style.display = 'none';
+                successAnimation.style.display = 'block';
+            }
+            
+            // تنسيق المبلغ أثناء الكتابة
+            document.getElementById('amount').addEventListener('input', function(e) {
+                let value = e.target.value;
+                if (value && !isNaN(value)) {
+                    // تنسيق الرقم بفواصل الآلاف
+                    const formatted = parseFloat(value).toLocaleString('ar-SA');
+                    // لا نغير القيمة الفعلية، فقط نعرض التنسيق في placeholder
+                }
+            });
+            
+            // إضافة تأثيرات بصرية للحقول
+            const inputs = document.querySelectorAll('.form-control, .form-select');
+            inputs.forEach(input => {
+                input.addEventListener('focus', function() {
+                    this.parentElement.style.transform = 'scale(1.02)';
+                    this.parentElement.style.transition = 'transform 0.2s ease';
+                });
+                
+                input.addEventListener('blur', function() {
+                    this.parentElement.style.transform = 'scale(1)';
+                });
+            });
+        });
+    </script>
+</body>
+</html>

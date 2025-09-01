@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}سلفيات المدرّس{% endblock %}
+{% block header %}سلفيات المدرّس{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <style>
+    /* لوحة ألوان متناسقة */
+    .teacher-adv { --pri:#4e54c8; --pri2:#6c72ff; --card-bg:#ffffff; --card-br:#e5e7eb; --muted:#6b7280; --soft:#f8fafc; }
+    .teacher-adv .wrap { display:flex; flex-direction:column; gap:12px; }
+    .teacher-adv .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; padding:12px 14px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .teacher-adv .topbar .left { display:flex; gap:8px; align-items:center; }
+    .teacher-adv .icon { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; border:1px solid var(--card-br); background:#fff; color:var(--pri); text-decoration:none; transition:all .2s ease; }
+    .teacher-adv .icon:hover { background:#f5f6ff; color:#333; border-color:#dfe3ff; }
+    .teacher-adv .title { font-weight:800; font-size:18px; color:var(--pri); margin:0; }
+
+    .teacher-adv .filters { background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; padding:12px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .teacher-adv .filters form { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
+    @media (max-width: 992px){ .teacher-adv .filters form { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 640px){ .teacher-adv .filters form { grid-template-columns: 1fr 1fr; } }
+    .teacher-adv .filters label { font-size:12px; color:#374151; margin-bottom:4px; display:block; }
+    .teacher-adv .filters input, .teacher-adv .filters select { width:100%; height:36px; padding:6px 8px; border:1px solid var(--card-br); border-radius:8px; font-size:14px; background:#fff; }
+    .teacher-adv .filters .actions { display:flex; gap:8px; align-items:end; }
+    .teacher-adv .btn { height:36px; padding:0 12px; border-radius:8px; border:1px solid transparent; background:linear-gradient(90deg, var(--pri), var(--pri2)); color:#fff; font-weight:700; cursor:pointer; box-shadow:0 2px 6px rgba(78,84,200,0.2); }
+    .teacher-adv .btn:hover { filter:brightness(0.95); }
+    .teacher-adv .btn.secondary { background:#fff; color:var(--pri); border:1px solid #c7c9f7; box-shadow:none; }
+    .teacher-adv .btn.secondary:hover { background:#f5f6ff; }
+
+    .teacher-adv .card { background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .teacher-adv .card-h { padding:10px 12px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; }
+    .teacher-adv .card-b { padding:12px; }
+
+    .teacher-adv table { width:100%; border-collapse:separate; border-spacing:0; }
+    .teacher-adv thead th { text-align:right; font-weight:800; color:#111827; padding:10px 8px; background:var(--soft); border-bottom:1px solid var(--card-br); }
+    .teacher-adv tbody td { padding:10px 8px; border-bottom:1px solid #f1f5f9; color:#111827; }
+    .teacher-adv tbody tr:hover { background:#fafbff; }
+    .teacher-adv .badge { display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; font-weight:800; }
+    .teacher-adv .badge.paid { background:#ecfdf5; color:#059669; }
+    .teacher-adv .badge.unpaid { background:#fff1f2; color:#e11d48; }
+    .teacher-adv .row-actions { display:flex; gap:8px; }
+    .teacher-adv .row-actions .icon { color:var(--pri); border-color:#eaeafe; }
+
+    .teacher-adv .chart-card { background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; padding:12px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    /* منع تمدد الصفحة: تثبيت ارتفاع محدد لبطاقة الرسم وجعل الـ canvas يملأها */
+    .teacher-adv .chart-card { position: relative; height: 260px; }
+    #advChart { width: 100% !important; height: 100% !important; display: block; }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="teacher-adv">
+  <div class="wrap">
+    <header class="topbar">
+      <div class="left">
+        <a class="icon" href="{{ url_for('teacher_portal.accounting') }}" title="رجوع إلى محاسبة المدرّس"><i class="fas fa-arrow-right"></i></a>
+        <a class="icon" href="{{ url_for('teacher_portal.dashboard') }}" title="رجوع إلى لوحة التحكم"><i class="fas fa-home"></i></a>
+        <h3 class="title">سلفيات المدرّس</h3>
+      </div>
+    </header>
+
+    <section class="filters">
+      <form method="get" action="{{ url_for('teacher_portal.advances') }}">
+        <div>
+          <label>الشهر</label>
+          <input type="month" name="month" value="{{ filters.month }}" />
+        </div>
+        <div>
+          <label>من تاريخ</label>
+          <input type="date" name="start_date" value="{{ filters.start_date }}" />
+        </div>
+        <div>
+          <label>إلى تاريخ</label>
+          <input type="date" name="end_date" value="{{ filters.end_date }}" />
+        </div>
+        <div>
+          <label>الحالة</label>
+          <select name="status">
+            <option value="all" {{ 'selected' if filters.status=='all' else '' }}>الكل</option>
+            <option value="unpaid" {{ 'selected' if filters.status=='unpaid' else '' }}>غير مسددة</option>
+            <option value="paid" {{ 'selected' if filters.status=='paid' else '' }}>مسددة</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button class="btn" type="submit">تطبيق</button>
+          <a class="btn secondary" href="{{ url_for('teacher_portal.advances') }}">إعادة تعيين</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-h">
+        <h4 style="margin:0; font-weight:800;">قائمة السلفيات</h4>
+      </div>
+      <div class="card-b">
+        <div style="overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>رقم السلفة</th>
+                <th>المبلغ</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in advances %}
+              <tr data-adv='{"id": {{ a.id }}, "amount": {{ '%.2f'|format(a.amount) }}, "remaining": {{ '%.2f'|format(a.remaining_amount) }}, "date": "{{ a.advance_date.strftime('%Y-%m-%d %H:%M') }}", "notes": {{ (a.notes or '')|tojson }} }'>
+                <td>#{{ a.id }}</td>
+                <td>{{ '%.0f'|format(a.amount or 0) }}</td>
+                <td>
+                  {% if a.is_fully_deducted %}
+                    <span class="badge paid">مسددة</span>
+                  {% else %}
+                    <span class="badge unpaid">غير مسددة</span>
+                  {% endif %}
+                </td>
+                <td>{{ a.advance_date.strftime('%Y-%m-%d') }}</td>
+                <td>
+                  <div class="row-actions">
+                    <a class="icon" href="{{ url_for('teacher_portal.advance_detail', advance_id=a.id) }}" title="عرض السلفة">
+                      <i class="fas fa-eye"></i>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" style="text-align:center; color: var(--muted);">لا توجد سلفيات مطابقة للفلتر الحالي</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="chart-card">
+      <h4 style="margin:0 0 10px 0; font-weight:800;">سلفيات الأشهر (آخر 12 شهرًا)</h4>
+      <canvas id="advChart" height="120"></canvas>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    (function(){
+      // رسم بياني للأشهر
+      var labels = {{ chart_labels|tojson }};
+      var values = {{ chart_values|tojson }};
+      var canvasEl = document.getElementById('advChart');
+      if (canvasEl) {
+        var ctx = canvasEl.getContext('2d');
+        new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'إجمالي السلفيات',
+              data: values,
+              backgroundColor: 'rgba(78, 84, 200, 0.25)',
+              borderColor: 'rgba(78, 84, 200, 1)',
+              borderWidth: 1,
+              borderRadius: 8,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            animation: false,
+            resizeDelay: 200,
+            scales: {
+              x: { grid: { display: false } },
+              y: {
+                beginAtZero: true,
+                min: 0,
+                max: 300000,
+                grid: { color: 'rgba(0,0,0,0.05)' },
+                ticks: { stepSize: 30000 }
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: function(ctx){ return ' ' + ctx.parsed.y; } } }
+            }
+          }
+        });
+      }
+    })();
+  </script>
+{% endblock %}

@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم المدير | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #667eea 100%);
+            margin: 0;
+            padding: 0;
+            direction: rtl;
+            min-height: 100vh;
+            display: flex;
+        }
+        
+        /* الشريط الجانبي */
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, #2c3e50 0%, #34495e 100%);
+            backdrop-filter: blur(10px);
+            box-shadow: 2px 0 30px rgba(0, 0, 0, 0.2);
+            height: 100vh;
+            position: fixed;
+            right: 0;
+            top: 0;
+            z-index: 1000;
+            padding: 20px 0;
+            overflow-y: auto;
+        }
+        
+        .sidebar-header {
+            text-align: center;
+            padding: 0 20px 20px;
+            border-bottom: 2px solid rgba(52, 152, 219, 0.3);
+            margin-bottom: 20px;
+        }
+        
+        .sidebar-logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            color: #ecf0f1;
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .sidebar-subtitle {
+            color: #bdc3c7;
+            font-size: 14px;
+            font-weight: 400;
+        }
+        
+        .sidebar-menu {
+            padding: 0 15px;
+        }
+        
+        .menu-section {
+            margin-bottom: 25px;
+        }
+        
+        .menu-section-title {
+            color: #95a5a6;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 0 15px 10px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(52, 152, 219, 0.3);
+        }
+        
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 12px 20px;
+            color: #ecf0f1;
+            text-decoration: none;
+            border-radius: 12px;
+            margin-bottom: 5px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        
+        .sidebar-link:hover {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            transform: translateX(-5px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+        }
+        
+        .sidebar-link i {
+            font-size: 18px;
+            width: 20px;
+            text-align: center;
+        }
+        
+        /* المحتوى الرئيسي */
+        .main-wrapper {
+            margin-right: 280px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* شريط علوي عصري */
+        .top-navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 999;
+        }
+        
+        .dashboard-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #333;
+            font-size: 24px;
+            font-weight: 700;
+        }
+        
+        .datetime-info {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .current-time, .current-date {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 14px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .current-time:hover, .current-date:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+        
+        .topbar-actions {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .topbar-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #667eea;
+            padding: 10px 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            position: relative;
+            font-size: 16px;
+        }
+        
+        .topbar-btn:hover {
+            background: rgba(255, 255, 255, 0.9);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            background: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        .logout-btn {
+            background: rgba(231, 76, 60, 0.1) !important;
+            color: #e74c3c !important;
+        }
+        
+        .logout-btn:hover {
+            background: rgba(231, 76, 60, 0.2) !important;
+        }
+        
+        .main-container {
+            padding: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        /* بطاقات الإحصائيات */
+        .stats-section {
+            margin-bottom: 40px;
+        }
+        
+        .section-title {
+            color: white;
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 25px;
+            text-align: center;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+        }
+        
+        @media (max-width: 1400px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 25px 35px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            transition: all 0.3s ease;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #e74c3c, #f39c12, #3498db);
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+        }
+        
+        .stat-icon {
+            font-size: 45px;
+            margin-bottom: 12px;
+            display: block;
+            background: linear-gradient(135deg, #e74c3c, #3498db);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+        
+        .stat-label {
+            color: #555;
+            font-size: 16px;
+            font-weight: 500;
+        }
+        
+        /* قائمة التنقل السريع */
+        .nav-section {
+            margin-bottom: 40px;
+        }
+        
+        .nav-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+        }
+        
+        .nav-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            transition: all 0.3s ease;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .nav-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+        
+        .nav-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+        }
+        
+        .nav-card i {
+            font-size: 50px;
+            margin-bottom: 20px;
+            display: block;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .nav-card h3 {
+            color: #333;
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        
+        .nav-card p {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        /* الرسوم البيانية */
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+            margin-top: 40px;
+        }
+        
+        @media (max-width: 1200px) {
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .chart-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            min-height: 350px;
+        }
+        
+        .chart-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #27ae60, #2ecc71, #3498db);
+        }
+        
+        .chart-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+        }
+        
+        .chart-card h4 {
+            color: #333;
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        
+        /* تصميم متجاوب */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 250px;
+            }
+            
+            .main-wrapper {
+                margin-right: 250px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(100%);
+                transition: transform 0.3s ease;
+            }
+            
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            
+            .main-wrapper {
+                margin-right: 0;
+            }
+            
+            .top-navbar {
+                padding: 15px 20px;
+            }
+            
+            .datetime-info {
+                gap: 10px;
+            }
+            
+            .main-container {
+                padding: 20px 15px;
+            }
+            
+            .nav-grid, .stats-grid, .charts-section {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .nav-card, .stat-card, .chart-card {
+                padding: 25px 20px;
+            }
+            
+            .dashboard-title {
+                font-size: 20px;
+            }
+            
+            .section-title {
+                font-size: 20px;
+            }
+            
+            .menu-toggle {
+                display: block;
+                background: none;
+                border: none;
+                color: #667eea;
+                font-size: 24px;
+                cursor: pointer;
+                padding: 5px;
+                border-radius: 8px;
+                transition: all 0.3s ease;
+            }
+            
+            .menu-toggle:hover {
+                background: rgba(102, 126, 234, 0.1);
+            }
+        }
+        
+        @media (min-width: 769px) {
+            .menu-toggle {
+                display: none;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .nav-card, .stat-card, .chart-card {
+                padding: 20px 15px;
+            }
+            
+            .stat-value {
+                font-size: 32px;
+            }
+            
+            .nav-card i, .stat-icon {
+                font-size: 40px;
+            }
+            
+            .sidebar {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- الشريط الجانبي -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                مدرستي الذكية
+            </div>
+            <div class="sidebar-subtitle">نظام الإدارة المدرسية</div>
+        </div>
+        
+        <div class="sidebar-menu">
+            <a href="/admin/students" class="sidebar-link">
+                <i class="fas fa-user-graduate"></i>
+                الطلاب
+            </a>
+            <a href="/teachers" class="sidebar-link">
+                <i class="fas fa-chalkboard-teacher"></i>
+                المدرسين
+            </a>
+            <a href="/workers" class="sidebar-link">
+                <i class="fas fa-users-cog"></i>
+                العمال
+            </a>
+            <a href="/admin/classes" class="sidebar-link">
+                <i class="fas fa-door-open"></i>
+                الفصول الدراسية
+            </a>
+            <a href="/admin/subjects" class="sidebar-link">
+                <i class="fas fa-book"></i>
+                المواد الدراسية
+            </a>
+            <a href="/admin/timetables" class="sidebar-link">
+                <i class="fas fa-calendar-alt"></i>
+                الجداول الدراسية
+            </a>
+            <a href="/exam/" class="sidebar-link">
+                <i class="fas fa-clipboard-list"></i>
+                جداول الامتحانات
+            </a>
+            <a href="/accounting/" class="sidebar-link">
+                <i class="fas fa-calculator"></i>
+                المحاسبة
+            </a>
+            <a href="/admin/reports" class="sidebar-link">
+                <i class="fas fa-file-alt"></i>
+                التقارير
+            </a>
+            <a href="/admin/attendance" class="sidebar-link">
+                <i class="fas fa-user-check"></i>
+                الحضور
+            </a>
+            <a href="/admin/results" class="sidebar-link">
+                <i class="fas fa-chart-bar"></i>
+                النتائج
+            </a>
+            <a href="/admin/maps" class="sidebar-link">
+                <i class="fas fa-map-marked-alt"></i>
+                الأطلس
+            </a>
+            <a href="/admin/maps" class="sidebar-link">
+                <i class="fas fa-map"></i>
+                الخرائط
+            </a>
+            <a href="/admin/translator" class="sidebar-link">
+                <i class="fas fa-language"></i>
+                المترجم الذكي
+            </a>
+            <a href="/admin/notifications" class="sidebar-link">
+                <i class="fas fa-bell"></i>
+                إدارة الإشعارات
+            </a>
+            <div style="border-top: 1px solid rgba(102, 126, 234, 0.2); margin: 20px 15px; padding-top: 20px;">
+                <a href="/logout" class="sidebar-link" onclick="return confirm('هل أنت متأكد من تسجيل الخروج؟');">
+                    <i class="fas fa-sign-out-alt"></i>
+                    تسجيل الخروج
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- المحتوى الرئيسي -->
+    <div class="main-wrapper">
+        <!-- شريط علوي -->
+        <div class="top-navbar">
+            <div class="dashboard-title">
+                <button class="menu-toggle" onclick="toggleSidebar()">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <i class="fas fa-tachometer-alt"></i>
+                لوحة تحكم المدير
+            </div>
+            <div class="datetime-info">
+                <div class="current-time" id="currentTime"></div>
+                <div class="current-date" id="currentDate"></div>
+                <div class="topbar-actions">
+                    <a href="/admin/messages" class="topbar-btn" title="الرسائل">
+                        <i class="fas fa-envelope"></i>
+                        {% if unread_messages_count and unread_messages_count > 0 %}
+                        <span class="notification-badge">{{ unread_messages_count }}</span>
+                        {% endif %}
+                    </a>
+                    <button class="topbar-btn" title="الإشعارات" onclick="toggleNotifications()">
+                        <i class="fas fa-bell"></i>
+                        {% if unread_notifications_count and unread_notifications_count > 0 %}
+                        <span class="notification-badge">{{ unread_notifications_count }}</span>
+                        {% endif %}
+                    </button>
+                    <a href="/logout" class="topbar-btn logout-btn" title="تسجيل الخروج" onclick="return confirm('هل أنت متأكد من تسجيل الخروج؟');">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    
+    <div class="main-container">
+        <!-- الإحصائيات الرئيسية -->
+        <div class="stats-section">
+            <h2 class="section-title">الإحصائيات الرئيسية</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">👨‍🎓</div>
+                    <div class="stat-value">{{ stats.total_students or 245 }}</div>
+                    <div class="stat-label">إجمالي الطلاب</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">👨‍🏫</div>
+                    <div class="stat-value">{{ stats.total_teachers or 32 }}</div>
+                    <div class="stat-label">إجمالي المدرسين</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🏫</div>
+                    <div class="stat-value">{{ stats.total_classes or 12 }}</div>
+                    <div class="stat-label">إجمالي الفصول</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📚</div>
+                    <div class="stat-value">{{ stats.total_subjects or 15 }}</div>
+                    <div class="stat-label">إجمالي المواد</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-value">92%</div>
+                    <div class="stat-label">معدل الحضور اليومي</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📝</div>
+                    <div class="stat-value">{{ stats.pending_exams or 8 }}</div>
+                    <div class="stat-label">الامتحانات القادمة</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- الرسوم البيانية -->
+        <div class="charts-section">
+            <div class="chart-card">
+                <h4><i class="fas fa-chart-line"></i> معدل الحضور الأسبوعي</h4>
+                <div class="chart-container">
+                    <canvas id="weeklyAttendanceChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <h4><i class="fas fa-chart-bar"></i> توزيع الطلاب حسب المراحل</h4>
+                <div class="chart-container">
+                    <canvas id="studentsDistributionChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- مكتبة الرسوم البيانية -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // تحديث الساعة والتاريخ
+        function updateDateTime() {
+            const now = new Date();
+            
+            // الساعة
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('currentTime').textContent = `${hours}:${minutes}:${seconds}`;
+            
+            // التاريخ
+            const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+            const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 
+                           'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+            
+            const dayName = days[now.getDay()];
+            const monthName = months[now.getMonth()];
+            const date = now.getDate();
+            const year = now.getFullYear();
+            
+            document.getElementById('currentDate').textContent = `${dayName} ${date} ${monthName} ${year}`;
+        }
+        
+        // تشغيل تحديث الوقت
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        
+        // رسم بياني لمعدل الحضور الأسبوعي
+        const weeklyCtx = document.getElementById('weeklyAttendanceChart').getContext('2d');
+        new Chart(weeklyCtx, {
+            type: 'line',
+            data: {
+                labels: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'],
+                datasets: [{
+                    label: 'معدل الحضور (%)',
+                    data: [92, 94, 89, 96, 91],
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#667eea',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.1)'
+                        },
+                        ticks: {
+                            font: {
+                                family: 'Cairo',
+                                size: 12
+                            },
+                            color: '#666'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            font: {
+                                family: 'Cairo',
+                                size: 12
+                            },
+                            color: '#666'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // رسم بياني لتوزيع الطلاب
+        const distributionCtx = document.getElementById('studentsDistributionChart').getContext('2d');
+        new Chart(distributionCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['المرحلة الابتدائية', 'المرحلة المتوسطة'],
+                datasets: [{
+                    data: [145, 100],
+                    backgroundColor: [
+                        '#667eea',
+                        '#764ba2'
+                    ],
+                    borderWidth: 0,
+                    cutout: '60%'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            font: {
+                                family: 'Cairo',
+                                size: 14
+                            },
+                            color: '#333',
+                            padding: 20
+                        }
+                    }
+                }
+            }
+        });
+        
+        // وظيفة تبديل الشريط الجانبي للهواتف
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('open');
+        }
+        
+        // إغلاق الشريط الجانبي عند النقر خارجه في الهواتف
+        document.addEventListener('click', function(event) {
+            const sidebar = document.getElementById('sidebar');
+            const menuToggle = document.querySelector('.menu-toggle');
+            
+            if (window.innerWidth <= 768 && 
+                !sidebar.contains(event.target) && 
+                !menuToggle.contains(event.target) && 
+                sidebar.classList.contains('open')) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        // وظائف الإشعارات
+        function toggleNotifications() {
+            const dropdown = document.getElementById('notificationsDropdown');
+            if (dropdown.style.display === 'none' || dropdown.style.display === '') {
+                dropdown.style.display = 'block';
+                loadNotifications();
+            } else {
+                dropdown.style.display = 'none';
+            }
+        }
+
+        function loadNotifications() {
+            fetch('/admin/api/notifications')
+                .then(response => response.json())
+                .then(data => {
+                    const list = document.getElementById('notificationsList');
+                    if (data.notifications && data.notifications.length > 0) {
+                        list.innerHTML = data.notifications.map(notif => `
+                            <div class="notification-item ${notif.is_read ? 'read' : 'unread'}" onclick="markAsRead(${notif.id}, '${notif.url || '#'}')">
+                                <div class="notification-title">${notif.title}</div>
+                                <div class="notification-body">${notif.body || ''}</div>
+                                <div class="notification-time">${formatTime(notif.created_at)}</div>
+                            </div>
+                        `).join('');
+                    } else {
+                        list.innerHTML = '<div class="no-notifications">لا توجد إشعارات</div>';
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('notificationsList').innerHTML = '<div class="error">خطأ في تحميل الإشعارات</div>';
+                });
+        }
+
+        function markAsRead(notificationId, url) {
+            fetch(`/admin/api/notifications/${notificationId}/read`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            }).then(() => {
+                if (url && url !== '#') {
+                    window.location.href = url;
+                } else {
+                    loadNotifications();
+                    updateNotificationBadge();
+                }
+            });
+        }
+
+        function markAllAsRead() {
+            fetch('/admin/api/notifications/mark-all-read', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            }).then(() => {
+                loadNotifications();
+                updateNotificationBadge();
+            });
+        }
+
+        function updateNotificationBadge() {
+            fetch('/admin/api/notifications/count')
+                .then(response => response.json())
+                .then(data => {
+                    const badge = document.querySelector('.notification-badge');
+                    if (data.count > 0) {
+                        if (badge) {
+                            badge.textContent = data.count;
+                        } else {
+                            const bellBtn = document.querySelector('button[title="الإشعارات"]');
+                            bellBtn.innerHTML += `<span class="notification-badge">${data.count}</span>`;
+                        }
+                    } else if (badge) {
+                        badge.remove();
+                    }
+                });
+        }
+
+        function formatTime(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diff = now - date;
+            const minutes = Math.floor(diff / 60000);
+            const hours = Math.floor(diff / 3600000);
+            const days = Math.floor(diff / 86400000);
+
+            if (minutes < 1) return 'الآن';
+            if (minutes < 60) return `منذ ${minutes} دقيقة`;
+            if (hours < 24) return `منذ ${hours} ساعة`;
+            return `منذ ${days} يوم`;
+        }
+
+        // إغلاق الإشعارات عند النقر خارجها
+        document.addEventListener('click', function(event) {
+            const dropdown = document.getElementById('notificationsDropdown');
+            const bellBtn = document.querySelector('button[title="الإشعارات"]');
+            
+            if (!dropdown.contains(event.target) && !bellBtn.contains(event.target)) {
+                dropdown.style.display = 'none';
+            }
+        });
+    </script>
+
+    <!-- قائمة الإشعارات المنسدلة -->
+    <div id="notificationsDropdown" class="notifications-dropdown" style="display: none;">
+        <div class="notifications-header">
+            <h4>الإشعارات</h4>
+            <button onclick="markAllAsRead()" class="mark-all-read">تحديد الكل كمقروء</button>
+        </div>
+        <div class="notifications-list" id="notificationsList">
+            <div class="loading">جاري تحميل الإشعارات...</div>
+        </div>
+        <div class="notifications-footer">
+            <a href="/admin/notifications" class="view-all-notifications">
+                <i class="fas fa-cog"></i> إدارة جميع الإشعارات
+            </a>
+        </div>
+    </div>
+
+    <style>
+        .notifications-dropdown {
+            position: fixed;
+            top: 70px;
+            left: 20px;
+            width: 350px;
+            max-height: 400px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            z-index: 1001;
+            overflow: hidden;
+        }
+
+        .notifications-header {
+            padding: 15px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .notifications-header h4 {
+            margin: 0;
+            font-size: 16px;
+        }
+
+        .mark-all-read {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .mark-all-read:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .notifications-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .notification-item {
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .notification-item:hover {
+            background: #f8f9fa;
+        }
+
+        .notification-item.unread {
+            background: #e3f2fd;
+            border-right: 4px solid #2196f3;
+        }
+
+        .notification-title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .notification-body {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .notification-time {
+            color: #999;
+            font-size: 12px;
+        }
+
+        .no-notifications, .loading, .error {
+            padding: 20px;
+            text-align: center;
+            color: #666;
+        }
+
+        .notifications-footer {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+        }
+
+        .view-all-notifications {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 14px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .view-all-notifications:hover {
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+        }
+
+        .view-all-notifications i {
+            font-size: 16px;
+        }
+    </style>
+</body>
+</html>

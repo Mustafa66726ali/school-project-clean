@@ -1,0 +1,295 @@
+
+<div id="receipt-area" style="text-align:center; padding: 36px 36px 24px 36px;">
+    <div class="receipt-header">
+        <img src="{{ url_for('static', filename='img/school_logo.png') }}" alt="شعار المدرسة" class="school-logo" onerror="this.style.display='none';">
+        <div class="school-info">
+            <div class="school-name">{{ school_name }}</div>
+            <div class="receipt-title">إيصال دفع رسوم مدرسية</div>
+        </div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-body">
+        <div class="receipt-row">
+    <span class="receipt-key">رقم الإيصال:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value">{{ receipt_number }}</span>
+</div>
+        <div class="receipt-row">
+    <span class="receipt-key">تاريخ الدفع:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value">{{ payment_date.strftime('%Y-%m-%d') }}</span>
+</div>
+        <div class="receipt-row">
+    <span class="receipt-key">اسم الطالب:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value">{{ student_name }}</span>
+</div>
+        <div class="receipt-row">
+    <span class="receipt-key">الفصل الدراسي:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value">{{ classroom_name }}</span>
+</div>
+        <div class="receipt-row">
+    <span class="receipt-key">المبلغ المدفوع:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value" style="color:#27ae60; font-weight:bold;">{{ amount }}</span>
+</div>
+        <div class="receipt-row">
+    <span class="receipt-key">إجمالي المدفوع:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value" style="color:#16a085; font-weight:bold;">{{ total_paid }}</span>
+</div>
+        <div class="receipt-row">
+    <span class="receipt-key">إجمالي الرسوم:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value" style="color:#2c3e50; font-weight:bold;">{{ total_fees }}</span>
+</div>
+        <div class="receipt-row">
+    <span class="receipt-key">المتبقي:</span>
+    <span class="receipt-dot-leader"></span>
+    <span class="receipt-value" style="color:#e67e22; font-weight:bold;">
+        {{ remaining_amount }}
+    </span>
+</div>
+        <div class="receipt-row">
+            <span class="receipt-key">حالة السداد:</span>
+            <span class="receipt-value">{% if remaining_amount == 0 %}مسدد بالكامل{% else %}غير مسدد{% endif %}</span>
+        </div>
+    </div>
+    <div class="receipt-divider"></div>
+    <div class="receipt-footer">
+        <div class="stamp-signature">
+    <img src="{{ url_for('static', filename='img/stamp.png') }}" alt="ختم المدرسة" class="school-stamp" onerror="this.style.display='none';">
+    <div class="signature">توقيع الإدارة:</div>
+    <!-- توقيع مرسوم SVG يحاكي التوقيع في الصورة -->
+    <div style="width: 130px; margin: 7px 0; display: block;">
+      <svg viewBox="0 0 220 70" width="120" height="38" style="display:block; margin:auto;">
+        <!-- المنحنى البيضاوي المتداخل -->
+        <path d="M38,60 Q15,20 50,18 Q90,22 52,60 Q30,50 40,37 Q58,15 80,38" stroke="#111" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+        <!-- الخط المتموج -->
+        <path d="M82,38 Q95,50 110,40 Q125,30 135,40 Q145,50 155,35 Q160,30 170,40" stroke="#111" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+        <!-- علامة X في النهاية -->
+        <path d="M175,47 L195,65" stroke="#111" stroke-width="2" fill="none"/>
+        <path d="M195,47 L175,65" stroke="#111" stroke-width="2" fill="none"/>
+        <!-- نقطة صغيرة -->
+        <circle cx="210" cy="53" r="1.2" fill="#111" />
+      </svg>
+    </div>
+</div>
+        <div class="thanks">شكرًا لاختياركم مدرستنا ونتمنى لكم التوفيق والنجاح!</div>
+        <div class="receipt-actions">
+    <button onclick="customPrint()" class="btn btn-primary">طباعة الإيصال</button>
+    <button onclick="window.close()" class="btn btn-secondary">إغلاق</button>
+</div>
+<script>
+// دالة لطباعة الإيصال وتعيين اسم الملف باسم الطالب (في المتصفحات التي تدعم ذلك)
+function customPrint() {
+    // محاولة لتغيير اسم الملف عند الحفظ PDF (تعمل في بعض المتصفحات الحديثة فقط)
+    const studentName = '{{ student_name|e }}';
+    if (window.matchMedia) {
+        window.matchMedia('print').addListener(function(mql) {
+            if (mql.matches) {
+                document.title = studentName ? studentName : 'إيصال';
+            } else {
+                setTimeout(function() { document.title = 'إيصال دفع رسوم مدرسية'; }, 200);
+            }
+        });
+    }
+    // تغيير العنوان قبل الطباعة مباشرة
+    const originalTitle = document.title;
+    document.title = studentName ? studentName : 'إيصال';
+    window.print();
+    setTimeout(function() { document.title = originalTitle; }, 200);
+}
+</script>
+    </div>
+</div>
+<style>
+#receipt-area {
+    max-width: 600px;
+    margin: 32px auto;
+    background: #e3f2fd;
+    border-radius: 16px;
+    box-shadow: 0 4px 18px #bfc9d1a8;
+    border: 1.5px solid #e0e0e0;
+    font-family: 'Cairo', Arial, sans-serif;
+    direction: rtl;
+    padding: 36px 36px 24px 36px;
+    color: #222;
+}
+.receipt-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 26px 20px 10px 20px;
+    width: 100%;
+    text-align: center;
+    border-radius: 16px 16px 0 0;
+    background: linear-gradient(90deg, #f8fafc 60%, #e3e8ef 100%);
+    border-bottom: 1.5px solid #e0e0e0;
+}
+.school-logo {
+    width: 66px;
+    height: 66px;
+    margin-left: 18px;
+    border-radius: 50%;
+    border: 1.5px solid #d1d5db;
+    background: #fff;
+    object-fit: cover;
+    box-shadow: 0 2px 6px #cfd8dc88;
+}
+.school-info {
+    text-align: right;
+}
+.school-name {
+    font-size: 1.25em;
+    font-weight: bold;
+    color: #2c3e50;
+    margin-bottom: 2px;
+}
+.receipt-title {
+    font-size: 1.08em;
+    color: #4666b0;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+.receipt-divider {
+    border-bottom: 1.5px dashed #b3b3b3;
+    margin: 0 28px 0 28px;
+}
+.receipt-body {
+    margin-top: 20px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    text-align: center;
+}
+.receipt-row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    margin-bottom: 14px;
+    padding: 0 8px;
+    font-size: 1.08em;
+    position: relative;
+    width: 100%;
+    text-align: center;
+}
+.receipt-key {
+    font-weight: bold;
+    color: #1565c0;
+    min-width: 120px;
+    text-align: right;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    position: relative;
+    z-index: 2;
+    background: #e3f2fd;
+    padding-left: 4px;
+}
+.receipt-dot-leader {
+    flex: 0 0 18px;
+    border-bottom: 1.5px dotted #b0bec5;
+    margin: 0 2px 3px 2px;
+    height: 1.1em;
+    position: relative;
+    top: 4px;
+    z-index: 1;
+}
+.receipt-value {
+    color: #333;
+    font-family: 'Cairo', Arial, sans-serif;
+    text-align: left;
+    margin-right: 0;
+    min-width: 60px;
+    font-weight: 600;
+    position: relative;
+    z-index: 2;
+    background: #e3f2fd;
+    padding-right: 4px;
+    border-bottom: 1.5px dotted #b0bec5;
+    display: inline-block;
+    line-height: 1.3em;
+}
+.receipt-key {
+    font-weight: bold;
+    color: #1565c0;
+    min-width: 180px;
+    text-align: right;
+    letter-spacing: 0.5px;
+}
+.receipt-value {
+    color: #333;
+    font-family: 'Cairo', Arial, sans-serif;
+    text-align: left;
+    margin-right: 40px;
+    flex: 1;
+    direction: ltr;
+}
+.receipt-footer {
+    padding: 12px 28px 0 28px;
+    text-align: center;
+}
+.stamp-signature {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.school-stamp {
+    width: 80px;
+    opacity: 0.75;
+    margin-bottom: 4px;
+}
+.signature {
+    font-size: 1.07em;
+    color: #374151;
+    font-weight: 600;
+}
+.signature span {
+    color: #2c3e50;
+    font-weight: bold;
+}
+.thanks {
+    margin: 10px 0 4px 0;
+    color: #4e73df;
+    font-size: 1.02em;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+}
+.receipt-actions {
+    margin-top: 8px;
+}
+.btn {
+    padding: 7px 22px;
+    font-size: 1em;
+    border-radius: 7px;
+    border: none;
+    margin: 0 7px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s, color 0.2s;
+}
+.btn-primary {
+    background: #4666b0;
+    color: #fff;
+    font-weight: 600;
+}
+.btn-primary:hover { background: #36508a; }
+.btn-secondary {
+    background: #e0e0e0;
+    color: #222;
+}
+.btn-secondary:hover { background: #bfc9d1; }
+@media print {
+    body * { visibility: hidden; }
+    #receipt-area, #receipt-area * { visibility: visible; }
+    #receipt-area { margin: 0 !important; box-shadow:none !important; border:1.5px solid #000; }
+    .receipt-actions, button { display: none !important; }
+}
+</style>
+

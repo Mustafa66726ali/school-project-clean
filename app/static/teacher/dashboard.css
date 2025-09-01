@@ -1,0 +1,145 @@
+/* لوحة المدرّس - تصميم عصري وجذاب */
+:root {
+  --brand: #4e54c8;
+  --brand2: #8f94fb;
+  --ok: #43a047;
+  --warn: #ffb300;
+  --muted: #6b7280;
+  --bg: #f6f7ff;
+  --card: #ffffff;
+  --shadow: 0 10px 25px rgba(0,0,0,0.06);
+  --radius: 18px;
+}
+
+.tchd { display: grid; gap: 20px; }
+
+/* تخطيط عام: شريط جانبي + محتوى */
+.layout { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; min-height: 100vh; }
+.sidebar { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; position: sticky; top: 14px; height: calc(100vh - 28px); overflow: auto; }
+.sb-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.logo { font-weight: 900; letter-spacing: .3px; color: var(--brand); }
+.sb-toggle { border: 0; background: #eef1ff; color: #444; padding: 8px 10px; border-radius: 10px; }
+.sb-nav { display: grid; gap: 6px; }
+.sb-link { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; color: #333; border: 1px solid #eef1ff; transition: background .2s ease, transform .2s ease; }
+.sb-link:hover { background: #f7f8ff; transform: translateX(-2px); }
+.content { display: grid; gap: 16px; }
+
+/* شريط علوي */
+.topbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: nowrap; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; position: sticky; top: 12px; z-index: 30; }
+.wallet { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)); gap: 10px; flex: 1; }
+.w-card { background: var(--card); border-radius: var(--radius); padding: 8px 10px; box-shadow: var(--shadow); }
+.w-title { color: var(--muted); font-size: 11px; font-weight: 700; }
+.w-val { font-size: 18px; font-weight: 900; color: #222; margin-top: 2px; line-height: 1.1; }
+.w-meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.actions { display: inline-flex; align-items: center; gap: 6px; }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 12px; background: #f3f5ff; box-shadow: var(--shadow); color: #333; transition: transform .15s ease, filter .15s ease, background .2s ease; }
+.icon:hover { transform: translateY(-1px); filter: brightness(1.02); }
+.icon.danger { color: #e53935; }
+/* أيقونة الإشعارات: بدون خلفية ولا ظل (عدم إظهار محيط مميز) */
+.icon.bell { background: transparent; box-shadow: none; }
+.icon.bell:hover { background: transparent; filter: none; transform: none; }
+
+/* مخططات حلقية */
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.chart-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.chart-h { padding: 12px 14px; border-bottom: 1px solid #eef1ff; font-weight: 800; }
+.chart-b { padding: 14px; display: grid; place-items: center; }
+.c-ring { position: relative; width: 140px; height: 140px; }
+.c-ring .ring { width: 140px; height: 140px; transform: rotate(-90deg); }
+.c-ring .bg { fill: none; stroke: #eef1ff; stroke-width: 12; }
+.c-ring .fg { fill: none; stroke: var(--brand); stroke-width: 12; stroke-linecap: round; stroke-dasharray: 339; stroke-dashoffset: 339; transition: stroke-dashoffset .9s ease; }
+.c-ring.alt .fg { stroke: #00b09b; }
+.c-ring .c-val { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 20px; }
+
+/* تعريف تدرجات SVG عامة عبر CSS hack: سنضيفها في HTML الأساسي إن لزم */
+
+/* شريط ترحيبي */
+.hero {
+  background: linear-gradient(135deg, var(--brand), var(--brand2));
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--shadow);
+}
+.hero-left { display: flex; align-items: center; gap: 12px; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center; font-weight: 800; }
+.txt h2 { margin: 0; font-weight: 900; letter-spacing: .2px; }
+.txt .muted { margin: 0; opacity: .9; }
+.hero-right { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); color: #fff; padding: 8px 12px; border-radius: 999px; transition: background .2s ease, transform .2s ease; }
+.pill:hover { background: rgba(255,255,255,.22); transform: translateY(-2px); color: #fff; }
+
+/* مؤشرات */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.kpi { background: var(--card); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.kpi-head { color: var(--muted); font-size: 14px; }
+.kpi-val { font-size: 30px; font-weight: 900; margin-top: 6px; color: #222; line-height: 1; }
+.kpi-foot { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+/* إجراءات سريعة */
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.qbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 12px; border-radius: 14px; color: #fff; font-weight: 700; box-shadow: var(--shadow); transition: transform .18s ease, filter .18s ease; }
+.qbtn:hover { transform: translateY(-2px); filter: brightness(1.02); color: #fff; }
+.q-att { background: linear-gradient(135deg, #00b09b, #96c93d); }
+.q-grd { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+.q-cls { background: linear-gradient(135deg, #36d1dc, #5b86e5); }
+.q-msg { background: linear-gradient(135deg, #8e2de2, #4a00e0); }
+
+/* الشبكة */
+.grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 16px; }
+.card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
+.card-h { padding: 14px 16px; border-bottom: 1px solid #eef1ff; }
+.card-h h3 { margin: 0; font-weight: 800; }
+.card-b { padding: 16px; }
+
+/* Timeline */
+.timeline { list-style: none; padding: 0; margin: 0; }
+.tl-item { display: grid; grid-template-columns: 16px 1fr; gap: 10px; position: relative; padding: 10px 0; }
+.tl-item:not(:last-child)::after { content: ""; position: absolute; right: 7px; top: 28px; bottom: -10px; width: 2px; background: #eef1ff; }
+.tl-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--brand); margin-top: 6px; box-shadow: 0 0 0 4px rgba(78,84,200,.12); }
+.tl-title { font-weight: 700; }
+.tl-meta { display: flex; gap: 8px; align-items: center; color: var(--muted); margin-top: 4px; flex-wrap: wrap; }
+
+/* Chips / Tags */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 12px; border: 1px solid #e7eaff; }
+.chip.subject { background: #eef2ff; color: #3949ab; border-color: #dee3ff; }
+.chip.date { background: #fff8e1; color: #795548; border-color: #ffe0b2; }
+.chip.soft { background: #f8faff; color: #374151; }
+
+/* روابط */
+.links { display: grid; gap: 10px; }
+.link { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid #eef1ff; color: #333; transition: background .2s ease, transform .2s ease; }
+.link:hover { background: #f7f8ff; transform: translateX(-2px); }
+
+.empty { color: var(--muted); text-align: center; padding: 14px; }
+
+/* تراكب للسايدبار على الجوال */
+.sb-overlay { display: none; position: fixed; inset: 0; background: rgba(15,16,40,.35); z-index: 40; }
+.sb-overlay.show { display: block; }
+
+/* تجاوبية */
+@media (max-width: 1200px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .wallet { grid-template-columns: repeat(3, minmax(120px, 1fr)); }
+  .layout { grid-template-columns: 220px 1fr; }
+}
+@media (max-width: 900px) {
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .quick { grid-template-columns: 1fr 1fr; }
+  .charts { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .grid { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: 1fr; }
+  /* القائمة المنزلقة من الأعلى (يمكن تعديلها للانزلاق من الجانب إذا رغبت) */
+  .sidebar { position: fixed; inset-inline: 12px; top: 12px; width: calc(100% - 24px); z-index: 50; transform: translateY(-130%); transition: transform .25s ease; }
+  .sidebar.open { transform: translateY(0); }
+  .sb-toggle { display: inline-flex; }
+  .topbar { gap: 8px; }
+  .wallet { grid-template-columns: 1fr 1fr; }
+}

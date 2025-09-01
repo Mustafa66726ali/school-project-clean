@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>جداول الامتحانات | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            direction: rtl;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #4e54c8;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(31, 38, 135, 0.5);
+        }
+
+        .stat-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .stat-card.total .stat-icon { color: #3498db; }
+        .stat-card.upcoming .stat-icon { color: #f39c12; }
+        .stat-card.today .stat-icon { color: #e74c3c; }
+
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #7f8c8d;
+            font-size: 1.1em;
+            font-weight: 600;
+        }
+
+        .actions-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .actions-title {
+            color: #4e54c8;
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .actions-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .action-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 15px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .action-btn i {
+            font-size: 1.2em;
+        }
+
+        .recent-exams {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .recent-title {
+            color: #4e54c8;
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .exam-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .exam-item:hover {
+            background: #e9ecef;
+            transform: translateX(-5px);
+        }
+
+        .exam-info {
+            flex: 1;
+        }
+
+        .exam-name {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .exam-details {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+
+        .exam-date {
+            background: #4e54c8;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .no-exams {
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+            padding: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .actions-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .exam-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-calendar-alt"></i> جداول الامتحانات</h1>
+            <p>إدارة وتنظيم جداول الامتحانات المدرسية</p>
+        </div>
+
+        <!-- Statistics -->
+        <div class="stats-grid">
+            <div class="stat-card total">
+                <i class="fas fa-list-alt stat-icon"></i>
+                <div class="stat-number">{{ total_exams }}</div>
+                <div class="stat-label">إجمالي الجداول</div>
+            </div>
+            <div class="stat-card upcoming">
+                <i class="fas fa-clock stat-icon"></i>
+                <div class="stat-number">{{ upcoming_exams }}</div>
+                <div class="stat-label">امتحانات قادمة</div>
+            </div>
+            <div class="stat-card today">
+                <i class="fas fa-calendar-day stat-icon"></i>
+                <div class="stat-number">{{ today_exams }}</div>
+                <div class="stat-label">امتحانات اليوم</div>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="actions-section">
+            <h2 class="actions-title">الإجراءات السريعة</h2>
+            <div class="actions-grid">
+                <a href="{{ url_for('exam.add_exam') }}" class="action-btn">
+                    <i class="fas fa-plus"></i>
+                    إضافة جدول جديد
+                </a>
+                <a href="{{ url_for('exam.exam_list') }}" class="action-btn">
+                    <i class="fas fa-list"></i>
+                    عرض جميع الجداول
+                </a>
+                <a href="{{ url_for('exam.calendar') }}" class="action-btn">
+                    <i class="fas fa-calendar"></i>
+                    التقويم
+                </a>
+                <a href="#" class="action-btn">
+                    <i class="fas fa-file-export"></i>
+                    تصدير التقارير
+                </a>
+            </div>
+        </div>
+
+        <!-- Recent Exams -->
+        <div class="recent-exams">
+            <h2 class="recent-title">الامتحانات القريبة (الأسبوع القادم)</h2>
+            {% if recent_exams %}
+                {% for exam in recent_exams %}
+                <div class="exam-item">
+                    <div class="exam-info">
+                        <div class="exam-name">{{ exam.name }}</div>
+                        <div class="exam-details">
+                            <i class="fas fa-book"></i> {{ exam.subject.name }} |
+                            <i class="fas fa-door-open"></i> {{ exam.classroom.name }} |
+                            <i class="fas fa-user"></i> {{ exam.teacher.name }} |
+                            <i class="fas fa-clock"></i> {{ exam.start_time.strftime('%H:%M') }} - {{ exam.end_time.strftime('%H:%M') }}
+                        </div>
+                    </div>
+                    <div class="exam-date">
+                        {{ exam.exam_date.strftime('%Y/%m/%d') }}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="no-exams">
+                    <i class="fas fa-info-circle"></i>
+                    لا توجد امتحانات مجدولة للأسبوع القادم
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // تحديث الصفحة كل 5 دقائق لعرض أحدث البيانات
+        setTimeout(function() {
+            location.reload();
+        }, 300000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% macro subject_icon(subject) %}
+    {%- set name = subject.name|lower -%}
+    {%- if 'رياض' in name or 'math' in name %}🧮
+    {%- elif 'فيز' in name or 'phys' in name %}🧲
+    {%- elif 'كيم' in name or 'chem' in name %}⚗️
+    {%- elif 'أحياء' in name or 'bio' in name %}🧬
+    {%- elif 'عرب' in name or 'arab' in name %}📖
+    {%- elif 'انج' in name or 'engl' in name %}🇬🇧
+    {%- elif 'دين' in name or 'اسلام' in name %}☪️
+    {%- elif 'تاريخ' in name or 'تاريخ' in name or 'hist' in name %}📜
+    {%- elif 'جغ' in name or 'geo' in name %}🌍
+    {%- elif 'حاسب' in name or 'كمبيوتر' in name or 'comp' in name %}💻
+    {%- elif 'فنون' in name or 'رسم' in name or 'art' in name %}🎨
+    {%- elif 'تربية' in name or 'تربيه' in name or 'تربية' in name %}🏫
+    {%- else %}📚
+    {%- endif %}
+{% endmacro %}

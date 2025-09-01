@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة الحضور - لوحة التحكم</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --primary-light: #a5b4fc;
+            --success: #10b981;
+            --success-light: #6ee7b7;
+            --warning: #f59e0b;
+            --warning-light: #fcd34d;
+            --danger: #ef4444;
+            --danger-light: #fca5a5;
+            --dark: #0f172a;
+            --gray: #1e293b;
+            --light-gray: #334155;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --bg: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --card-bg: rgba(30, 41, 59, 0.8);
+            --glass: rgba(255, 255, 255, 0.1);
+            --shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .glass-effect {
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .animate-slide-up {
+            animation: slideUp 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { 
+                opacity: 0; 
+                transform: translateY(20px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .loading {
+            animation: pulse 2s infinite;
+        }
+
+        /* شريط علوي عصري */
+        .top-bar {
+            background: var(--card-bg);
+            padding: 1.5rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .top-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .back-btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            box-shadow: var(--shadow);
+        }
+
+        .back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .page-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-light), var(--text));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .today-stats {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--glass);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .stat-item:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .stat-item.present {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(110, 231, 183, 0.1));
+            border-color: var(--success-light);
+            color: var(--success-light);
+        }
+
+        .stat-item.absent {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(252, 165, 165, 0.1));
+            border-color: var(--danger-light);
+            color: var(--danger-light);
+        }
+
+        .stat-value {
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        /* بطاقات الإحصائيات العصرية */
+        .stats-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--primary-light));
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-lg);
+            background: rgba(30, 41, 59, 0.9);
+        }
+
+        .stat-card .icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-card h3 {
+            color: var(--text-muted);
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            font-weight: 500;
+        }
+
+        .stat-card .value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-card .trend {
+            font-size: 0.9rem;
+            color: var(--success-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        /* فلاتر عصرية */
+        .filters-section {
+            background: var(--card-bg);
+            padding: 2rem;
+            margin: 0 2rem 2rem 2rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        .filters-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            align-items: end;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .filter-group label {
+            font-size: 0.95rem;
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .filter-group select,
+        .filter-group input {
+            padding: 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .filter-group select:focus,
+        .filter-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .search-btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            box-shadow: var(--shadow);
+        }
+
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* جدول عصري */
+        .students-section {
+            margin: 0 2rem 2rem 2rem;
+            background: var(--card-bg);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        .section-header {
+            padding: 2rem;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(165, 180, 252, 0.05));
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: linear-gradient(135deg, var(--text), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .students-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .students-table th {
+            background: rgba(99, 102, 241, 0.1);
+            padding: 1.5rem 1rem;
+            text-align: center;
+            font-weight: 700;
+            color: var(--text);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+        }
+
+        .students-table td {
+            padding: 1.25rem 1rem;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .students-table tbody tr {
+            transition: all 0.3s ease;
+        }
+
+        .students-table tbody tr:hover {
+            background: rgba(99, 102, 241, 0.1);
+            transform: scale(1.01);
+        }
+
+        .attendance-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            min-width: 80px;
+        }
+
+        .attendance-badge.present {
+            background: linear-gradient(135deg, var(--success), var(--success-light));
+            color: white;
+        }
+
+        .attendance-badge.absent {
+            background: linear-gradient(135deg, var(--danger), var(--danger-light));
+            color: white;
+        }
+
+        .attendance-badge.late {
+            background: linear-gradient(135deg, var(--warning), var(--warning-light));
+            color: white;
+        }
+
+        .attendance-badge:hover {
+            transform: scale(1.05);
+            box-shadow: var(--shadow);
+        }
+
+        /* الرسوم البيانية العصرية */
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 2rem;
+            padding: 2rem;
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+            transition: all 0.3s ease;
+        }
+
+        .chart-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .chart-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: linear-gradient(135deg, var(--text), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .chart-type-selector {
+            padding: 0.75rem 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text);
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .chart-type-selector:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .chart-container {
+            height: 350px;
+            position: relative;
+        }
+
+        /* تحسينات للاستجابة */
+        @media (max-width: 768px) {
+            .top-bar {
+                padding: 1rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            .today-stats {
+                gap: 1rem;
+                flex-wrap: wrap;
+            }
+
+            .stats-cards {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+
+            .filters-section {
+                margin: 0 1rem 2rem 1rem;
+                padding: 1.5rem;
+            }
+
+            .filters-row {
+                grid-template-columns: 1fr;
+            }
+
+            .students-section {
+                margin: 0 1rem 2rem 1rem;
+            }
+
+            .charts-section {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .demo-badge {
+            background: linear-gradient(135deg, var(--warning), var(--warning-light));
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-right: 1rem;
+        }
+
+        .section-header {
+            padding: 1rem 1.5rem;
+            background: var(--light-gray);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .students-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .students-table th,
+        .students-table td {
+            padding: 1rem;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .students-table th {
+            background: var(--light-gray);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .students-table tbody tr:hover {
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .attendance-select {
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--light-gray);
+            color: var(--text);
+            font-size: 0.8rem;
+        }
+
+        .attendance-select.present {
+            background: rgba(72, 187, 120, 0.2);
+            border-color: var(--success);
+        }
+
+        .attendance-select.absent {
+            background: rgba(245, 101, 101, 0.2);
+            border-color: var(--danger);
+        }
+
+        .attendance-select.late {
+            background: rgba(237, 137, 54, 0.2);
+            border-color: var(--warning);
+        }
+
+        /* الرسوم البيانية */
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 2rem;
+            padding: 2rem;
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .chart-type-selector {
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--light-gray);
+            color: var(--text);
+            font-size: 0.8rem;
+        }
+
+        .chart-container {
+            height: 300px;
+            position: relative;
+        }
+
+        /* تحسينات للاستجابة */
+        @media (max-width: 768px) {
+            .top-bar {
+                padding: 1rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            .today-stats {
+                gap: 1rem;
+            }
+
+            .stats-cards {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+
+            .filters-section {
+                margin: 0 1rem;
+                padding: 1rem;
+            }
+
+            .filters-row {
+                grid-template-columns: 1fr;
+            }
+
+            .students-section {
+                margin: 1rem;
+            }
+
+            .charts-section {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body class="animate-fade-in">
+    <!-- شريط علوي عصري -->
+    <div class="top-bar glass-effect">
+        <div class="top-bar-left">
+            <a href="/admin" class="back-btn">
+                <i class="fas fa-arrow-right"></i>
+                العودة للوحة التحكم
+            </a>
+            <div class="page-title">
+                <i class="fas fa-users"></i>
+                إدارة الحضور
+                <span class="demo-badge">وضع التجربة</span>
+            </div>
+        </div>
+        <div class="today-stats">
+            <div class="stat-item present">
+                <i class="fas fa-user-check"></i>
+                <div>
+                    <div class="stat-value" id="todayPresent">0</div>
+                    <small>حاضر اليوم</small>
+                </div>
+            </div>
+            <div class="stat-item absent">
+                <i class="fas fa-user-times"></i>
+                <div>
+                    <div class="stat-value" id="todayAbsent">0</div>
+                    <small>غائب اليوم</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- بطاقات الإحصائيات -->
+    <div class="stats-cards">
+        <div class="stat-card">
+            <div class="icon">📅</div>
+            <h3>حضور هذا الأسبوع</h3>
+            <div class="value" id="weeklyAttendance">88%</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📊</div>
+            <h3>حضور هذا الشهر</h3>
+            <div class="value" id="monthlyAttendance">82%</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">👥</div>
+            <h3>إجمالي الطلاب</h3>
+            <div class="value" id="totalStudents">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">✅</div>
+            <h3>الحاضرون اليوم</h3>
+            <div class="value" id="presentToday">0</div>
+        </div>
+    </div>
+
+    <!-- فلاتر التصفية -->
+    <div class="filters-section">
+        <div class="filters-row">
+            <div class="filter-group">
+                <label for="classFilter">الفصل</label>
+                <select id="classFilter">
+                    <option value="">اختر الفصل</option>
+                    {% for classroom in classes %}
+                    <option value="{{ classroom.id }}">{{ classroom.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="levelFilter">المستوى</label>
+                <select id="levelFilter">
+                    <option value="">جميع المستويات</option>
+                    <option value="ابتدائي">ابتدائي</option>
+                    <option value="متوسط">متوسط</option>
+                    <option value="ثانوي">ثانوي</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="searchInput">البحث بالاسم</label>
+                <input type="text" id="searchInput" placeholder="ابحث عن اسم الفصل...">
+            </div>
+            <div class="filter-group">
+                <label>&nbsp;</label>
+                <button class="search-btn" onclick="loadAttendanceData()">
+                    <i class="fas fa-search"></i>
+                    بحث
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- جدول الطلاب -->
+    <div class="students-section">
+        <div class="section-header">
+            <div class="section-title">
+                <i class="fas fa-users"></i>
+                سجل الحضور
+            </div>
+            <div style="display: flex; gap: 1rem;">
+                <button class="search-btn" onclick="exportToPDF()">
+                    <i class="fas fa-file-pdf"></i>
+                    طباعة PDF
+                </button>
+                <button class="search-btn" onclick="saveAttendance()">
+                    <i class="fas fa-save"></i>
+                    حفظ الحضور
+                </button>
+            </div>
+        </div>
+        <div class="table-container">
+            <table class="students-table">
+                <thead>
+                    <tr>
+                        <th>رقم الطالب</th>
+                        <th>اسم الطالب</th>
+                        <th id="subjectsHeader">المواد</th>
+                    </tr>
+                </thead>
+                <tbody id="studentsTableBody">
+                    <tr>
+                        <td colspan="3" class="loading">
+                            <i class="fas fa-spinner fa-spin"></i>
+                            جاري تحميل البيانات...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- الرسوم البيانية العصرية -->
+    <div class="charts-section animate-slide-up">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <i class="fas fa-chart-bar"></i>
+                    حضور المواد
+                </div>
+                <select class="chart-type-selector" onchange="updateChart('subjectsChart', this.value)">
+                    <option value="bar">أعمدة</option>
+                    <option value="pie">دائري</option>
+                    <option value="doughnut">حلقي</option>
+                </select>
+            </div>
+            <div class="chart-container">
+                <canvas id="subjectsChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <i class="fas fa-calendar-alt"></i>
+                    حضور شهري
+                </div>
+                <select class="chart-type-selector" onchange="updateChart('monthlyChart', this.value)">
+                    <option value="line">خطي</option>
+                    <option value="bar">أعمدة</option>
+                </select>
+            </div>
+            <div class="chart-container">
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <i class="fas fa-chart-line"></i>
+                    حضور أسبوعي
+                </div>
+                <select class="chart-type-selector" onchange="updateChart('weeklyChart', this.value)">
+                    <option value="bar">أعمدة</option>
+                    <option value="line">خطي</option>
+                    <option value="radar">رادار</option>
+                </select>
+            </div>
+            <div class="chart-container">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // البيانات الوهمية للاختبار
+        const mockData = {
+            students: [
+                { id: 1, name: "أحمد محمد علي", number: "2024001" },
+                { id: 2, name: "فاطمة أحمد حسن", number: "2024002" },
+                { id: 3, name: "محمد عبد الله", number: "2024003" },
+                { id: 4, name: "عائشة محمود", number: "2024004" },
+                { id: 5, name: "عمر خالد", number: "2024005" },
+                { id: 6, name: "زينب حسام", number: "2024006" },
+                { id: 7, name: "يوسف أحمد", number: "2024007" },
+                { id: 8, name: "مريم عبدالرحمن", number: "2024008" }
+            ],
+            subjects: [
+                { id: 1, name: "الرياضيات" },
+                { id: 2, name: "العلوم" },
+                { id: 3, name: "اللغة العربية" },
+                { id: 4, name: "اللغة الإنجليزية" },
+                { id: 5, name: "التاريخ" }
+            ],
+            attendance: {}
+        };
+
+        let studentsData = [];
+        let subjectsData = [];
+        let attendanceData = {};
+        let charts = {};
+
+        // المواد المتاحة
+        const availableSubjects = JSON.parse('{{ subjects_json|safe }}');
+
+        // تحميل البيانات عند بدء التشغيل
+        document.addEventListener('DOMContentLoaded', function() {
+            generateMockAttendance();
+            initializeCharts();
+            loadMockData();
+            updateStatistics();
+            addAnimations();
+        });
+
+        // إنشاء بيانات حضور عشوائية
+        function generateMockAttendance() {
+            const statuses = ['present', 'absent', 'late'];
+            const weights = [0.7, 0.2, 0.1]; // 70% حاضر, 20% غائب, 10% متأخر
+            
+            mockData.students.forEach(student => {
+                mockData.attendance[student.id] = {};
+                mockData.subjects.forEach(subject => {
+                    const random = Math.random();
+                    let status = 'present';
+                    
+                    if (random < weights[1]) status = 'absent';
+                    else if (random < weights[1] + weights[2]) status = 'late';
+                    
+                    mockData.attendance[student.id][subject.id] = status;
+                });
+            });
+        }
+
+        // تحميل بيانات الحضور (وضع التجربة)
+        function loadAttendanceData() {
+            const classId = document.getElementById('classFilter').value;
+            const level = document.getElementById('levelFilter').value;
+            const search = document.getElementById('searchInput').value;
+
+            if (!classId) {
+                document.getElementById('studentsTableBody').innerHTML = 
+                    '<tr><td colspan="8" class="no-data">الرجاء اختيار فصل لعرض بيانات الحضور</td></tr>';
+                return;
+            }
+
+            // عرض رسالة التحميل
+            document.getElementById('studentsTableBody').innerHTML = 
+                '<tr><td colspan="8" class="loading"><i class="fas fa-spinner fa-spin"></i> جاري تحميل البيانات...</td></tr>';
+
+            // محاكاة تأخير التحميل
+            setTimeout(() => {
+                // إعادة توليد البيانات الوهمية
+                generateMockAttendance();
+                
+                // تحميل البيانات الوهمية
+                loadMockData();
+                
+                // تحديث الإحصائيات
+                updateStatistics();
+                
+                // إضافة رسالة نجاح
+                showSuccessMessage('تم تحميل بيانات الحضور بنجاح');
+            }, 800);
+        }
+
+        // تحديث الإحصائيات
+        function updateStatistics() {
+            let totalPresent = 0;
+            let totalAbsent = 0;
+            let totalLate = 0;
+            let totalStudents = mockData.students.length;
+            
+            // حساب الإحصائيات
+            mockData.students.forEach(student => {
+                let studentPresent = 0;
+                let studentLate = 0;
+                mockData.subjects.forEach(subject => {
+                    const status = mockData.attendance[student.id][subject.id];
+                    if (status === 'present') studentPresent++;
+                    else if (status === 'late') studentLate++;
+                });
+                
+                if (studentPresent > mockData.subjects.length / 2) {
+                    totalPresent++;
+                } else if (studentLate > 0) {
+                    totalLate++;
+                } else {
+                    totalAbsent++;
+                }
+            });
+            
+            // تحديث العناصر مع تأثيرات
+            animateCounter('todayPresent', totalPresent);
+            animateCounter('todayAbsent', totalAbsent);
+            animateCounter('totalStudents', totalStudents);
+            animateCounter('presentToday', totalPresent);
+            
+            // تحديث النسب المئوية
+            const weeklyPercentage = Math.round((totalPresent / totalStudents) * 100);
+            const monthlyPercentage = Math.round(((totalPresent + totalLate * 0.5) / totalStudents) * 100);
+            
+            document.getElementById('weeklyAttendance').textContent = weeklyPercentage + '%';
+            document.getElementById('monthlyAttendance').textContent = monthlyPercentage + '%';
+        }
+
+        function animateCounter(elementId, targetValue) {
+            const element = document.getElementById(elementId);
+            const currentValue = parseInt(element.textContent) || 0;
+            const increment = targetValue > currentValue ? 1 : -1;
+            const duration = 500;
+            const steps = Math.abs(targetValue - currentValue);
+            const stepDuration = steps > 0 ? duration / steps : 0;
+            
+            let current = currentValue;
+            const timer = setInterval(() => {
+                current += increment;
+                element.textContent = current;
+                
+                if (current === targetValue) {
+                    clearInterval(timer);
+                    element.style.transform = 'scale(1.1)';
+                    setTimeout(() => {
+                        element.style.transform = 'scale(1)';
+                    }, 200);
+                }
+            }, stepDuration);
+        }
+
+        function showSuccessMessage(message) {
+            // إنشاء عنصر الرسالة
+            const messageEl = document.createElement('div');
+            messageEl.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: linear-gradient(135deg, var(--success), var(--success-light));
+                color: white;
+                padding: 1rem 2rem;
+                border-radius: 12px;
+                box-shadow: var(--shadow-lg);
+                z-index: 1000;
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                font-weight: 600;
+                transform: translateX(100%);
+                transition: all 0.3s ease;
+            `;
+            messageEl.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`;
+            
+            document.body.appendChild(messageEl);
+            
+            // تحريك الرسالة للداخل
+            setTimeout(() => {
+                messageEl.style.transform = 'translateX(0)';
+            }, 100);
+            
+            // إزالة الرسالة بعد 3 ثواني
+            setTimeout(() => {
+                messageEl.style.transform = 'translateX(100%)';
+                setTimeout(() => {
+                    document.body.removeChild(messageEl);
+                }, 300);
+            }, 3000);
+        }
+
+        // تحديث جدول الطلاب
+        function updateStudentsTable() {
+            const tbody = document.getElementById('studentsTableBody');
+            
+            if (studentsData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="no-data">لا توجد بيانات طلاب لهذا الفصل</td></tr>';
+                return;
+            }
+            
+            // تحديث رأس الجدول
+            let headerHtml = '<th>رقم الطالب</th><th>اسم الطالب</th>';
+            availableSubjects.forEach(subject => {
+                headerHtml += `<th>${subject.name}</th>`;
+            });
+            document.querySelector('.students-table thead tr').innerHTML = headerHtml;
+
+            // تحديث محتوى الجدول
+            let html = '';
+            studentsData.forEach((student, index) => {
+                html += `<tr>
+                    <td>${index + 1}</td>
+                    <td>${student.student_name}</td>`;
+                
+                availableSubjects.forEach(subject => {
+                    const status = student.status || 'present';
+                    html += `<td>
+                        <select class="attendance-select ${status}" 
+                                onchange="updateAttendanceStatus(${student.student_id}, ${subject.id}, this.value, this)"
+                                data-student="${student.student_id}" 
+                                data-subject="${subject.id}">
+                            <option value="present" ${status === 'present' ? 'selected' : ''}>حاضر</option>
+                            <option value="absent" ${status === 'absent' ? 'selected' : ''}>غائب</option>
+                            <option value="late" ${status === 'late' ? 'selected' : ''}>متأخر</option>
+                        </select>
+                    </td>`;
+                });
+                
+                html += '</tr>';
+            });
+            
+            tbody.innerHTML = html;
+        }
+
+        // تحديث حالة الحضور
+        function updateAttendanceStatus(studentId, subjectId, status, selectElement) {
+            // تحديث اللون حسب الحالة
+            selectElement.className = `attendance-select ${status}`;
+            
+            // حفظ البيانات محلياً
+            if (!attendanceData[studentId]) {
+                attendanceData[studentId] = {};
+            }
+            attendanceData[studentId][subjectId] = status;
+            
+            // تحديث الإحصائيات
+            updateStats();
+        }
+
+        // حفظ بيانات الحضور
+        async function saveAttendance() {
+            if (!currentClassroom) {
+                alert('الرجاء اختيار فصل أولاً');
+                return;
+            }
+
+            const records = [];
+            Object.keys(attendanceData).forEach(studentId => {
+                Object.keys(attendanceData[studentId]).forEach(subjectId => {
+                    records.push({
+                        student_id: parseInt(studentId),
+                        subject_id: parseInt(subjectId),
+                        status: attendanceData[studentId][subjectId]
+                    });
+                });
+            });
+
+            try {
+                const response = await fetch('/admin/api/attendance/save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        day: new Date().toISOString().split('T')[0],
+                        classroom_id: parseInt(currentClassroom),
+                        records: records
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    alert('تم حفظ بيانات الحضور بنجاح');
+                } else {
+                    alert('حدث خطأ في حفظ البيانات: ' + result.message);
+                }
+            } catch (error) {
+                console.error('خطأ في حفظ البيانات:', error);
+                alert('حدث خطأ في حفظ البيانات');
+            }
+        }
+
+        // تحميل بيانات وهمية
+        function loadMockData() {
+            const tableBody = document.getElementById('studentsTableBody');
+            const table = document.querySelector('.students-table thead tr');
+            
+            // إنشاء رؤوس المواد
+            table.innerHTML = '<th>رقم الطالب</th><th>اسم الطالب</th>';
+            mockData.subjects.forEach(subject => {
+                table.innerHTML += `<th>${subject.name}</th>`;
+            });
+            
+            // إنشاء صفوف الطلاب
+            let bodyHTML = '';
+            mockData.students.forEach(student => {
+                bodyHTML += `<tr class="animate-slide-up">
+                    <td><strong>${student.number}</strong></td>
+                    <td><strong>${student.name}</strong></td>`;
+                
+                mockData.subjects.forEach(subject => {
+                    const status = mockData.attendance[student.id][subject.id] || 'absent';
+                    const statusText = {
+                        'present': 'حاضر',
+                        'absent': 'غائب',
+                        'late': 'متأخر'
+                    };
+                    
+                    bodyHTML += `<td>
+                        <button class="attendance-badge ${status}" 
+                                onclick="toggleAttendance(${student.id}, ${subject.id}, this)"
+                                title="انقر للتبديل">
+                            ${statusText[status]}
+                        </button>
+                    </td>`;
+                });
+                
+                bodyHTML += '</tr>';
+            });
+            
+            tableBody.innerHTML = bodyHTML;
+        }
+
+        // تحديث الإحصائيات
+        function updateStatistics() {
+            const total = mockData.students.length;
+            const present = Object.keys(mockData.attendance).reduce((acc, studentId) => {
+                return acc + Object.keys(mockData.attendance[studentId]).filter(subjectId => mockData.attendance[studentId][subjectId] === 'present').length;
+            }, 0);
+            const absent = Object.keys(mockData.attendance).reduce((acc, studentId) => {
+                return acc + Object.keys(mockData.attendance[studentId]).filter(subjectId => mockData.attendance[studentId][subjectId] === 'absent').length;
+            }, 0);
+            
+            const presentPercent = total > 0 ? Math.round((present / (total * mockData.subjects.length)) * 100) : 0;
+            const absentPercent = total > 0 ? Math.round((absent / (total * mockData.subjects.length)) * 100) : 0;
+
+            document.getElementById('todayPresent').textContent = presentPercent + '%';
+            document.getElementById('todayAbsent').textContent = absentPercent + '%';
+            document.getElementById('totalStudents').textContent = total;
+            document.getElementById('presentToday').textContent = present;
+        }
+
+        // إضافة تأثيرات التحريك
+        function addAnimations() {
+            const elements = document.querySelectorAll('.animate-slide-up');
+            elements.forEach(element => {
+                element.style.transform = 'translateY(20px)';
+                element.style.opacity = 0;
+                setTimeout(() => {
+                    element.style.transform = 'translateY(0)';
+                    element.style.opacity = 1;
+                }, 500);
+            });
+        }
+
+        // تحديث حالة الحضور
+        function toggleAttendance(studentId, subjectId, button) {
+            const status = mockData.attendance[studentId][subjectId];
+            let newStatus = 'present';
+            if (status === 'present') newStatus = 'absent';
+            else if (status === 'absent') newStatus = 'late';
+            else if (status === 'late') newStatus = 'present';
+            
+            mockData.attendance[studentId][subjectId] = newStatus;
+            button.className = `attendance-badge ${newStatus}`;
+            button.textContent = {
+                'present': 'حاضر',
+                'absent': 'غائب',
+                'late': 'متأخر'
+            }[newStatus];
+            
+            updateStatistics();
+        }
+
+        // تهيئة الرسوم البيانية
+        function initializeCharts() {
+            updateChartsWithMockData();
+        }
+
+        function updateChartsWithMockData() {
+            // حساب إحصائيات المواد من البيانات الوهمية
+            const subjectStats = {};
+            mockData.subjects.forEach(subject => {
+                let present = 0;
+                let total = 0;
+                mockData.students.forEach(student => {
+                    const status = mockData.attendance[student.id][subject.id];
+                    if (status === 'present') present++;
+                    total++;
+                });
+                subjectStats[subject.name] = Math.round((present / total) * 100);
+            });
+
+            // رسم بياني للمواد
+            const subjectsCtx = document.getElementById('subjectsChart').getContext('2d');
+            if (charts.subjectsChart) charts.subjectsChart.destroy();
+            charts.subjectsChart = new Chart(subjectsCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(subjectStats),
+                    datasets: [{
+                        label: 'نسبة الحضور %',
+                        data: Object.values(subjectStats),
+                        backgroundColor: [
+                            'rgba(99, 102, 241, 0.8)',
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(239, 68, 68, 0.8)',
+                            'rgba(168, 85, 247, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgb(99, 102, 241)',
+                            'rgb(16, 185, 129)',
+                            'rgb(245, 158, 11)',
+                            'rgb(239, 68, 68)',
+                            'rgb(168, 85, 247)'
+                        ],
+                        borderWidth: 2,
+                        borderRadius: 12
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#f1f5f9' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        },
+                        x: {
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        }
+                    }
+                }
+            });
+
+            // حساب البيانات الشهرية (محاكاة 6 أشهر)
+            const monthlyData = [];
+            for (let i = 0; i < 6; i++) {
+                const baseAttendance = Math.round((Object.values(subjectStats).reduce((a, b) => a + b, 0) / Object.values(subjectStats).length));
+                const variation = Math.random() * 20 - 10; // تباين ±10%
+                monthlyData.push(Math.max(60, Math.min(100, baseAttendance + variation)));
+            }
+
+            // رسم بياني شهري
+            const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+            if (charts.monthlyChart) charts.monthlyChart.destroy();
+            charts.monthlyChart = new Chart(monthlyCtx, {
+                type: 'line',
+                data: {
+                    labels: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
+                    datasets: [{
+                        label: 'نسبة الحضور الشهرية %',
+                        data: monthlyData,
+                        borderColor: 'rgb(99, 102, 241)',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        borderWidth: 4,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: 'rgb(99, 102, 241)',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 3,
+                        pointRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#f1f5f9' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        },
+                        x: {
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        }
+                    }
+                }
+            });
+
+            // حساب البيانات الأسبوعية
+            const weeklyData = [];
+            for (let i = 0; i < 6; i++) {
+                const baseAttendance = Math.round((Object.values(subjectStats).reduce((a, b) => a + b, 0) / Object.values(subjectStats).length));
+                const variation = Math.random() * 15 - 7.5;
+                weeklyData.push(Math.max(70, Math.min(100, baseAttendance + variation)));
+            }
+
+            // رسم بياني أسبوعي
+            const weeklyCtx = document.getElementById('weeklyChart').getContext('2d');
+            if (charts.weeklyChart) charts.weeklyChart.destroy();
+            charts.weeklyChart = new Chart(weeklyCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'],
+                    datasets: [{
+                        label: 'نسبة الحضور اليومية %',
+                        data: weeklyData,
+                        backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                        borderColor: 'rgb(16, 185, 129)',
+                        borderWidth: 2,
+                        borderRadius: 12
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#f1f5f9' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        },
+                        x: {
+                            ticks: { color: '#94a3b8' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // تحديث الرسوم البيانية
+        function updateChart(chartId, newType) {
+            if (charts[chartId]) {
+                charts[chartId].destroy();
+            }
+            
+            const ctx = document.getElementById(chartId).getContext('2d');
+            const chartData = getChartData(chartId, newType);
+            
+            charts[chartId] = new Chart(ctx, {
+                type: newType,
+                data: chartData,
+                options: getChartOptions(newType)
+            });
+        }
+
+        function getChartData(chartId, type) {
+            const colors = [
+                'rgba(99, 102, 241, 0.8)',
+                'rgba(16, 185, 129, 0.8)',
+                'rgba(245, 158, 11, 0.8)',
+                'rgba(239, 68, 68, 0.8)',
+                'rgba(168, 85, 247, 0.8)'
+            ];
+
+            switch(chartId) {
+                case 'subjectsChart':
+                    const subjectStats = {};
+                    mockData.subjects.forEach(subject => {
+                        let present = 0;
+                        mockData.students.forEach(student => {
+                            if (mockData.attendance[student.id][subject.id] === 'present') present++;
+                        });
+                        subjectStats[subject.name] = Math.round((present / mockData.students.length) * 100);
+                    });
+                    return {
+                        labels: Object.keys(subjectStats),
+                        datasets: [{
+                            label: 'نسبة الحضور %',
+                            data: Object.values(subjectStats),
+                            backgroundColor: colors,
+                            borderColor: colors.map(c => c.replace('0.8', '1')),
+                            borderWidth: 2
+                        }]
+                    };
+                default:
+                    return { labels: [], datasets: [] };
+            }
+        }
+
+        function getChartOptions(type) {
+            const baseOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#f1f5f9' }
+                    }
+                }
+            };
+
+            if (type === 'pie' || type === 'doughnut') {
+                return baseOptions;
+            }
+
+            return {
+                ...baseOptions,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: { color: '#94a3b8' },
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                    },
+                    x: {
+                        ticks: { color: '#94a3b8' },
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                    }
+                }
+            };
+        }
+
+        // خاصية طباعة PDF
+        function exportToPDF() {
+            const button = event.target;
+            const originalText = button.innerHTML;
+            
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري التحضير...';
+            button.disabled = true;
+            
+            // إنشاء محتوى PDF
+            const printContent = generatePrintContent();
+            
+            // فتح نافذة طباعة
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(printContent);
+            printWindow.document.close();
+            
+            setTimeout(() => {
+                printWindow.print();
+                button.innerHTML = originalText;
+                button.disabled = false;
+                showSuccessMessage('تم تحضير ملف PDF للطباعة');
+            }, 1000);
+        }
+
+        function generatePrintContent() {
+            const selectedClass = document.getElementById('classFilter').selectedOptions[0]?.text || 'جميع الفصول';
+            const currentDate = new Date().toLocaleDateString('ar-SA');
+            
+            let tableRows = '';
+            mockData.students.forEach(student => {
+                let row = `<tr>
+                    <td>${student.number}</td>
+                    <td>${student.name}</td>`;
+                
+                mockData.subjects.forEach(subject => {
+                    const status = mockData.attendance[student.id][subject.id];
+                    const statusText = {
+                        'present': '✓',
+                        'absent': '✗',
+                        'late': '△'
+                    }[status];
+                    const statusClass = status === 'present' ? 'present' : status === 'late' ? 'late' : 'absent';
+                    row += `<td class="${statusClass}">${statusText}</td>`;
+                });
+                
+                row += '</tr>';
+                tableRows += row;
+            });
+            
+            return `
+                <!DOCTYPE html>
+                <html lang="ar" dir="rtl">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>سجل الحضور - ${selectedClass}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; margin: 20px; direction: rtl; }
+                        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 20px; }
+                        .school-name { font-size: 24px; font-weight: bold; margin-bottom: 10px; }
+                        .report-title { font-size: 18px; color: #666; }
+                        .info-section { margin: 20px 0; display: flex; justify-content: space-between; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+                        th { background-color: #f5f5f5; font-weight: bold; }
+                        .present { color: #28a745; font-weight: bold; }
+                        .absent { color: #dc3545; font-weight: bold; }
+                        .late { color: #ffc107; font-weight: bold; }
+                        .footer { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
+                        .legend { margin: 20px 0; }
+                        .legend span { margin: 0 15px; }
+                        @media print { body { margin: 0; } }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <div class="school-name">نظام إدارة المدرسة</div>
+                        <div class="report-title">سجل الحضور اليومي</div>
+                    </div>
+                    
+                    <div class="info-section">
+                        <div><strong>الفصل:</strong> ${selectedClass}</div>
+                        <div><strong>التاريخ:</strong> ${currentDate}</div>
+                        <div><strong>عدد الطلاب:</strong> ${mockData.students.length}</div>
+                    </div>
+                    
+                    <div class="legend">
+                        <strong>الرموز:</strong>
+                        <span class="present">✓ حاضر</span>
+                        <span class="late">△ متأخر</span>
+                        <span class="absent">✗ غائب</span>
+                    </div>
+                    
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>رقم الطالب</th>
+                                <th>اسم الطالب</th>
+                                ${mockData.subjects.map(s => `<th>${s.name}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${tableRows}
+                        </tbody>
+                    </table>
+                    
+                    <div class="footer">
+                        <p>تم إنشاء هذا التقرير في ${new Date().toLocaleString('ar-SA')}</p>
+                        <p>نظام إدارة المدرسة - وضع التجربة</p>
+                    </div>
+                </body>
+                </html>
+            `;
+        }
+
+        // تحديث الإحصائيات عند تغيير الحضور
+        function updateStatisticsAndCharts() {
+            updateStatistics();
+            updateChartsWithMockData();
+        }
+
+        // استدعاء تحديث الرسوم البيانية عند تغيير الحضور
+        function toggleAttendance(studentId, subjectId, button) {
+            const statuses = ['present', 'absent', 'late'];
+            const statusTexts = {
+                'present': 'حاضر',
+                'absent': 'غائب',
+                'late': 'متأخر'
+            };
+            
+            let currentStatus = button.className.includes('present') ? 'present' : 
+                               button.className.includes('late') ? 'late' : 'absent';
+            
+            let currentIndex = statuses.indexOf(currentStatus);
+            let nextIndex = (currentIndex + 1) % statuses.length;
+            let nextStatus = statuses[nextIndex];
+            
+            // تأثير الانتقال
+            button.style.transform = 'scale(0.9)';
+            setTimeout(() => {
+                button.className = `attendance-badge ${nextStatus}`;
+                button.textContent = statusTexts[nextStatus];
+                button.style.transform = 'scale(1)';
+            }, 150);
+            
+            // تحديث البيانات
+            mockData.attendance[studentId][subjectId] = nextStatus;
+            
+            // تحديث الإحصائيات والرسوم البيانية
+            setTimeout(() => {
+                updateStatistics();
+                updateChartsWithMockData();
+            }, 200);
+        }
+
+        // تحديث الرسم الأسبوعي
+        function updateWeeklyChart() {
+            const type = document.getElementById('weeklyChartType').value;
+            charts.weekly.config.type = type;
+            charts.weekly.update();
+        }
+    </script>
+</body>
+</html>

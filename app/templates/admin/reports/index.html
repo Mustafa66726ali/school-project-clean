@@ -1,0 +1,187 @@
+{% extends 'admin/reports/layout.html' %}
+
+{% block title %}لوحة التحكم الإحصائية{% endblock %}
+
+{# إبقاء السايدبار ظاهرًا بالاعتماد على التخطيط الافتراضي with-sidebar #}
+
+{% block header %}
+  <div class="container" style="text-align:center;">
+    <h1>لوحة التحكم الإحصائية</h1>
+    <div class="actions" style="justify-content:center; margin-top:8px;">
+      <a class="btn" href="{{ url_for('admin.dashboard') }}">↩️ العودة للوحة التحكم الرئيسية</a>
+    </div>
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div class="container">
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kpi-title">إجمالي الإيرادات (12 شهرًا)</div>
+        <div class="kpi-value" id="kpiRevenues">—</div>
+        <div class="kpi-sub">آخر 12 شهرًا</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-title">إجمالي المصروفات (12 شهرًا)</div>
+        <div class="kpi-value" id="kpiExpenses">—</div>
+        <div class="kpi-sub">آخر 12 شهرًا</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-title">الرصيد المتاح</div>
+        <div class="kpi-value" id="kpiBalance">—</div>
+        <div class="kpi-sub">حتى اليوم</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-title">إجمالي الطلاب</div>
+        <div class="kpi-value" id="kpiStudents">—</div>
+        <div class="kpi-sub">الحالي</div>
+      </div>
+    </div>
+    <div class="charts">
+      <div class="chart-card">
+        <div class="header"><h3>الإيرادات مقابل المصروفات (شهرية)</h3>
+          <select id="revExpType">
+            <option value="line">خطّي</option>
+            <option value="bar">أعمدة</option>
+            <option value="radar">رادار</option>
+            <option value="doughnut">دونات (إجمالي)</option>
+            <option value="pie">باي (إجمالي)</option>
+            <option value="polarArea">مناطق قطبية (إجمالي)</option>
+          </select>
+        </div>
+        <canvas id="revExp"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="header"><h3>توزيع الطلاب على الفصول</h3>
+          <select id="studDistType">
+            <option value="doughnut">دونات</option>
+            <option value="pie">باي</option>
+            <option value="polarArea">مناطق قطبية</option>
+            <option value="bar">أعمدة</option>
+            <option value="radar">رادار</option>
+          </select>
+        </div>
+        <canvas id="studentsDistribution"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="header"><h3>حوافز مقابل سلفيات المدرسين</h3>
+          <select id="bonusAdvType">
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+            <option value="radar">رادار</option>
+            <option value="doughnut">دونات (إجمالي)</option>
+            <option value="pie">باي (إجمالي)</option>
+            <option value="polarArea">مناطق قطبية (إجمالي)</option>
+          </select>
+        </div>
+        <canvas id="bonusAdvance"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="header"><h3>معدل الإشغال للفصول</h3>
+          <select id="occType">
+            <option value="radar">رادار</option>
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+            <option value="polarArea">مناطق قطبية</option>
+          </select>
+        </div>
+        <canvas id="classroomsOccupancy"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (async function(){
+      const brand = '#4e54c8';
+      const brand2 = '#8f94fb';
+      const ok = '#43a047';
+      const gray = '#9aa3c7';
+      const fmt = new Intl.NumberFormat('ar-EG', {maximumFractionDigits: 0});
+
+      try {
+        const res = await fetch('/admin/reports/dashboard.json', {credentials:'same-origin'});
+        const data = await res.json();
+
+        // KPIs
+        const k = data.kpis || {};
+        document.getElementById('kpiRevenues').textContent = fmt.format(k.total_revenues_12m || 0) + ' ج.م';
+        document.getElementById('kpiExpenses').textContent = fmt.format(k.total_expenses_12m || 0) + ' ج.م';
+        document.getElementById('kpiBalance').textContent  = fmt.format(k.available_balance || 0) + ' ج.م';
+        document.getElementById('kpiStudents').textContent = fmt.format(k.students_count || 0);
+
+        // 1) إيرادات مقابل مصروفات
+        ReportCharts.register('revExp','revExpType', (type)=>{
+          const months = data.revenue_expense.months;
+          const revs = data.revenue_expense.revenues;
+          const exps = data.revenue_expense.expenses;
+          if(['doughnut','pie','polarArea'].includes(type)){
+            return {
+              type,
+              data: { labels: ['الإيرادات','المصروفات'], datasets: [{ data:[revs.reduce((a,b)=>a+b,0), exps.reduce((a,b)=>a+b,0)], backgroundColor:[ok, brand] }] },
+              options: { responsive:true }
+            }
+          }
+          return {
+            type,
+            data: { labels: months, datasets: [
+              {label:'الإيرادات', data: revs, borderColor: ok, backgroundColor: ok+'55', tension:.3, fill: type!=='radar'},
+              {label:'المصروفات', data: exps, borderColor: brand, backgroundColor: brand+'44', tension:.3, fill: type!=='radar'}
+            ]},
+            options: { responsive:true, plugins:{legend:{position:'bottom'}}, scales:{ y:{ beginAtZero:true } } }
+          }
+        });
+
+        // 2) توزيع الطلاب على الفصول
+        ReportCharts.register('studentsDistribution','studDistType',(type)=>{
+          const labels = data.students_distribution.labels;
+          const values = data.students_distribution.values;
+          const bg = [brand, brand2, gray, '#ffc107', '#26c6da', '#ef5350', '#ab47bc'];
+          return {
+            type,
+            data: { labels, datasets: [{ label: 'الطلاب', data: values, backgroundColor: bg }] },
+            options: { responsive:true, plugins:{legend:{position:'bottom'}}, scales: (type==='bar'||type==='line')? { y:{ beginAtZero:true } } : undefined }
+          }
+        });
+
+        // 3) حوافز مقابل سلفيات المدرسين
+        ReportCharts.register('bonusAdvance','bonusAdvType',(type)=>{
+          const months = data.bonuses_advances.months;
+          const b = data.bonuses_advances.bonuses;
+          const a = data.bonuses_advances.advances;
+          if(['doughnut','pie','polarArea'].includes(type)){
+            return {
+              type,
+              data: { labels: ['الحوافز','السلفيات'], datasets: [{ data:[b.reduce((x,y)=>x+y,0), a.reduce((x,y)=>x+y,0)], backgroundColor:[ok, brand] }] },
+              options: { responsive:true }
+            }
+          }
+          return {
+            type,
+            data: { labels: months, datasets: [
+              {label:'الحوافز', data: b, backgroundColor: ok, borderColor: ok},
+              {label:'السلفيات', data: a, backgroundColor: brand, borderColor: brand}
+            ]},
+            options: { responsive:true, plugins:{legend:{position:'bottom'}}, scales:{ y:{ beginAtZero:true } } }
+          }
+        });
+
+        // 4) معدل الإشغال للفصول
+        ReportCharts.register('classroomsOccupancy','occType',(type)=>{
+          const labels = data.classrooms_occupancy.labels;
+          const values = data.classrooms_occupancy.values;
+          const opts = (type==='radar') ? { scales:{ r:{ beginAtZero:true, max:100 } } } : { scales:{ y:{ beginAtZero:true, max:100 } } };
+          const colors = ['#4e54c8','#8f94fb','#26c6da','#ffb300','#66bb6a','#ef5350','#ab47bc','#5c6bc0'];
+          const bg = (type==='bar') ? values.map((_,i)=> colors[i % colors.length]) : brand2+'33';
+          const border = Array.isArray(bg) ? bg : brand2;
+          return {
+            type,
+            data: { labels, datasets: [{ label:'الإشغال %', data: values, borderColor: border, backgroundColor: bg }] },
+            options: Object.assign({ responsive:true, plugins:{legend:{position:'bottom'}} }, opts)
+          }
+        });
+      } catch (e) {
+        console.error('تعذر تحميل بيانات لوحة التحكم', e);
+      }
+    })();
+  </script>
+{% endblock %}

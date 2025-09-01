@@ -1,0 +1,292 @@
+{% extends 'base.html' %}
+{% block title %}محاسبة المدرّس{% endblock %}
+{% block header %}محاسبة المدرّس{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <style>
+    /* نواة بسيطة ونظيفة لصفحة محاسبة المدرّس */
+    .teacher-acc { --sbw:260px; }
+    .teacher-acc .layout { display:grid; grid-template-columns: var(--sbw) 1fr; gap:16px; min-height:100vh; }
+    @media (max-width: 768px){ .teacher-acc .layout { display:block; } }
+
+    .teacher-acc .sidebar { background:#0f172a; color:#e2e8f0; border-radius:14px; padding:14px; position:sticky; top:10px; height:calc(100vh - 20px); overflow:auto; }
+    .teacher-acc .sb-title { font-weight:800; font-size:16px; margin:6px 0 10px; color:#fff; }
+    .teacher-acc .sb-nav { display:flex; flex-direction:column; gap:8px; }
+    .teacher-acc .sb-link { display:flex; gap:8px; align-items:center; color:#e2e8f0; text-decoration:none; padding:10px 12px; border-radius:10px; transition:.2s; }
+    .teacher-acc .sb-link:hover { background:#1e293b; color:#fff; }
+    .teacher-acc .sb-close { display:none; }
+
+    /* تأكيد صريح لسلوك الديسكتوب (≥ 993px) لمنع أي تداخل من وسائط الهاتف */
+    @media (min-width: 769px){
+      .teacher-acc .sidebar { position: sticky !important; transform: none !important; width: auto !important; box-shadow: none !important; z-index: auto !important; }
+      .teacher-acc #sbOpen { display: none !important; }
+      .teacher-acc .sidebar-backdrop { display: none !important; }
+      .teacher-acc .summary-cards { grid-template-columns: repeat(3, 1fr) !important; }
+    }
+
+    /* الهاتف: الشريط يصبح درجاً + خلفية */
+    @media (max-width: 768px){
+      .teacher-acc .sidebar { position:fixed; inset:auto 0 0 auto; top:0; right:0; height:100vh; width:280px; border-radius:0; transform:translateX(100%); transition:transform .25s ease; z-index:1001; box-shadow:-8px 0 24px rgba(0,0,0,.25); }
+      .teacher-acc .sidebar.open { transform:translateX(0); }
+      .teacher-acc .sb-close { display:inline-block; background:transparent; border:0; color:#fff; font-size:20px; margin-bottom:6px; }
+      .teacher-acc .sidebar-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:1000; }
+      .teacher-acc .sidebar-backdrop.show { opacity:1; pointer-events:auto; }
+    }
+
+    .teacher-acc .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border:1px solid #eef1ff; border-radius:14px; padding:12px 14px; }
+    .teacher-acc .title { font-weight:800; font-size:18px; color:#111827; margin:0; }
+    .teacher-acc .topbar .left { display:flex; align-items:center; gap:10px; min-width:0; }
+    .teacher-acc .mini-metrics { display:flex; align-items:center; gap:10px; color:#6b7280; font-size:12px; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .teacher-acc .mini-metrics .m-item b { font-weight:800; }
+    .teacher-acc .mini-metrics .red { color:#ef4444; }
+    .teacher-acc .mini-metrics .gray { color:#6b7280; }
+    .teacher-acc .mini-metrics .green { color:#16a34a; }
+    .teacher-acc .mini-metrics .m-sep { opacity:.5; }
+    .teacher-acc .actions { display:flex; gap:8px; }
+    .teacher-acc .icon { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; border:1px solid #e5e7eb; background:#fff; color:#4e54c8; }
+    .teacher-acc .icon.danger { color:#ef4444; }
+    .teacher-acc #sbOpen { display:none; }
+    @media (max-width: 768px){ .teacher-acc #sbOpen { display:inline-flex; } }
+
+    /* شارة الإشعارات والجرس */
+    .notif-btn { position: relative; }
+    .notif-badge { position:absolute; top:-6px; left:-6px; background:#ef4444; color:#fff; border-radius:999px; padding:1px 6px; font-size:11px; font-weight:800; min-width:18px; text-align:center; display:none; }
+    .notif-badge.show { display:inline-block; }
+
+    /* Toasts */
+    .toast-host { position: fixed; top: 16px; right: 16px; display:flex; flex-direction:column; gap:8px; z-index: 2000; }
+    .toast { background:#0f172a; color:#e2e8f0; border-radius:12px; padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,.2); width: min(360px, 90vw); border:1px solid #1f2937; }
+    .toast .t-title { font-weight:800; margin:0 0 4px; color:#fff; font-size:14px; }
+    .toast .t-body { margin:0; font-size:13px; color:#d1d5db; }
+    .toast .t-actions { margin-top:8px; display:flex; gap:8px; }
+    .toast .t-btn { background:#4e54c8; color:#fff; border:0; border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer; }
+    .toast .t-btn.gray { background:#6b7280; }
+
+    .teacher-acc .summary-cards { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin-top:12px; }
+    @media (max-width: 1200px){ .teacher-acc .summary-cards { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 992px){ .teacher-acc .summary-cards { grid-template-columns: 1fr; } }
+    .teacher-acc .card { background:#fff; border:1px solid #eef1ff; border-radius:14px; }
+    .teacher-acc .card-h { padding:10px 12px; border-bottom:1px solid #f1f5f9; }
+    .teacher-acc .card-b { padding:12px; }
+    .teacher-acc .card-val { font-size:26px; font-weight:800; color:#111827; text-align:center; }
+    .teacher-acc .card-sub { text-align:center; color:#6b7280; }
+    /* بطاقات آخر العمليات */
+    .teacher-acc .last-cards { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin-top:12px; }
+    @media (max-width: 1200px){ .teacher-acc .last-cards { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 992px){ .teacher-acc .last-cards { grid-template-columns: 1fr; } }
+    .teacher-acc .last-card { position:relative; overflow:hidden; background:linear-gradient(135deg,#ffffff 0%, #f7f8ff 100%); border:1px solid #e8ebff; border-radius:16px; box-shadow:0 6px 16px rgba(78,84,200,0.08); }
+    .teacher-acc .last-card .lc-h { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 14px; border-bottom:1px dashed #e5e7eb; }
+    .teacher-acc .last-card .lc-title { margin:0; font-weight:800; color:#111827; font-size:15px; }
+    .teacher-acc .last-card .lc-icon { width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#eef2ff; color:#4e54c8; }
+    .teacher-acc .last-card .lc-b { padding:14px; display:grid; gap:6px; }
+    .teacher-acc .last-card .lc-amount { font-size:24px; font-weight:900; color:#111827; }
+    .teacher-acc .last-card .lc-date { color:#6b7280; font-size:13px; }
+    .teacher-acc .last-card .lc-actions { display:flex; gap:8px; margin-top:8px; }
+    .teacher-acc .btn { display:inline-flex; align-items:center; gap:6px; background:#4e54c8; color:#fff; text-decoration:none; border:0; border-radius:10px; padding:8px 12px; font-size:13px; }
+    .teacher-acc .btn.alt { background:#0ea5e9; }
+    .teacher-acc .btn.gray { background:#6b7280; }
+    .teacher-acc .muted { color:#9ca3af; font-size:13px; }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="teacher-acc">
+  <div class="layout">
+    <aside class="sidebar" aria-label="الشريط الجانبي">
+      <button class="sb-close" id="sbClose" title="إغلاق"><i class="fas fa-times"></i></button>
+      <div class="sb-title">القائمة</div>
+      <nav class="sb-nav">
+        <a class="sb-link" href="{{ url_for('teacher_portal.dashboard') }}"><i class="fas fa-home"></i> لوحة التحكم</a>
+        <a class="sb-link" href="{{ url_for('teacher_portal.advances') }}"><i class="fas fa-hand-holding-usd"></i> السلفيات</a>
+        <a class="sb-link" href="{{ url_for('teacher_portal.salaries') }}"><i class="fas fa-money-bill-wave"></i> المرتبات</a>
+        <a class="sb-link" href="{{ url_for('teacher_portal.bonuses') }}"><i class="fas fa-gift"></i> الحوافز</a>
+      </nav>
+    </aside>
+    <div class="sidebar-backdrop" id="sbBackdrop"></div>
+
+    <main class="content">
+      <header class="topbar">
+        <div class="left">
+          <h3 class="title">المحفظة</h3>
+          <div class="mini-metrics">
+            <span class="m-item">متبقي السلفيات: <b class="red">{{ '{:,.0f}'.format(wallet.remaining_advances|default(0, true)) }}</b> <small class="muted">الف جنيه</small></span>
+            <span class="m-sep">•</span>
+            <span class="m-item">المتاح: <b class="green">{{ '{:,.0f}'.format(wallet.available_balance|default(0, true)) }}</b> <small class="muted">الف جنيه</small></span>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="icon" id="sbOpen" title="القائمة"><i class="fas fa-bars"></i></button>
+          <a class="icon" href="{{ url_for('teacher_portal.dashboard') }}" title="رجوع إلى لوحة التحكم"><i class="fas fa-arrow-right"></i></a>
+          <button class="icon notif-btn" id="notifBtn" title="الإشعارات">
+            <i class="fas fa-bell"></i>
+            <span class="notif-badge" id="notifBadge">0</span>
+          </button>
+        </div>
+      </header>
+
+      <section class="summary-cards">
+        <div class="card">
+          <div class="card-h"><h3>اجمالي السلفيات</h3></div>
+          <div class="card-b">
+            <div class="card-val">{{ '%.0f'|format(wallet.total_advances or 0) }} <small class="muted">الف جنيه</small></div>
+            <div class="card-sub">عدد السلفيات: {{ stats.advances_count|default(0) }}</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>إجمالي المرتبات المضافة</h3></div>
+          <div class="card-b">
+            <div class="card-val">{{ '%.0f'|format(wallet.total_added or 0) }} <small class="muted">الف جنيه</small></div>
+            <div class="card-sub">عدد المرتبات: {{ stats.salaries_count|default(0) }}</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>إجمالي الحوافز</h3></div>
+          <div class="card-b">
+            <div class="card-val">{{ '%.0f'|format(wallet.total_bonuses or 0) }} <small class="muted">الف جنيه</small></div>
+            <div class="card-sub">عدد الحوافز: {{ stats.bonuses_count|default(0) }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- بطاقات آخر العمليات -->
+      <section class="last-cards">
+        <div class="last-card">
+          <div class="lc-h">
+            <h4 class="lc-title">آخر صرف راتب</h4>
+            <div class="lc-icon"><i class="fas fa-money-bill-wave"></i></div>
+          </div>
+          <div class="lc-b">
+            <div class="lc-amount">{{ '{:,.0f}'.format(((latest_ops.get('salary', {}).get('amount', 0)|float) if latest_ops else 0.0)) }}
+              <small class="muted">الف جنيه</small>
+            </div>
+            <div class="lc-date">تاريخ الصرف: {{ latest_ops.get('salary', {}).get('date').strftime('%Y-%m-%d') if latest_ops and latest_ops.get('salary', {}).get('date') else '-' }}</div>
+            <div class="lc-actions">
+              <a class="btn" href="{{ url_for('teacher_portal.salaries') }}"><i class="fas fa-list"></i> كل المرتبات</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="last-card">
+          <div class="lc-h">
+            <h4 class="lc-title">آخر سلفة</h4>
+            <div class="lc-icon"><i class="fas fa-hand-holding-usd"></i></div>
+          </div>
+          <div class="lc-b">
+            <div class="lc-amount">{{ '{:,.0f}'.format(((latest_ops.get('advance', {}).get('amount', 0)|float) if latest_ops else 0.0)) }} <small class="muted">الف جنيه</small></div>
+            <div class="lc-date">التاريخ: {{ latest_ops.get('advance', {}).get('date').strftime('%Y-%m-%d') if latest_ops and latest_ops.get('advance', {}).get('date') else '-' }}</div>
+            <div class="lc-actions">
+              <a class="btn" href="{{ url_for('teacher_portal.advances') }}"><i class="fas fa-list"></i> كل السلفيات</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="last-card">
+          <div class="lc-h">
+            <h4 class="lc-title">آخر حافز</h4>
+            <div class="lc-icon"><i class="fas fa-gift"></i></div>
+          </div>
+          <div class="lc-b">
+            <div class="lc-amount">{{ '{:,.0f}'.format(((latest_ops.get('bonus', {}).get('amount', 0)|float) if latest_ops else 0.0)) }} <small class="muted">الف جنيه</small></div>
+            <div class="lc-date">التاريخ: {{ latest_ops.get('bonus', {}).get('date').strftime('%Y-%m-%d') if latest_ops and latest_ops.get('bonus', {}).get('date') else '-' }}</div>
+            <div class="lc-actions">
+              <a class="btn" href="{{ url_for('teacher_portal.bonuses') }}"><i class="fas fa-list"></i> كل الحوافز</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script>
+    (function(){
+      const sidebar = document.querySelector('.teacher-acc .sidebar');
+      const backdrop = document.getElementById('sbBackdrop');
+      const openBtn = document.getElementById('sbOpen');
+      const closeBtn = document.getElementById('sbClose');
+      const links = sidebar ? sidebar.querySelectorAll('.sb-link') : [];
+      const openSidebar = ()=>{ sidebar && sidebar.classList.add('open'); backdrop && backdrop.classList.add('show'); };
+      const closeSidebar = ()=>{ sidebar && sidebar.classList.remove('open'); backdrop && backdrop.classList.remove('show'); };
+      openBtn && openBtn.addEventListener('click', openSidebar);
+      closeBtn && closeBtn.addEventListener('click', closeSidebar);
+      backdrop && backdrop.addEventListener('click', closeSidebar);
+      links && links.forEach(a=>a.addEventListener('click', closeSidebar));
+      window.addEventListener('resize', ()=>{ if(window.innerWidth > 768) closeSidebar(); });
+      document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeSidebar(); });
+    })();
+  </script>
+  <div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="true"></div>
+  <script>
+    (function(){
+      const badge = document.getElementById('notifBadge');
+      const host = document.getElementById('toastHost');
+      const ES_URL = "{{ url_for('teacher_portal.api_notifications_stream') }}";
+      const COUNT_URL = "{{ url_for('teacher_portal.api_notifications_unread_count') }}";
+      const MARK_BASE = "{{ url_for('teacher_portal.api_notifications_mark_read', nid=0) }}";
+      const MARK_URL = (id)=> MARK_BASE.replace(/0$/, String(id));
+
+      function setBadge(n){
+        if(!badge) return;
+        const v = Number(n||0);
+        badge.textContent = v > 99 ? '99+' : String(v);
+        badge.classList.toggle('show', v > 0);
+      }
+
+      async function initUnread(){
+        try{
+          const r = await fetch(COUNT_URL, {credentials:'same-origin'});
+          const j = await r.json();
+          setBadge(j.unread||0);
+        }catch(e){ /* تجاهل */ }
+      }
+
+      function showToast({id, title, body, url}){
+        if(!host) return;
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.innerHTML = `
+          <div class="t-title"></div>
+          <div class="t-body"></div>
+          <div class="t-actions">
+            <button class="t-btn" data-act="open">فتح</button>
+            <button class="t-btn gray" data-act="read">تمييز كمقروء</button>
+          </div>`;
+        el.querySelector('.t-title').textContent = title || 'إشعار جديد';
+        el.querySelector('.t-body').textContent = body || '';
+        const onClose = ()=>{ el.remove(); };
+        el.querySelector('[data-act="open"]').onclick = ()=>{ if(url){ window.location.href = url; } onClose(); };
+        el.querySelector('[data-act="read"]').onclick = async ()=>{
+          try{ await fetch(MARK_URL(id), {method:'POST', credentials:'same-origin'}); }catch(e){}
+          // خفّض الشارة محلياً
+          const cur = parseInt(badge?.textContent || '0') || 0; setBadge(Math.max(0, cur - 1));
+          onClose();
+        };
+        host.appendChild(el);
+        // إخفاء تلقائي بعد 12 ثانية
+        setTimeout(onClose, 12000);
+      }
+
+      function startSSE(){
+        try{
+          const es = new EventSource(ES_URL);
+          es.addEventListener('notification', (ev)=>{
+            try{
+              const data = JSON.parse(ev.data || '{}');
+              // زد الشارة وأظهر Toast
+              const cur = parseInt(badge?.textContent || '0') || 0; setBadge(cur + 1);
+              showToast(data);
+            }catch(e){}
+          });
+          es.addEventListener('error', ()=>{ /* المتصفح سيعيد الاتصال تلقائياً */ });
+        }catch(e){ /* غير مدعوم */ }
+      }
+
+      initUnread();
+      startSSE();
+    })();
+  </script>
+{% endblock %}

@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ 'تعديل بيانات المدرس' if teacher else 'إضافة مدرس جديد' }} | مدرستي الذكية</title>
+    <link rel="icon" href="/static/favicon.ico">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        /* شريط علوي */
+        .top-navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .datetime-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            color: #333;
+        }
+        
+        .current-time {
+            font-size: 1.1em;
+            font-weight: 600;
+            color: #667eea;
+        }
+        
+        .current-date {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 2px;
+        }
+        
+        .dashboard-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 600;
+            font-size: 1em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            text-decoration: none;
+        }
+        
+        .dashboard-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+        
+        .content-wrapper {
+            padding: 30px 20px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            min-height: calc(100vh - 80px);
+        }
+        
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px 35px;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            position: relative;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+        
+        .header-icon {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            margin: 0 auto 20px;
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+        
+        .title {
+            font-size: 2.2em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #6c757d;
+            font-size: 1.1em;
+            font-weight: 400;
+        }
+        
+        /* رسائل التنبيه */
+        .alert {
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .alert-success {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .alert-error, .alert-danger {
+            background: linear-gradient(135deg, #f8d7da, #f5c6cb);
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        
+        .alert-warning {
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            color: #856404;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .alert-info {
+            background: linear-gradient(135deg, #d1ecf1, #bee5eb);
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        /* النموذج */
+        .form-container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+        }
+        
+        .form-group {
+            margin-bottom: 25px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 1em;
+        }
+        
+        .required {
+            color: #dc3545;
+            margin-right: 3px;
+        }
+        
+        .form-control, .form-select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            font-size: 1em;
+            font-family: 'Cairo', sans-serif;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .form-text {
+            font-size: 0.9em;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        .form-check {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .form-check-input {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #667eea;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .form-check-input:checked {
+            background: #667eea;
+            border-color: #667eea;
+        }
+        
+        .form-check-label {
+            font-weight: 600;
+            color: #333;
+            cursor: pointer;
+        }
+        
+        .row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .col-md-6 {
+            flex: 1;
+        }
+        
+        /* الأزرار */
+        .btn-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 40px;
+            gap: 15px;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1em;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #6c757d;
+            border: 2px solid #e9ecef;
+        }
+        
+        .btn-secondary:hover {
+            background: #e9ecef;
+            color: #495057;
+            transform: translateY(-2px);
+            text-decoration: none;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* تصميم متجاوب */
+        @media (max-width: 768px) {
+            .content-wrapper {
+                padding: 20px 15px;
+            }
+            
+            .main-container {
+                padding: 25px 20px;
+                border-radius: 15px;
+            }
+            
+            .form-container {
+                padding: 20px;
+            }
+            
+            .row {
+                flex-direction: column;
+                gap: 0;
+            }
+            
+            .btn-container {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- شريط علوي -->
+    <div class="top-navbar">
+        <a href="/admin/dashboard" class="dashboard-btn">
+            <i class="fas fa-tachometer-alt"></i>
+            لوحة التحكم
+        </a>
+        <div class="datetime-info">
+            <div class="current-time" id="currentTime"></div>
+            <div class="current-date" id="currentDate"></div>
+        </div>
+    </div>
+    
+    <div class="content-wrapper">
+        <div class="main-container fade-in">
+            <div class="header">
+                <div class="header-icon">
+                    <i class="fas {{ 'fa-edit' if teacher else 'fa-user-plus' }}"></i>
+                </div>
+                <h1 class="title">{{ 'تعديل بيانات المدرس' if teacher else 'إضافة مدرس جديد' }}</h1>
+                <p class="subtitle">{{ 'تحديث معلومات المدرس في النظام' if teacher else 'إدخال بيانات مدرس جديد في النظام' }}</p>
+            </div>
+            
+            <!-- عرض الرسائل -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }}">
+                            <i class="fas {{ 'fa-check-circle' if category == 'success' else 'fa-exclamation-triangle' if category == 'error' else 'fa-info-circle' }}"></i>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <div class="form-container">
+                <form method="POST" action="">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="teacher_number" class="form-label">الرقم الوظيفي <span class="required">*</span></label>
+                                <input type="text" class="form-control" id="teacher_number" name="teacher_number" 
+                                       value="{{ teacher.teacher_number if teacher else '' }}" required
+                                       placeholder="أدخل الرقم الوظيفي">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="full_name" class="form-label">اسم المدرس الكامل <span class="required">*</span></label>
+                                <input type="text" class="form-control" id="full_name" name="full_name" 
+                                       value="{{ teacher.full_name if teacher else '' }}" required
+                                       placeholder="أدخل الاسم الكامل">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="academic_degree" class="form-label">الدرجة العلمية <span class="required">*</span></label>
+                                <select class="form-select" id="academic_degree" name="academic_degree" required>
+                                    <option value="">اختر الدرجة العلمية</option>
+                                    {% if degrees %}
+                                        {% for degree in degrees %}
+                                            <option value="{{ degree }}" 
+                                                {% if teacher and teacher.academic_degree == degree %}selected{% endif %}>
+                                                {{ degree }}
+                                            </option>
+                                        {% endfor %}
+                                    {% else %}
+                                        <option value="بكالوريوس" {% if teacher and teacher.academic_degree == 'بكالوريوس' %}selected{% endif %}>بكالوريوس</option>
+                                        <option value="ماجستير" {% if teacher and teacher.academic_degree == 'ماجستير' %}selected{% endif %}>ماجستير</option>
+                                        <option value="دكتوراه" {% if teacher and teacher.academic_degree == 'دكتوراه' %}selected{% endif %}>دكتوراه</option>
+                                        <option value="دبلوم" {% if teacher and teacher.academic_degree == 'دبلوم' %}selected{% endif %}>دبلوم</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="teaching_grade" class="form-label">درجة التدريس</label>
+                                <select class="form-select" id="teaching_grade" name="teaching_grade">
+                                    <option value="">اختر درجة التدريس</option>
+                                    {% if teaching_grades %}
+                                        {% for grade in teaching_grades %}
+                                            <option value="{{ grade }}" 
+                                                {% if teacher and teacher.teaching_grade == grade %}selected{% endif %}>
+                                                {{ grade }}
+                                            </option>
+                                        {% endfor %}
+                                    {% else %}
+                                        <option value="الأولى" {% if teacher and teacher.teaching_grade == 'الأولى' %}selected{% endif %}>الأولى</option>
+                                        <option value="الثانية" {% if teacher and teacher.teaching_grade == 'الثانية' %}selected{% endif %}>الثانية</option>
+                                        <option value="الثالثة" {% if teacher and teacher.teaching_grade == 'الثالثة' %}selected{% endif %}>الثالثة</option>
+                                        <option value="الرابعة" {% if teacher and teacher.teaching_grade == 'الرابعة' %}selected{% endif %}>الرابعة</option>
+                                        <option value="الخامسة" {% if teacher and teacher.teaching_grade == 'الخامسة' %}selected{% endif %}>الخامسة</option>
+                                        <option value="السادسة" {% if teacher and teacher.teaching_grade == 'السادسة' %}selected{% endif %}>السادسة</option>
+                                        <option value="السابعة" {% if teacher and teacher.teaching_grade == 'السابعة' %}selected{% endif %}>السابعة</option>
+                                        <option value="الثامنة" {% if teacher and teacher.teaching_grade == 'الثامنة' %}selected{% endif %}>الثامنة</option>
+                                        <option value="التاسعة" {% if teacher and teacher.teaching_grade == 'التاسعة' %}selected{% endif %}>التاسعة</option>
+                                        <option value="العاشرة" {% if teacher and teacher.teaching_grade == 'العاشرة' %}selected{% endif %}>العاشرة</option>
+                                        <option value="الحادية عشر" {% if teacher and teacher.teaching_grade == 'الحادية عشر' %}selected{% endif %}>الحادية عشر</option>
+                                        <option value="الثانية عشر" {% if teacher and teacher.teaching_grade == 'الثانية عشر' %}selected{% endif %}>الثانية عشر</option>
+                                        <option value="الثالثة عشر" {% if teacher and teacher.teaching_grade == 'الثالثة عشر' %}selected{% endif %}>الثالثة عشر</option>
+                                        <option value="الرابعة عشر" {% if teacher and teacher.teaching_grade == 'الرابعة عشر' %}selected{% endif %}>الرابعة عشر</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="contract_type" class="form-label">نوع العقد <span class="required">*</span></label>
+                                <select class="form-select" id="contract_type" name="contract_type" required>
+                                    <option value="">اختر نوع العقد</option>
+                                    {% if contract_types %}
+                                        {% for type in contract_types %}
+                                            <option value="{{ type }}" 
+                                                {% if teacher and teacher.contract_type == type %}selected{% endif %}>
+                                                {{ type }}
+                                            </option>
+                                        {% endfor %}
+                                    {% else %}
+                                        <option value="دائم" {% if teacher and teacher.contract_type == 'دائم' %}selected{% endif %}>دائم</option>
+                                        <option value="مؤقت" {% if teacher and teacher.contract_type == 'مؤقت' %}selected{% endif %}>مؤقت</option>
+                                        <option value="جزئي" {% if teacher and teacher.contract_type == 'جزئي' %}selected{% endif %}>جزئي</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <!-- فراغ للتوازن -->
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="monthly_salary" class="form-label">المرتب الشهري (بالآلاف جنيه سوداني)</label>
+                                <input type="number" class="form-control" id="monthly_salary" name="monthly_salary" 
+                                       value="{{ teacher.monthly_salary if teacher else '' }}" 
+                                       step="0.01" min="0" placeholder="مثال: 50.5">
+                                <div class="form-text">أدخل المرتب بالآلاف (مثال: 50.5 لـ 50,500 جنيه)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="phone" class="form-label">رقم الجوال</label>
+                                <input type="tel" class="form-control" id="phone" name="phone" 
+                                       value="{{ teacher.phone if teacher else '' }}"
+                                       placeholder="أدخل رقم الجوال">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="email" class="form-label">البريد الإلكتروني</label>
+                                <input type="email" class="form-control" id="email" name="email" 
+                                       value="{{ teacher.email if teacher else '' }}"
+                                       placeholder="أدخل البريد الإلكتروني">
+                                <div class="form-text">سيتم استخدامه لحساب المستخدم إذا تم إدخاله</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="hire_date" class="form-label">تاريخ التعيين</label>
+                                <input type="date" class="form-control" id="hire_date" name="hire_date"
+                                       value="{{ teacher.hire_date.strftime('%Y-%m-%d') if teacher and teacher.hire_date else '' }}">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1"
+                                           {% if not teacher or teacher.is_active %}checked{% endif %}>
+                                    <label class="form-check-label" for="is_active">
+                                        الحساب نشط
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="address" class="form-label">العنوان</label>
+                        <textarea class="form-control" id="address" name="address" rows="3" 
+                                  placeholder="أدخل العنوان">{{ teacher.address if teacher else '' }}</textarea>
+                    </div>
+                    
+                    <div class="btn-container">
+                        <a href="{{ url_for('teacher.index') }}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-right"></i> رجوع
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> حفظ البيانات
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // تحديث الساعة والتاريخ
+        function updateDateTime() {
+            const now = new Date();
+            const timeOptions = { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                second: '2-digit',
+                hour12: false 
+            };
+            const dateOptions = { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric'
+            };
+            
+            document.getElementById('currentTime').textContent = now.toLocaleTimeString('ar', timeOptions);
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('ar', dateOptions);
+        }
+        
+        // تحديث كل ثانية
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        
+        // إضافة تأثيرات تفاعلية للنموذج
+        document.addEventListener('DOMContentLoaded', function() {
+            const formControls = document.querySelectorAll('.form-control, .form-select');
+            
+            formControls.forEach(control => {
+                control.addEventListener('focus', function() {
+                    this.parentElement.style.transform = 'translateY(-2px)';
+                    this.parentElement.style.transition = 'all 0.3s ease';
+                });
+                
+                control.addEventListener('blur', function() {
+                    this.parentElement.style.transform = 'translateY(0)';
+                });
+            });
+            
+            // التحقق من صحة النموذج قبل الإرسال
+            const form = document.querySelector('form');
+            form.addEventListener('submit', function(e) {
+                const requiredFields = form.querySelectorAll('[required]');
+                let isValid = true;
+                
+                requiredFields.forEach(field => {
+                    if (!field.value.trim()) {
+                        field.style.borderColor = '#dc3545';
+                        isValid = false;
+                    } else {
+                        field.style.borderColor = '#e9ecef';
+                    }
+                });
+                
+                if (!isValid) {
+                    e.preventDefault();
+                    alert('يرجى ملء جميع الحقول المطلوبة');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

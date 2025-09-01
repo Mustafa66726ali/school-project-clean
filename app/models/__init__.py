@@ -1,0 +1,22 @@
+# استيراد النماذج من الملفات المنفصلة
+from .user import User
+from .student import Student
+from .student_result import StudentResult
+from .classroom import Classroom
+from .subject import Subject
+from .teacher import Teacher
+from .worker import Worker
+from .salary_payment import SalaryPayment
+from .teacher_bonus import TeacherBonus
+from .teacher_advance import TeacherAdvance
+from .timetable import Timetable
+from .exam_schedule import ExamSchedule, ExamScheduleHistory
+from .financial import StudentFee, Revenue, Expense, FinancialSummary
+from .attendance import Attendance
+from .grade import Grade
+from .message import Message
+from .teacher_notification import TeacherNotification
+from .admin_notification import AdminNotification
+from .notification_type import NotificationType
+from .notification import Notification
+from .notification_setting import NotificationSetting

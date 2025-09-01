@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قائمة جداول الامتحانات | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            direction: rtl;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            color: #4e54c8;
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .filters-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .filters-title {
+            color: #4e54c8;
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .filters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-control {
+            padding: 10px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #4e54c8;
+        }
+
+        .filters-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .table-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        .table th,
+        .table td {
+            padding: 12px 15px;
+            text-align: right;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+            position: sticky;
+            top: 0;
+        }
+
+        .table tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 600;
+            color: white;
+        }
+
+        .status-مجدول { background: #3498db; }
+        .status-جاري { background: #f39c12; }
+        .status-منتهي { background: #27ae60; }
+        .status-ملغي { background: #e74c3c; }
+
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+        }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 0.8em;
+        }
+
+        .btn-info { background: #17a2b8; color: white; }
+        .btn-warning { background: #ffc107; color: #212529; }
+        .btn-danger { background: #dc3545; color: white; }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .pagination a,
+        .pagination span {
+            padding: 8px 12px;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            text-decoration: none;
+            color: #495057;
+        }
+
+        .pagination .current {
+            background: #4e54c8;
+            color: white;
+            border-color: #4e54c8;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+
+        .no-results i {
+            font-size: 3em;
+            margin-bottom: 15px;
+            color: #dee2e6;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+
+            .filters-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filters-actions {
+                justify-content: center;
+            }
+
+            .table-responsive {
+                font-size: 0.9em;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-list-alt"></i> قائمة جداول الامتحانات</h1>
+            <div class="header-actions">
+                <a href="{{ url_for('exam.add_exam') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> إضافة جدول جديد
+                </a>
+                <a href="{{ url_for('exam.index') }}" class="btn btn-secondary">
+                    <i class="fas fa-home"></i> الرئيسية
+                </a>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-section">
+            <h3 class="filters-title"><i class="fas fa-filter"></i> البحث والفلترة</h3>
+            <form method="GET" action="{{ url_for('exam.exam_list') }}">
+                <div class="filters-grid">
+                    <div class="form-group">
+                        <label for="search">البحث النصي</label>
+                        <input type="text" id="search" name="search" class="form-control" 
+                               value="{{ search }}" placeholder="اسم الجدول، المادة، الفصل، أو المدرس">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="status">الحالة</label>
+                        <select id="status" name="status" class="form-control">
+                            <option value="">جميع الحالات</option>
+                            {% for status in statuses %}
+                            <option value="{{ status }}" {% if status == status_filter %}selected{% endif %}>
+                                {{ status }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="subject_id">المادة</label>
+                        <select id="subject_id" name="subject_id" class="form-control">
+                            <option value="">جميع المواد</option>
+                            {% for subject in subjects %}
+                            <option value="{{ subject.id }}" {% if subject.id == subject_filter %}selected{% endif %}>
+                                {{ subject.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="classroom_id">الفصل</label>
+                        <select id="classroom_id" name="classroom_id" class="form-control">
+                            <option value="">جميع الفصول</option>
+                            {% for classroom in classrooms %}
+                            <option value="{{ classroom.id }}" {% if classroom.id == classroom_filter %}selected{% endif %}>
+                                {{ classroom.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="date_from">تاريخ الإضافة من</label>
+                        <input type="date" id="date_from" name="date_from" class="form-control" value="{{ date_from }}">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="date_to">تاريخ الإضافة إلى</label>
+                        <input type="date" id="date_to" name="date_to" class="form-control" value="{{ date_to }}">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="exam_date_from">تاريخ الامتحان من</label>
+                        <input type="date" id="exam_date_from" name="exam_date_from" class="form-control" value="{{ exam_date_from }}">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="exam_date_to">تاريخ الامتحان إلى</label>
+                        <input type="date" id="exam_date_to" name="exam_date_to" class="form-control" value="{{ exam_date_to }}">
+                    </div>
+                </div>
+                
+                <div class="filters-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-search"></i> بحث
+                    </button>
+                    <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> مسح الفلاتر
+                    </a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Table -->
+        <div class="table-section">
+            {% if exams.items %}
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>المادة</th>
+                            <th>الفصل</th>
+                            <th>تاريخ الامتحان</th>
+                            <th>الوقت</th>
+                            <th>المدة</th>
+                            <th>القاعة</th>
+                            <th>النوع</th>
+                            <th>الحالة</th>
+                            <th>الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for exam in exams.items %}
+                        <tr>
+                            <td>{{ exam.subject.name }}</td>
+                            <td>{{ exam.classroom.name }}</td>
+                            <td>{{ exam.exam_date.strftime('%Y/%m/%d') }}</td>
+                            <td>{{ exam.start_time.strftime('%H:%M') }} - {{ exam.end_time.strftime('%H:%M') }}</td>
+                            <td>{{ exam.duration_minutes }} دقيقة</td>
+                            <td>{{ exam.exam_room }}</td>
+                            <td>{{ exam.exam_type }}</td>
+                            <td>
+                                <span class="status-badge status-{{ exam.status }}">
+                                    {{ exam.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-buttons">
+                                    <a href="{{ url_for('exam.view_exam', exam_id=exam.id) }}" 
+                                       class="btn btn-info btn-sm" title="عرض">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{{ url_for('exam.edit_exam', exam_id=exam.id) }}" 
+                                       class="btn btn-warning btn-sm" title="تعديل">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button onclick="deleteExam({{ exam.id }}, 'امتحان {{ exam.subject.name }} - {{ exam.classroom.name }}')" 
+                                            class="btn btn-danger btn-sm" title="حذف">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if exams.pages > 1 %}
+            <div class="pagination">
+                {% if exams.has_prev %}
+                    <a href="{{ url_for('exam.exam_list', page=exams.prev_num, **request.args) }}">
+                        <i class="fas fa-chevron-right"></i> السابق
+                    </a>
+                {% endif %}
+
+                {% for page_num in exams.iter_pages() %}
+                    {% if page_num %}
+                        {% if page_num != exams.page %}
+                            <a href="{{ url_for('exam.exam_list', page=page_num, **request.args) }}">{{ page_num }}</a>
+                        {% else %}
+                            <span class="current">{{ page_num }}</span>
+                        {% endif %}
+                    {% else %}
+                        <span>...</span>
+                    {% endif %}
+                {% endfor %}
+
+                {% if exams.has_next %}
+                    <a href="{{ url_for('exam.exam_list', page=exams.next_num, **request.args) }}">
+                        التالي <i class="fas fa-chevron-left"></i>
+                    </a>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% else %}
+            <div class="no-results">
+                <i class="fas fa-search"></i>
+                <h3>لا توجد نتائج</h3>
+                <p>لم يتم العثور على جداول امتحانات تطابق معايير البحث المحددة</p>
+                <a href="{{ url_for('exam.add_exam') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> إضافة جدول جديد
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        function deleteExam(examId, examName) {
+            if (confirm(`هل أنت متأكد من حذف جدول الامتحان "${examName}"؟\nهذا الإجراء لا يمكن التراجع عنه.`)) {
+                fetch(`/exam/delete/${examId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => {
+                    if (response.ok) {
+                        location.reload();
+                    } else {
+                        alert('حدث خطأ أثناء الحذف');
+                    }
+                })
+                .catch(error => {
+                    alert('حدث خطأ أثناء الحذف');
+                });
+            }
+        }
+
+        // Auto-submit form on filter change
+        document.querySelectorAll('select.form-control').forEach(select => {
+            select.addEventListener('change', function() {
+                this.form.submit();
+            });
+        });
+    </script>
+</body>
+</html>

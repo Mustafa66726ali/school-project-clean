@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير المواد (PDF)</title>
+  <style>
+    body{font-family: 'Cairo', Arial, sans-serif; color:#1f2937}
+    h1{font-size: 20px; margin: 0 0 12px; color:#111827}
+    .charts{margin:8px 0 12px}
+    .charts img{max-width:100%; height:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff}
+    table{width:100%; border-collapse: collapse;}
+    th,td{border:1px solid #d1d5db; padding:6px 8px; font-size:12px;}
+    th{background:#e5f3ff; color:#1e3a8a}
+  </style>
+</head>
+<body>
+  <h1>تقرير المواد</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>المادة</th>
+        <th>عدد الفصول</th>
+        <th>عدد المدرسين</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td>{{ r.name }}</td>
+        <td>{{ r.class_count }}</td>
+        <td>{{ r.teacher_count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if charts and (charts.pie or charts.bar) %}
+  <h2>الرسوم البيانية</h2>
+  <div class="charts" style="page-break-inside: avoid;">
+    {% if charts.pie %}<img alt="الرسم البياني: توزيع المواد" src="{{ charts.pie }}" />{% endif %}
+    {% if charts.bar %}<img alt="الرسم البياني: مواد حسب الفصول/المدرسين" src="{{ charts.bar }}" />{% endif %}
+  </div>
+  {% endif %}
+</body>
+</html>

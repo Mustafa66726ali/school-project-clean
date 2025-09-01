@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}إيصال مرتب رقم {{ receipt_no }}{% endblock %}
+{% block header %}إيصال مرتب{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <style>
+    .receipt-wrap { max-width: 820px; margin: 0 auto; background:#fff; border:1px solid #e5e7eb; border-radius:14px; overflow:hidden; }
+    .receipt-h { display:flex; align-items:center; justify-content:space-between; padding:16px; background:#f9fafb; border-bottom:1px solid #eef1ff; }
+    .brand { font-weight:900; color:#4e54c8; }
+    .actions { display:flex; gap:8px; }
+    .btn { border:0; background:#4e54c8; color:#fff; padding:8px 12px; border-radius:10px; cursor:pointer; }
+    .btn.secondary { background:#fff; color:#4e54c8; border:1px solid #e5e7eb; }
+
+    .receipt-b { padding:16px; }
+    .kv { display:grid; grid-template-columns: 180px 1fr; gap:8px 14px; }
+    .kv .k { color:#6b7280; }
+    .kv .v { color:#111827; font-weight:700; }
+
+    .sum { margin-top:14px; display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .sum .card { background:#fafbff; border:1px solid #eef1ff; border-radius:12px; padding:12px; }
+    .sum .card .label { color:#6b7280; font-size:13px; }
+    .sum .card .val { font-size:20px; font-weight:900; color:#111827; }
+
+    .foot { margin-top:16px; color:#6b7280; font-size:12px; }
+
+    @media print {
+      body { background:#fff; }
+      .actions, .back-link { display:none !important; }
+      .receipt-wrap { border:0; }
+      @page { size: A4; margin: 10mm; }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="receipt-wrap">
+  <div class="receipt-h">
+    <div class="brand">مدرسة — نظام المرتبات</div>
+    <div class="actions">
+      <button class="btn secondary" onclick="window.history.back()"><i class="fas fa-arrow-right"></i> رجوع</button>
+      <button class="btn" onclick="window.print()"><i class="fas fa-print"></i> طباعة/حفظ PDF</button>
+    </div>
+  </div>
+  <div class="receipt-b">
+    <div class="kv">
+      <div class="k">رقم الإيصال</div><div class="v">{{ receipt_no }}</div>
+      <div class="k">اسم المدرّس</div><div class="v">{{ teacher.full_name or teacher.name or '-' }}</div>
+      <div class="k">تاريخ الدفع</div><div class="v">{{ salary.payment_date.strftime('%Y-%m-%d %H:%M') if salary.payment_date else '' }}</div>
+      <div class="k">شهر المرتب</div><div class="v">{{ month_label }}</div>
+      <div class="k">الحالة</div><div class="v">{{ status_label }}</div>
+      <div class="k">أنشأ بواسطة</div><div class="v">{{ salary.created_by_user.full_name if salary.created_by_user else salary.created_by }}</div>
+      <div class="k">ملاحظات</div><div class="v">{{ salary.notes or '-' }}</div>
+    </div>
+
+    <div class="sum">
+      <div class="card">
+        <div class="label">المرتب الأساسي</div>
+        <div class="val">{{ '%.0f'|format(salary.base_salary or 0) }} جنيه</div>
+      </div>
+      <div class="card">
+        <div class="label">خصم السلفيات</div>
+        <div class="val">{{ '%.0f'|format(salary.advances_deducted or 0) }} جنيه</div>
+      </div>
+      <div class="card" style="grid-column: 1 / -1;">
+        <div class="label">الصافي المستحق</div>
+        <div class="val">{{ '%.0f'|format(salary.net_salary or 0) }} جنيه</div>
+      </div>
+    </div>
+
+    <div class="foot">هذا الإيصال تم إنشاؤه عبر نظام إدارة المدرسة. يمكنك حفظه كـ PDF عبر أمر الطباعة.</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script>
+    (function(){
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('print') === '1') {
+          // انتظار بسيط لضمان اكتمال الرسم
+          setTimeout(function(){ window.print(); }, 300);
+        }
+      } catch (e) {}
+    })();
+  </script>
+{% endblock %}

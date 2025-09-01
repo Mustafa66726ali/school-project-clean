@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المصروفات - نظام إدارة المدرسة</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { 
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 50%, #dee2e6 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .container-fluid { padding: 20px; }
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+            border: none;
+        }
+        .page-header {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            border: 1px solid #e9ecef;
+        }
+        .table-container {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+        }
+        .table th {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 15px;
+            text-align: center;
+        }
+        .table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+        }
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            border: 1px solid #f0f0f0;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .chart-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(0,0,0,0.15);
+        }
+        .chart-container h6 {
+            color: #2c3e50;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .table-container {
+            background: white;
+            border-radius: 15px;
+            overflow-x: auto;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+        }
+        .table-container::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #e74c3c;
+            border-radius: 10px;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 12px 15px;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #e74c3c;
+            box-shadow: 0 0 0 0.2rem rgba(231, 76, 60, 0.25);
+        }
+        .btn {
+            border-radius: 10px;
+            padding: 12px 25px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            border: none;
+        }
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #c0392b, #a93226);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+        }
+        .page-title {
+            color: #2c3e50;
+            font-weight: bold;
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        .page-subtitle {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+        .nav-icons {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .nav-icon {
+            color: #e74c3c;
+            font-size: 36px;
+            padding: 15px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .nav-icon:hover {
+            color: #c0392b;
+            transform: translateY(-3px);
+            filter: drop-shadow(0 5px 10px rgba(231, 76, 60, 0.3));
+        }
+        .nav-icon i {
+            font-size: 36px;
+        }
+        .search-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+        }
+        .search-input-container {
+            position: relative;
+        }
+        .no-results {
+            padding: 15px;
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+        .table-row-hidden {
+            display: none !important;
+        }
+        .table-row-highlight {
+            background-color: rgba(231, 76, 60, 0.1) !important;
+            transition: background-color 0.3s ease;
+        }
+        
+        /* تمييز النص المطابق في البحث */
+        .highlight {
+            background-color: #ffeb3b;
+            color: #333;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(255, 235, 59, 0.5);
+        }
+        
+        /* جعل صفوف الجدول قابلة للضغط */
+        .table tbody tr {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .table tbody tr:hover {
+            background-color: rgba(231, 76, 60, 0.05) !important;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        /* تصميم متجاوب للأجهزة المحمولة */
+        @media (max-width: 768px) {
+            .container-fluid {
+                padding: 10px;
+            }
+            
+            .page-header {
+                padding: 15px;
+                margin-bottom: 20px;
+            }
+            
+            .page-title {
+                font-size: 18px;
+                text-align: center;
+                margin-bottom: 15px;
+            }
+            
+            .nav-icons {
+                justify-content: center !important;
+                margin-top: 10px;
+            }
+            
+            .nav-icon {
+                padding: 10px;
+                margin: 0 5px;
+            }
+            
+            .nav-icon i {
+                font-size: 16px;
+            }
+            
+            .search-section {
+                padding: 15px;
+                margin-bottom: 15px;
+            }
+            
+            .search-section .row > div {
+                margin-bottom: 15px;
+            }
+            
+            .table-container {
+                margin-bottom: 20px;
+            }
+            
+            .table-responsive {
+                font-size: 14px;
+            }
+            
+            .table th, .table td {
+                padding: 8px 6px;
+                font-size: 13px;
+            }
+            
+            .chart-container {
+                padding: 15px;
+                margin-bottom: 15px;
+            }
+            
+            .chart-container h6 {
+                font-size: 13px;
+                margin-bottom: 15px;
+            }
+            
+            .row.mt-5 {
+                margin-top: 2rem !important;
+            }
+        }
+        
+        /* تصميم للأجهزة اللوحية */
+        @media (min-width: 769px) and (max-width: 992px) {
+            .container-fluid {
+                padding: 15px;
+            }
+            
+            .page-title {
+                font-size: 20px;
+            }
+            
+            .search-section {
+                padding: 20px;
+            }
+            
+            .chart-container {
+                padding: 18px;
+            }
+            
+            .table th, .table td {
+                padding: 10px 8px;
+                font-size: 14px;
+            }
+        }
+        
+        /* تصميم للشاشات الصغيرة جداً */
+        @media (max-width: 576px) {
+            .page-header .row {
+                flex-direction: column;
+            }
+            
+            .page-title {
+                font-size: 16px;
+                text-align: center;
+                margin-bottom: 10px;
+            }
+            
+            .nav-icons {
+                justify-content: center !important;
+                gap: 10px;
+            }
+            
+            .search-section .col-md-4,
+            .search-section .col-md-3,
+            .search-section .col-md-2 {
+                width: 100%;
+                margin-bottom: 10px;
+            }
+            
+            .btn {
+                width: 100%;
+                margin-bottom: 10px;
+            }
+            
+            .table-responsive {
+                font-size: 12px;
+            }
+            
+            .table th, .table td {
+                padding: 6px 4px;
+                font-size: 11px;
+            }
+            
+            .badge {
+                font-size: 10px;
+            }
+            
+            .chart-container {
+                padding: 12px;
+            }
+            
+            .chart-container h6 {
+                font-size: 12px;
+            }
+        }
+        
+        /* تحسينات إضافية للتجاوب */
+        .table-responsive {
+            border-radius: 15px;
+        }
+        
+        .chart-col {
+            margin-bottom: 20px;
+        }
+        
+        @media (max-width: 992px) {
+            .chart-col {
+                margin-bottom: 25px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- رأس الصفحة -->
+        <div class="page-header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="page-title">
+                        <i class="fas fa-money-bill-wave me-3" style="color: #e74c3c;"></i>
+                        مصروفات المدرسة
+                    </h1>
+                    <p class="page-subtitle">إدارة ومتابعة جميع مصروفات المدرسة</p>
+                </div>
+                <div class="col-md-4">
+                    <div class="nav-icons justify-content-end">
+                        <a href="{{ url_for('admin.dashboard') }}" class="nav-icon" title="لوحة التحكم">
+                            <i class="fas fa-tachometer-alt"></i>
+                        </a>
+                        <a href="{{ url_for('accounting.dashboard') }}" class="nav-icon" title="المحاسبة">
+                            <i class="fas fa-calculator"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- شريط البحث والفلترة -->
+        <div class="search-section">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="search-input-container">
+                        <input type="text" class="form-control" id="expenseSearch" placeholder="البحث باسم المصروف...">
+                        <i class="fas fa-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" id="typeFilter">
+                        <option value="">جميع الأنواع</option>
+                        {% for expense_type in expense_types %}
+                        <option value="{{ expense_type }}">{{ expense_type }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control" id="dateFilter">
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-danger w-100" onclick="showAddExpenseModal()">
+                        <i class="fas fa-plus me-2"></i>صرف مبلغ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول المصروفات -->
+        <div class="table-container mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>قائمة المصروفات</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>الرقم</th>
+                            <th>اسم المصروف</th>
+                            <th>النوع</th>
+                            <th>المبلغ</th>
+                            <th>التاريخ</th>
+                            <th>الوقت</th>
+                            <th>المستلم</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expensesTable">
+                        {% for expense in expenses %}
+                        <tr data-expense-id="{{ expense.id }}" 
+                            data-expense-name="{{ expense.name }}" 
+                            data-expense-category="{{ expense.category }}" 
+                            data-expense-amount="{{ expense.amount }}" 
+                            data-expense-recipient="{{ expense.recipient_name }}" 
+                            data-expense-reason="{{ expense.reason }}" 
+                            data-expense-notes="{{ expense.notes or '' }}">
+                            <td>{{ loop.index }}</td>
+                            <td>{{ expense.name }}</td>
+                            <td><span class="badge bg-secondary">{{ expense.category }}</span></td>
+                            <td><strong class="text-danger">{{ "{:,.0f}".format(expense.amount / 1000) }} ألف جنيه</strong></td>
+                            <td>{{ expense.expense_date.strftime('%Y-%m-%d') if expense.expense_date else 'غير محدد' }}</td>
+                            <td>{{ expense.expense_date.strftime('%H:%M') if expense.expense_date else 'غير محدد' }}</td>
+                            <td>{{ expense.recipient_name }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4">
+                                <div class="text-muted">
+                                    <i class="fas fa-inbox fa-3x mb-3"></i>
+                                    <br>
+                                    لا توجد مصروفات مسجلة
+                                    <br>
+                                    <small>اضغط على "صرف مبلغ" لإضافة مصروف جديد</small>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- الرسوم البيانية -->
+        <div class="row mt-5">
+            <!-- مصروفات الأسبوع -->
+            <div class="col-lg-4 col-md-4 col-sm-12 chart-col">
+                <div class="chart-container" style="width: 100%; height: 0; padding-bottom: 100%; position: relative;">
+                    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 10px;">
+                        <h6 class="text-center mb-2" style="margin-top: 5px;"><i class="fas fa-calendar-week me-2"></i>مصروفات الأسبوع</h6>
+                        <canvas id="weeklyChart" style="width: 100%; height: calc(100% - 35px);"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- مصروفات الشهر -->
+            <div class="col-lg-4 col-md-4 col-sm-12 chart-col">
+                <div class="chart-container" style="width: 100%; height: 0; padding-bottom: 100%; position: relative;">
+                    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 10px;">
+                        <h6 class="text-center mb-2" style="margin-top: 5px;"><i class="fas fa-calendar-alt me-2"></i>مصروفات الشهور</h6>
+                        <canvas id="monthlyChart" style="width: 100%; height: calc(100% - 35px);"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- مصروفات حسب النوع -->
+            <div class="col-lg-4 col-md-4 col-sm-12 chart-col">
+                <div class="chart-container" style="width: 100%; height: 0; padding-bottom: 100%; position: relative;">
+                    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 10px;">
+                        <h6 class="text-center mb-2" style="margin-top: 5px;"><i class="fas fa-chart-pie me-2"></i>مصروفات حسب النوع</h6>
+                        <canvas id="typeChart" style="width: 100%; height: calc(100% - 35px);"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // توجيه إلى صفحة إضافة مصروف
+        function showAddExpenseModal() {
+            window.location.href = '/accounting/add-expense';
+        }
+
+        // عرض تفاصيل المصروف عند الضغط على الصف
+        function showExpenseDetails(row) {
+            const expenseData = {
+                id: row.dataset.expenseId,
+                name: row.dataset.expenseName,
+                category: row.dataset.expenseCategory,
+                amount: parseFloat(row.dataset.expenseAmount),
+                recipient: row.dataset.expenseRecipient,
+                reason: row.dataset.expenseReason,
+                notes: row.dataset.expenseNotes
+            };
+            
+            // إنشاء محتوى المودال
+            const modalContent = `
+                <div class="modal fade" id="expenseDetailsModal" tabindex="-1">
+                    <div class="modal-dialog modal-xl">
+                        <div class="modal-content border-0 shadow-lg">
+                            <div class="modal-header" style="background: linear-gradient(135deg, #e74c3c, #c0392b); color: white;">
+                                <h4 class="modal-title fw-bold">
+                                    <i class="fas fa-receipt me-3"></i>تفاصيل المصروف
+                                </h4>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                <div class="card border-0 shadow-sm mb-4">
+                                    <div class="card-body">
+                                        <div class="row align-items-center">
+                                            <div class="col-md-8">
+                                                <h3 class="text-primary mb-2">
+                                                    <i class="fas fa-tag me-2"></i>${expenseData.name}
+                                                </h3>
+                                                <span class="badge bg-secondary">${expenseData.category}</span>
+                                            </div>
+                                            <div class="col-md-4 text-end">
+                                                <div class="amount-display p-3 rounded-3" style="background: linear-gradient(135deg, #ff6b6b, #ee5a24); color: white;">
+                                                    <div class="h2 mb-0 fw-bold">${(expenseData.amount / 1000).toLocaleString('ar-SA')}</div>
+                                                    <small class="opacity-75">ألف جنيه</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <hr>
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <p><strong>المستلم:</strong> ${expenseData.recipient}</p>
+                                                <p><strong>السبب:</strong> ${expenseData.reason}</p>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <p><strong>الملاحظات:</strong> ${expenseData.notes || 'لا توجد ملاحظات'}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+                                <button type="button" class="btn btn-warning" onclick="editExpense(${expenseData.id})">تعديل</button>
+                                <button type="button" class="btn btn-danger" onclick="deleteExpense(${expenseData.id})">حذف</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // إزالة المودال القديم
+            const existingModal = document.getElementById('expenseDetailsModal');
+            if (existingModal) {
+                existingModal.remove();
+            }
+            
+            // إضافة المودال الجديد
+            document.body.insertAdjacentHTML('beforeend', modalContent);
+            
+            // عرض المودال
+            const modal = new bootstrap.Modal(document.getElementById('expenseDetailsModal'));
+            modal.show();
+            
+            // إزالة المودال عند إغلاقه
+            document.getElementById('expenseDetailsModal').addEventListener('hidden.bs.modal', function() {
+                this.remove();
+            });
+        }
+
+        // دالة تعديل المصروف
+        function editExpense(expenseId) {
+            const currentModal = bootstrap.Modal.getInstance(document.getElementById('expenseDetailsModal'));
+            if (currentModal) {
+                currentModal.hide();
+            }
+            window.open(`/accounting/edit-expense/${expenseId}`, '_blank');
+        }
+
+        // دالة حذف المصروف
+        function deleteExpense(expenseId) {
+            if (confirm('هل أنت متأكد من حذف هذا المصروف؟')) {
+                fetch(`/accounting/api/expenses/delete/${expenseId}`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('تم حذف المصروف بنجاح');
+                        location.reload();
+                    } else {
+                        alert('حدث خطأ: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('حدث خطأ في الاتصال');
+                });
+            }
+        }
+
+        // رسم بياني للأسبوع
+        function loadWeeklyChart() {
+            fetch('/accounting/api/expenses/weekly')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('weeklyChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'المصروفات',
+                                data: data.data,
+                                backgroundColor: 'rgba(231, 76, 60, 0.8)',
+                                borderColor: 'rgba(231, 76, 60, 1)',
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: { 
+                                y: { 
+                                    beginAtZero: true,
+                                    ticks: {
+                                        callback: function(value) {
+                                            return (value / 1000) + 'ألف';
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading weekly chart:', error);
+                    const ctx = document.getElementById('weeklyChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+                            datasets: [{ label: 'المصروفات', data: [10000, 15000, 8000, 12000, 20000, 5000, 7000], backgroundColor: 'rgba(231, 76, 60, 0.8)' }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                    });
+                });
+        }
+
+        // رسم بياني للشهور
+        function loadMonthlyChart() {
+            fetch('/accounting/api/expenses/monthly')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('monthlyChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'المصروفات',
+                                data: data.data,
+                                backgroundColor: 'rgba(231, 76, 60, 0.2)',
+                                borderColor: 'rgba(231, 76, 60, 1)',
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true } }
+                        }
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading monthly chart:', error);
+                    const ctx = document.getElementById('monthlyChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
+                            datasets: [{ label: 'المصروفات', data: [50000, 75000, 60000, 80000, 95000, 70000], backgroundColor: 'rgba(231, 76, 60, 0.2)', borderColor: 'rgba(231, 76, 60, 1)', borderWidth: 3, fill: true }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                    });
+                });
+        }
+
+        // رسم بياني حسب النوع
+        function loadTypeChart() {
+            fetch('/accounting/api/expenses/by-type')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('typeChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                data: data.data,
+                                backgroundColor: ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c']
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { position: 'bottom' } }
+                        }
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading type chart:', error);
+                    const ctx = document.getElementById('typeChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['وجبات', 'قرطاسية', 'صيانة', 'فعاليات'],
+                            datasets: [{ data: [30000, 15000, 20000, 10000], backgroundColor: ['#e74c3c', '#3498db', '#2ecc71', '#f39c12'] }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                    });
+                });
+        }
+
+        // تحميل الرسوم البيانية عند تحميل الصفحة
+        document.addEventListener('DOMContentLoaded', function() {
+            loadWeeklyChart();
+            loadMonthlyChart();
+            loadTypeChart();
+            
+            // إضافة مستمع أحداث مفوض لصفوف الجدول
+            const tableBody = document.getElementById('expensesTable');
+            if (tableBody) {
+                tableBody.addEventListener('click', function(event) {
+                    let target = event.target;
+                    while (target && target.tagName !== 'TR') {
+                        target = target.parentElement;
+                    }
+                    if (target && target.dataset.expenseId) {
+                        showExpenseDetails(target);
+                    }
+                });
+            }
+        });
+        // إعداد الفلاتر والبحث
+        function setupFilters() {
+            const searchInput = document.getElementById('expenseSearch');
+            if (searchInput) {
+                searchInput.addEventListener('input', function() {
+                    // البحث والتصفية
+                });
+            }
+            const typeFilter = document.getElementById('typeFilter');
+            if (typeFilter) {
+                typeFilter.addEventListener('change', function() {
+                    // تصفية حسب النوع
+                });
+            }
+        }
+
+    </script>
+    
+    <!-- مودال تعديل المصروف -->
+            
+            const rows = document.querySelectorAll('#expensesTable tr');
+            
+            rows.forEach(row => {
+                const nameCell = row.cells[1];
+                const typeCell = row.cells[2]?.textContent || '';
+                const dateCell = row.cells[4]?.textContent || '';
+                
+                if (nameCell) {
+                    const originalText = nameCell.getAttribute('data-original-text') || nameCell.textContent;
+                    if (!nameCell.getAttribute('data-original-text')) {
+                        nameCell.setAttribute('data-original-text', originalText);
+                    }
+                    
+                    const matchesName = !expenseName || originalText.toLowerCase().includes(expenseName);
+                    const matchesType = !expenseType || typeCell.includes(expenseType);
+                    const matchesDate = !date || dateCell.includes(date);
+                    
+                    if (matchesName && matchesType && matchesDate) {
+                        row.style.display = '';
+                        row.classList.remove('table-row-hidden');
+                        
+                        if (expenseName && matchesName) {
+                            nameCell.innerHTML = highlightText(originalText, expenseName);
+                            row.classList.add('table-row-highlight');
+                        } else {
+                            nameCell.innerHTML = originalText;
+                            row.classList.remove('table-row-highlight');
+                        }
+                    } else {
+                        row.style.display = 'none';
+                        row.classList.add('table-row-hidden');
+                    }
+                }
+            });
+        }
+
+        // إعداد الفلاتر والبحث الذكي
+        function setupFilters() {
+            const searchInput = document.getElementById('expenseSearch');
+            
+            // بحث ذكي فوري (بدون قائمة منسدلة)
+            searchInput.addEventListener('input', function(e) {
+                filterExpenses();
+            });
+            
+            // فلاتر أخرى
+            document.getElementById('typeFilter').addEventListener('change', filterExpenses);
+            document.getElementById('dateFilter').addEventListener('change', filterExpenses);
+        }
+
+        // توجيه إلى صفحة إضافة مصروف
+        function showAddExpenseModal() {
+            window.location.href = '/accounting/add-expense';
+        }
+
+        // رسم بياني للأسبوع
+        function loadWeeklyChart() {
+            fetch('/accounting/api/expenses/weekly')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('weeklyChart').getContext('2d');
+                    
+                    // ألوان مختلفة لأيام الأسبوع
+                    const weekColors = [
+                        { bg: 'rgba(231, 76, 60, 0.8)', border: 'rgba(231, 76, 60, 1)' },   // الأحد - أحمر
+                        { bg: 'rgba(52, 152, 219, 0.8)', border: 'rgba(52, 152, 219, 1)' }, // الاثنين - أزرق
+                        { bg: 'rgba(46, 204, 113, 0.8)', border: 'rgba(46, 204, 113, 1)' }, // الثلاثاء - أخضر
+                        { bg: 'rgba(155, 89, 182, 0.8)', border: 'rgba(155, 89, 182, 1)' }, // الأربعاء - بنفسجي
+                        { bg: 'rgba(241, 196, 15, 0.8)', border: 'rgba(241, 196, 15, 1)' }, // الخميس - أصفر
+                        { bg: 'rgba(230, 126, 34, 0.8)', border: 'rgba(230, 126, 34, 1)' }, // الجمعة - برتقالي
+                        { bg: 'rgba(26, 188, 156, 0.8)', border: 'rgba(26, 188, 156, 1)' }  // السبت - أزرق مخضر
+                    ];
+                    
+                    // إنشاء مصفوفات الألوان بناءً على عدد الأيام
+                    const backgroundColors = data.data.map((_, index) => 
+                        weekColors[index % weekColors.length].bg
+                    );
+                    const borderColors = data.data.map((_, index) => 
+                        weekColors[index % weekColors.length].border
+                    );
+                    
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'المصروفات',
+                                data: data.data,
+                                backgroundColor: backgroundColors,
+                                borderColor: borderColors,
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            layout: {
+                                padding: {
+                                    bottom: 10
+                                }
+                            },
+                            plugins: { legend: { display: false } },
+                            scales: { 
+                                y: { 
+                                    beginAtZero: true,
+                                    min: 0,
+                                    max: 450000,
+                                    ticks: {
+                                        stepSize: 50000,
+                                        callback: function(value) {
+                                            return (value / 1000) + 'ألف';
+                                        }
+                                    }
+                                },
+                                x: {
+                                    ticks: {
+                                        maxRotation: 0,
+                                        padding: 10
+                                    }
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => console.error('Error loading weekly chart:', error));
+        }
+
+        // رسم بياني للشهور
+        function loadMonthlyChart() {
+            fetch('/accounting/api/expenses/monthly')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('monthlyChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'المصروفات',
+                                data: data.data,
+                                backgroundColor: 'rgba(231, 76, 60, 0.2)',
+                                borderColor: 'rgba(231, 76, 60, 1)',
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            layout: {
+                                padding: {
+                                    bottom: 10
+                                }
+                            },
+                            plugins: { legend: { display: false } },
+                            scales: { 
+                                y: { 
+                                    beginAtZero: true,
+                                    min: 0,
+                                    max: 450000,
+                                    ticks: {
+                                        stepSize: 50000,
+                                        callback: function(value) {
+                                            return (value / 1000) + 'ألف';
+                                        }
+                                    }
+                                },
+                                x: {
+                                    ticks: {
+                                        maxRotation: 0,
+                                        padding: 10
+                                    }
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => console.error('Error loading monthly chart:', error));
+        }
+
+        // رسم بياني حسب النوع
+        function loadTypeChart() {
+            fetch('/accounting/api/expenses/by-type')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('typeChart').getContext('2d');
+                    
+                    // ألوان مختلفة لكل نوع مصروف
+                    const typeColors = {
+                        'وجبات': { bg: 'rgba(46, 204, 113, 0.8)', border: 'rgba(46, 204, 113, 1)' },
+                        'قرطاسية': { bg: 'rgba(52, 152, 219, 0.8)', border: 'rgba(52, 152, 219, 1)' },
+                        'فعاليات': { bg: 'rgba(155, 89, 182, 0.8)', border: 'rgba(155, 89, 182, 1)' },
+                        'تشغيلية': { bg: 'rgba(241, 196, 15, 0.8)', border: 'rgba(241, 196, 15, 1)' },
+                        'زكاة': { bg: 'rgba(230, 126, 34, 0.8)', border: 'rgba(230, 126, 34, 1)' },
+                        'ضرائب': { bg: 'rgba(231, 76, 60, 0.8)', border: 'rgba(231, 76, 60, 1)' },
+                        'صيانة': { bg: 'rgba(149, 165, 166, 0.8)', border: 'rgba(149, 165, 166, 1)' },
+                        'تبرعات': { bg: 'rgba(26, 188, 156, 0.8)', border: 'rgba(26, 188, 156, 1)' },
+                        'جوائز': { bg: 'rgba(243, 156, 18, 0.8)', border: 'rgba(243, 156, 18, 1)' }
+                    };
+                    
+                    // إنشاء مصفوفات الألوان بناءً على البيانات
+                    const backgroundColors = data.labels.map(label => 
+                        typeColors[label] ? typeColors[label].bg : 'rgba(127, 140, 141, 0.8)'
+                    );
+                    const borderColors = data.labels.map(label => 
+                        typeColors[label] ? typeColors[label].border : 'rgba(127, 140, 141, 1)'
+                    );
+                    
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'المصروفات',
+                                data: data.data,
+                                backgroundColor: backgroundColors,
+                                borderColor: borderColors,
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            layout: {
+                                padding: {
+                                    bottom: 10
+                                }
+                            },
+                            plugins: { legend: { display: false } },
+                            scales: { 
+                                y: { 
+                                    beginAtZero: true,
+                                    min: 0,
+                                    max: 450000,
+                                    ticks: {
+                                        stepSize: 50000,
+                                        callback: function(value) {
+                                            return (value / 1000) + 'ألف';
+                                        }
+                                    }
+                                },
+                                x: {
+                                    ticks: {
+                                        maxRotation: 0,
+                                        padding: 10
+                                    }
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => console.error('Error loading type chart:', error));
+        }
+
+        // عرض تفاصيل المصروف عند الضغط على الصف
+        function showExpenseDetails(row) {
+            const expenseData = {
+                id: row.dataset.expenseId,
+                name: row.dataset.expenseName,
+                category: row.dataset.expenseCategory,
+                amount: parseFloat(row.dataset.expenseAmount),
+                recipient: row.dataset.expenseRecipient,
+                reason: row.dataset.expenseReason,
+                notes: row.dataset.expenseNotes
+            };
+            
+            // إنشاء محتوى المودال العصري
+            const modalContent = `
+                <div class="modal fade" id="expenseDetailsModal" tabindex="-1">
+                    <div class="modal-dialog modal-xl">
+                        <div class="modal-content border-0 shadow-lg">
+                            <div class="modal-header" style="background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; border-radius: 15px 15px 0 0;">
+                                <h4 class="modal-title fw-bold">
+                                    <i class="fas fa-receipt me-3"></i>تفاصيل المصروف
+                                </h4>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4" style="background: linear-gradient(135deg, #f8f9fa, #e9ecef);">
+                                <!-- بطاقة المعلومات الرئيسية -->
+                                <div class="card border-0 shadow-sm mb-4">
+                                    <div class="card-body">
+                                        <div class="row align-items-center">
+                                            <div class="col-md-8">
+                                                <h3 class="text-primary mb-2">
+                                                    <i class="fas fa-tag me-2"></i>${expenseData.name}
+                                                </h3>
+                                                <div class="d-flex align-items-center mb-2">
+                                                    <span class="badge bg-gradient" style="background: linear-gradient(45deg, #667eea, #764ba2); font-size: 14px; padding: 8px 15px; border-radius: 20px;">
+                                                        <i class="fas fa-layer-group me-1"></i>${expenseData.category}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4 text-end">
+                                                <div class="amount-display p-3 rounded-3" style="background: linear-gradient(135deg, #ff6b6b, #ee5a24); color: white;">
+                                                    <div class="h2 mb-0 fw-bold">${(expenseData.amount / 1000).toLocaleString('ar-SA')}</div>
+                                                    <small class="opacity-75">ألف جنيه</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- تفاصيل المصروف -->
+                                <div class="row g-4">
+                                    <div class="col-md-6">
+                                        <div class="card border-0 shadow-sm h-100">
+                                            <div class="card-header bg-gradient text-white" style="background: linear-gradient(45deg, #4facfe, #00f2fe);">
+                                                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>معلومات المستلم</h6>
+                                            </div>
+                                            <div class="card-body">
+                                                <div class="info-item mb-3">
+                                                    <label class="form-label text-muted small fw-bold mb-1">اسم المستلم</label>
+                                                    <p class="h6 text-dark mb-0">
+                                                        <i class="fas fa-user text-primary me-2"></i>${expenseData.recipient}
+                                                    </p>
+                                                </div>
+                                                <div class="info-item">
+                                                    <label class="form-label text-muted small fw-bold mb-1">سبب الصرف</label>
+                                                    <p class="text-dark mb-0">
+                                                        <i class="fas fa-comment-alt text-info me-2"></i>${expenseData.reason}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="card border-0 shadow-sm h-100">
+                                            <div class="card-header bg-gradient text-white" style="background: linear-gradient(45deg, #fa709a, #fee140);">
+                                                <h6 class="mb-0"><i class="fas fa-sticky-note me-2"></i>ملاحظات إضافية</h6>
+                                            </div>
+                                            <div class="card-body">
+                                                ${expenseData.notes ? `
+                                                    <p class="text-dark mb-0">
+                                                        <i class="fas fa-quote-left text-warning me-2"></i>
+                                                        ${expenseData.notes}
+                                                    </p>
+                                                ` : `
+                                                    <p class="text-muted fst-italic mb-0">
+                                                        <i class="fas fa-info-circle me-2"></i>
+                                                        لا توجد ملاحظات إضافية
+                                                    </p>
+                                                `}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer bg-light border-0 p-4" style="border-radius: 0 0 15px 15px;">
+                                <div class="d-flex gap-2 w-100">
+                                    <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">
+                                        <i class="fas fa-times me-2"></i>إغلاق
+                                    </button>
+                                    <button type="button" class="btn btn-warning flex-fill" onclick="editExpense(${expenseData.id})">
+                                        <i class="fas fa-edit me-2"></i>تعديل
+                                    </button>
+                                    <button type="button" class="btn btn-danger flex-fill" onclick="deleteExpense(${expenseData.id})">
+                                        <i class="fas fa-trash me-2"></i>حذف
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // إزالة المودال القديم إن وجد
+            const existingModal = document.getElementById('expenseDetailsModal');
+            if (existingModal) {
+                existingModal.remove();
+            }
+            
+            // إضافة المودال الجديد
+            document.body.insertAdjacentHTML('beforeend', modalContent);
+            
+            // عرض المودال
+            const modal = new bootstrap.Modal(document.getElementById('expenseDetailsModal'));
+            modal.show();
+            
+            // إزالة المودال عند إغلاقه
+            document.getElementById('expenseDetailsModal').addEventListener('hidden.bs.modal', function() {
+                this.remove();
+            const formData = new FormData(form);
+            
+            // تحويل المبلغ من الآلاف إلى الجنيهات
+            const amount = parseFloat(formData.get('amount')) * 1000;
+            
+            const data = {
+                name: formData.get('name').trim(),
+                type: formData.get('type').trim(),
+                amount: amount,
+                recipient: formData.get('recipient').trim(),
+                reason: formData.get('reason').trim(),
+                notes: formData.get('notes').trim()
+            };
+            
+            // التحقق من البيانات
+            if (!data.name || !data.type || !data.amount || !data.recipient || !data.reason) {
+                showNotification('يرجى ملء جميع الحقول المطلوبة', 'error');
+                return;
+            }
+            
+            if (data.amount <= 0) {
+                showNotification('يجب أن يكون المبلغ أكبر من صفر', 'error');
+                return;
+            }
+            
+            const expenseId = formData.get('expense_id');
+            
+            // إرسال طلب التحديث
+            fetch(`/accounting/api/expenses/update/${expenseId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    // إغلاق المودال
+                    const editModal = bootstrap.Modal.getInstance(document.getElementById('editExpenseModal'));
+                    if (editModal) {
+                        editModal.hide();
+                    }
+                    
+                    // إظهار رسالة نجاح
+                    showNotification('تم تحديث المصروف بنجاح', 'success');
+                    
+                    // إعادة تحميل الصفحة بعد ثانيتين
+                    setTimeout(() => {
+                        location.reload();
+                    }, 2000);
+                } else {
+                    showNotification('حدث خطأ أثناء تحديث المصروف: ' + result.message, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showNotification('حدث خطأ في الاتصال', 'error');
+            });
+        }
+        
+        // دالة حذف المصروف
+        function deleteExpense(expenseId) {
+            // إظهار تأكيد الحذف
+            if (confirm('هل أنت متأكد من حذف هذا المصروف؟\nلا يمكن التراجع عن هذا الإجراء.')) {
+                // إرسال طلب الحذف
+                fetch(`/accounting/api/expenses/delete/${expenseId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // إغلاق المودال
+                        const currentModal = bootstrap.Modal.getInstance(document.getElementById('expenseDetailsModal'));
+                        if (currentModal) {
+                            currentModal.hide();
+                        }
+                        
+                        // إظهار رسالة نجاح
+                        showNotification('تم حذف المصروف بنجاح', 'success');
+                        
+                        // إعادة تحميل الصفحة بعد ثانيتين
+                        setTimeout(() => {
+                            location.reload();
+                        }, 2000);
+                    } else {
+                        showNotification('حدث خطأ أثناء حذف المصروف: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showNotification('حدث خطأ في الاتصال', 'error');
+                });
+            }
+        }
+        
+        // دالة إظهار الإشعارات
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type === 'success' ? 'success' : 'danger'} alert-dismissible fade show position-fixed`;
+            notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(notification);
+            
+            // إزالة الإشعار بعد 5 ثوان
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+        
+        // تحميل الرسوم البيانية عند تحميل الصفحة
+        document.addEventListener('DOMContentLoaded', function() {
+            loadWeeklyChart();
+            loadMonthlyChart();
+            loadTypeChart();
+            setupFilters();
+            
+            // اختبار وجود بيانات في الجدول
+            const tableBody = document.getElementById('expensesTable');
+            if (tableBody) {
+                // إضافة مستمع أحداث مفوض لصفوف الجدول
+                tableBody.addEventListener('click', function(event) {
+                    let target = event.target;
+                    // الانتقال للأعلى حتى الوصول إلى <tr>
+                    while (target && target.tagName !== 'TR') {
+                        target = target.parentElement;
+                    }
+                    if (target && target.dataset.expenseId) {
+                        showExpenseDetails(target);
+                    }
+                });
+                console.log('تم العثور على جدول المصروفات');
+                console.log('عدد الصفوف:', tableBody.querySelectorAll('tr').length);
+            } else {
+                console.error('لم يتم العثور على جدول المصروفات');
+            }
+        });
+    </script>
+    <div class="modal fade" id="editExpenseModal" tabindex="-1" aria-labelledby="editExpenseModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 15px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+                <div class="modal-header bg-gradient text-white" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 15px 15px 0 0;">
+                    <h5 class="modal-title" id="editExpenseModalLabel">
+                        <i class="fas fa-edit me-2"></i>تعديل معلومات المصروف
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="editExpenseForm">
+                        <input type="hidden" id="editExpenseId" name="expense_id">
+                        
+                        <div class="row g-3">
+                            <!-- اسم المصروف -->
+                            <div class="col-md-6">
+                                <label for="editExpenseName" class="form-label fw-bold">
+                                    <i class="fas fa-tag text-primary me-2"></i>اسم المصروف
+                                </label>
+                                <input type="text" class="form-control" id="editExpenseName" name="name" required>
+                            </div>
+                            
+                            <!-- نوع المصروف -->
+                            <div class="col-md-6">
+                                <label for="editExpenseType" class="form-label fw-bold">
+                                    <i class="fas fa-layer-group text-info me-2"></i>نوع المصروف
+                                </label>
+                                <select class="form-select" id="editExpenseType" name="type" required>
+                                    <option value="">اختر نوع المصروف</option>
+                                    <option value="Infrastructure">بنية تحتية</option>
+                                    <option value="Salaries">رواتب</option>
+                                    <option value="Utilities">مرافق</option>
+                                    <option value="Supplies">مستلزمات</option>
+                                    <option value="Maintenance">صيانة</option>
+                                    <option value="Other">أخرى</option>
+                                </select>
+                            </div>
+                            
+                            <!-- المبلغ -->
+                            <div class="col-md-6">
+                                <label for="editExpenseAmount" class="form-label fw-bold">
+                                    <i class="fas fa-money-bill-wave text-success me-2"></i>المبلغ (بالآلاف)
+                                </label>
+                                <input type="number" class="form-control" id="editExpenseAmount" name="amount" required min="0.01" step="0.01">
+                                <div class="form-text text-muted">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    مثال: إدخال 50 يعني 50,000 جنيه
+                                </div>
+                            </div>
+                            
+                            <!-- اسم المستلم -->
+                            <div class="col-md-6">
+                                <label for="editExpenseRecipient" class="form-label fw-bold">
+                                    <i class="fas fa-user text-warning me-2"></i>اسم المستلم
+                                </label>
+                                <input type="text" class="form-control" id="editExpenseRecipient" name="recipient" required>
+                            </div>
+                            
+                            <!-- سبب الصرف -->
+                            <div class="col-12">
+                                <label for="editExpenseReason" class="form-label fw-bold">
+                                    <i class="fas fa-comment-alt text-info me-2"></i>سبب الصرف
+                                </label>
+                                <textarea class="form-control" id="editExpenseReason" name="reason" rows="2" required></textarea>
+                            </div>
+                            
+                            <!-- ملاحظات -->
+                            <div class="col-12">
+                                <label for="editExpenseNotes" class="form-label fw-bold">
+                                    <i class="fas fa-sticky-note text-secondary me-2"></i>ملاحظات إضافية
+                                </label>
+                                <textarea class="form-control" id="editExpenseNotes" name="notes" rows="2" placeholder="ملاحظات اختيارية..."></textarea>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer bg-light border-0 p-4" style="border-radius: 0 0 15px 15px;">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>إلغاء
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="saveExpenseChanges()">
+                        <i class="fas fa-save me-2"></i>حفظ التغييرات
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</body>
+</html>

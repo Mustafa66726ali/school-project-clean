@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قائمة الطلاب | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2c3e50;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #17a2b8;
+            --light-color: #f8f9fa;
+            --dark-color: #343a40;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .students-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            padding: 30px;
+        }
+        .students-title {
+            font-size: 2.5rem;
+            color: var(--secondary-color);
+            margin-bottom: 30px;
+            font-weight: 700;
+            text-align: center;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .students-title i {
+            color: var(--primary-color);
+            font-size: 2rem;
+        }
+        .filters-section {
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        
+        .filters-title {
+            font-size: 1.3rem;
+            color: var(--secondary-color);
+            margin-bottom: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .filters-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            align-items: end;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .filter-label {
+            font-weight: 600;
+            color: var(--secondary-color);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .filter-input, .filter-select {
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 2px solid #e1e8ed;
+            font-size: 1rem;
+            font-family: 'Cairo', sans-serif;
+            outline: none;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .filter-input:focus, .filter-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+        
+        .search-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-family: 'Cairo', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-self: start;
+        }
+        
+        .search-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+        }
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .action-btn {
+            background: var(--primary-color);
+            color: white;
+            text-decoration: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: none;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+        }
+        
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+            opacity: 0.9;
+        }
+        
+        .action-btn.btn-success {
+            background: var(--success-color);
+        }
+        
+        .action-btn.btn-info {
+            background: var(--info-color);
+        }
+        
+        .charts-section {
+            margin: 30px 0;
+            padding: 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .charts-title {
+            text-align: center;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 25px;
+        }
+        
+        .charts-title i {
+            margin-left: 10px;
+            color: #ffd700;
+        }
+        
+        .charts-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-around;
+            align-items: stretch;
+            gap: 20px;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            flex: 1;
+            min-width: 300px;
+            max-width: 450px;
+        }
+        
+        .chart-title {
+            font-size: 1.3rem;
+            color: var(--secondary-color);
+            margin-bottom: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: center;
+            justify-content: center;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        .students-table-container {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        
+        .students-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .students-table thead {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #2980b9 100%);
+            color: white;
+        }
+        
+        .students-table th {
+            padding: 16px 12px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 1rem;
+            border: none;
+        }
+        
+        .students-table th:first-child {
+            text-align: right;
+            padding-right: 20px;
+        }
+        
+        .students-table tbody tr {
+            background: rgba(255, 255, 255, 0.9);
+            transition: all 0.3s ease;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .students-table tbody tr:hover {
+            background: rgba(52, 152, 219, 0.05);
+            transform: translateX(4px);
+        }
+        
+        .students-table tbody tr:last-child {
+            border-bottom: none;
+        }
+        
+        .students-table td {
+            padding: 16px 12px;
+            text-align: center;
+            vertical-align: middle;
+            border: none;
+        }
+        
+        .student-name-cell {
+            text-align: right !important;
+            padding-right: 20px !important;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .student-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        
+        .student-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        
+        .student-name {
+            font-weight: 600;
+            color: var(--secondary-color);
+            text-decoration: none;
+            font-size: 1rem;
+            margin-bottom: 2px;
+        }
+        
+        .student-name:hover {
+            color: var(--primary-color);
+        }
+        
+        .student-id {
+            font-size: 0.85rem;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .classroom-cell {
+            font-weight: 500;
+            color: var(--secondary-color);
+        }
+        
+        .age-cell {
+            color: #666;
+        }
+        
+        .phone-cell {
+            color: var(--info-color);
+            font-family: 'Courier New', monospace;
+        }
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-align: center;
+        }
+        
+        .status-paid {
+            background: rgba(39, 174, 96, 0.1);
+            color: var(--success-color);
+            border: 1px solid rgba(39, 174, 96, 0.3);
+        }
+        
+        .status-unpaid {
+            background: rgba(231, 76, 60, 0.1);
+            color: var(--danger-color);
+            border: 1px solid rgba(231, 76, 60, 0.3);
+        }
+        
+        .action-cell {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+        
+        .action-btn-small {
+            background: var(--info-color);
+            color: white;
+            text-decoration: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .action-btn-small:hover {
+            background: #138496;
+            transform: translateY(-1px);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .empty-state i {
+            font-size: 4rem;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+        
+        .empty-state h3 {
+            margin: 0 0 10px 0;
+            color: var(--secondary-color);
+        }
+        
+        .empty-state p {
+            margin: 0;
+            color: #999;
+        }
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .students-container {
+                padding: 20px;
+            }
+            
+            .students-title {
+                font-size: 2rem;
+            }
+            
+            .filters-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+            
+            .chart-container {
+                padding: 20px;
+            }
+            
+            .chart-title {
+                font-size: 1.1rem;
+            }
+            
+            .chart-wrapper {
+                height: 250px;
+            }
+            
+            .students-table-container {
+                overflow-x: auto;
+            }
+            
+            .students-table th,
+            .students-table td {
+                padding: 12px 8px;
+                font-size: 0.9rem;
+            }
+            
+            .student-name-cell {
+                padding-right: 12px !important;
+            }
+            
+            .student-avatar {
+                width: 35px;
+                height: 35px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="students-container">
+        <div class="students-title">
+            <i class="fas fa-users"></i>
+            قائمة الطلاب
+        </div>
+        <div class="filters-section">
+            <div class="filters-title">
+                <i class="fas fa-filter"></i>
+                البحث والتصفية
+            </div>
+            <form class="filters-row" method="get">
+                <div class="filter-group">
+                    <label class="filter-label">
+                        <i class="fas fa-search"></i>
+                        البحث بالاسم
+                    </label>
+                    <input type="text" name="q" class="filter-input" placeholder="ابحث باسم الطالب..." value="{{ request.args.get('q', '') }}">
+                </div>
+                
+                <div class="filter-group">
+                    <label class="filter-label">
+                        <i class="fas fa-school"></i>
+                        الفصل الدراسي
+                    </label>
+                    <select name="classroom" class="filter-select">
+                        <option value="">كل الفصول</option>
+                        {% for c in classrooms %}
+                        <option value="{{ c.name }}" {% if request.args.get('classroom') == c.name %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label class="filter-label">
+                        <i class="fas fa-money-check-alt"></i>
+                        حالة الرسوم
+                    </label>
+                    <select name="fees_paid" class="filter-select">
+                        <option value="">كل الحالات</option>
+                        <option value="1" {% if request.args.get('fees_paid') == '1' %}selected{% endif %}>مسدد</option>
+                        <option value="0" {% if request.args.get('fees_paid') == '0' %}selected{% endif %}>غير مسدد</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="search-btn">
+                    <i class="fas fa-search"></i>
+                    بحث
+                </button>
+            </form>
+        </div>
+        <div class="action-buttons">
+            <a href="/admin/student/add" class="action-btn btn-success">
+                <i class="fas fa-user-plus"></i>
+                إضافة طالب جديد
+            </a>
+            <a href="/admin/dashboard" class="action-btn btn-info">
+                <i class="fas fa-tachometer-alt"></i>
+                لوحة التحكم
+            </a>
+        </div>
+        
+        <div class="students-table-container">
+            <table class="students-table">
+                <thead>
+                    <tr>
+                        <th style="text-align: right; padding-right: 20px;">
+                            <i class="fas fa-user"></i> الطالب
+                        </th>
+                        <th>
+                            <i class="fas fa-school"></i> الفصل
+                        </th>
+                        <th>
+                            <i class="fas fa-birthday-cake"></i> العمر
+                        </th>
+                        <th>
+                            <i class="fas fa-phone"></i> ولي الأمر
+                        </th>
+                        <th>
+                            <i class="fas fa-money-check-alt"></i> الرسوم
+                        </th>
+                        <th>
+                            <i class="fas fa-cogs"></i> الإجراءات
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in students %}
+                    <tr>
+                        <td class="student-name-cell">
+                            <div class="student-avatar">
+                                {{ student.name[0] if student.name else 'ط' }}
+                            </div>
+                            <div class="student-info">
+                                <a href="/admin/student/{{ student.id }}" class="student-name">
+                                    {{ student.name }}
+                                </a>
+                                <div class="student-id">
+                                    <i class="fas fa-id-badge"></i>
+                                    {{ '%05d' % student.id }}
+                                </div>
+                            </div>
+                        </td>
+                        <td class="classroom-cell">
+                            {{ student.classroom.name if student.classroom else 'غير محدد' }}
+                        </td>
+                        <td class="age-cell">
+                            {% if student.age %}
+                                {{ student.age }} سنة
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="phone-cell">
+                            {% if student.guardian_phone %}
+                                {{ student.guardian_phone }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="status-badge {% if student.fees_paid %}status-paid{% else %}status-unpaid{% endif %}">
+                                {% if student.fees_paid %}
+                                    <i class="fas fa-check-circle"></i> مسددة
+                                {% else %}
+                                    <i class="fas fa-times-circle"></i> غير مسددة
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="action-cell">
+                                <a href="/admin/student/{{ student.id }}" class="action-btn-small">
+                                    <i class="fas fa-eye"></i>
+                                    عرض
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="empty-state">
+                                <i class="fas fa-users"></i>
+                                <h3>لا يوجد طلاب مطابقين للبحث أو التصفية</h3>
+                                <p>جرب تعديل معايير البحث أو إضافة طلاب جدد</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- الرسوم البيانية -->
+    <div class="charts-section">
+        <div class="charts-title">
+            <i class="fas fa-chart-bar"></i>
+            الإحصائيات والرسوم البيانية
+        </div>
+        
+        <div class="charts-grid">
+            <div class="chart-container">
+                <div class="chart-title">
+                    <i class="fas fa-chart-pie"></i>
+                    توزيع الطلاب حسب الفصل
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="classroomChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">
+                    <i class="fas fa-money-check-alt"></i>
+                    حالة دفع الرسوم
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="feesChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // بيانات حقيقية من قاعدة البيانات
+        const classroomData = {};
+        const feesData = { paid: 0, unpaid: 0 };
+        
+        // جمع البيانات من قاعدة البيانات باستخدام JavaScript خالص
+        const rows = document.querySelectorAll('.students-table tbody tr');
+        console.log('عدد الصفوف المجدة:', rows.length);
+        
+        rows.forEach(function(row, index) {
+            // تجاهل الصف الفارغ الذي يظهر عند عدم وجود طلاب
+            if (row.cells.length > 4 && !row.querySelector('.empty-state')) {
+                const classroomCell = row.cells[1].textContent.trim();
+                const feesCell = row.cells[4].querySelector('.status-badge');
+                
+                console.log(`الصف ${index + 1}:`, {
+                    classroom: classroomCell,
+                    feesElement: feesCell,
+                    feesClasses: feesCell ? feesCell.className : 'لا يوجد عنصر رسوم'
+                });
+                
+                // إحصاءات الفصول
+                if (classroomCell && classroomCell !== 'غير محدد') {
+                    if (classroomData[classroomCell]) {
+                        classroomData[classroomCell]++;
+                    } else {
+                        classroomData[classroomCell] = 1;
+                    }
+                }
+                
+                // إحصاءات الرسوم
+                if (feesCell) {
+                    if (feesCell.classList.contains('status-paid')) {
+                        feesData.paid++;
+                        console.log('طالب مسدد تم العثور عليه');
+                    } else if (feesCell.classList.contains('status-unpaid')) {
+                        feesData.unpaid++;
+                        console.log('طالب غير مسدد تم العثور عليه');
+                    }
+                }
+            }
+        });
+        
+        console.log('بيانات الفصول:', classroomData);
+        console.log('بيانات الرسوم:', feesData);
+        
+        // رسم بياني للفصول
+        const classroomCtx = document.getElementById('classroomChart').getContext('2d');
+        const classroomChart = new Chart(classroomCtx, {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(classroomData),
+                datasets: [{
+                    data: Object.values(classroomData),
+                    backgroundColor: [
+                        '#3498db', '#27ae60', '#f39c12', '#e74c3c', 
+                        '#9b59b6', '#1abc9c', '#34495e', '#f1c40f',
+                        '#e67e22', '#95a5a6', '#2ecc71', '#3498db'
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            font: {
+                                family: 'Cairo',
+                                size: 12
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((context.parsed / total) * 100).toFixed(1);
+                                return context.label + ': ' + context.parsed + ' طالب (' + percentage + '%)';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // رسم بياني للرسوم
+        const feesCtx = document.getElementById('feesChart').getContext('2d');
+        
+        // التأكد من وجود بيانات للعرض
+        const totalStudents = feesData.paid + feesData.unpaid;
+        console.log('إجمالي الطلاب:', totalStudents, 'مسدد:', feesData.paid, 'غير مسدد:', feesData.unpaid);
+        
+        if (totalStudents > 0) {
+            const feesChart = new Chart(feesCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['مسدد الرسوم', 'غير مسدد الرسوم'],
+                    datasets: [{
+                        data: [feesData.paid, feesData.unpaid],
+                        backgroundColor: [
+                            '#27ae60', // أخضر للمسددين
+                            '#e74c3c'  // أحمر لغير المسددين
+                        ],
+                        borderWidth: 3,
+                        borderColor: '#fff',
+                        hoverBorderWidth: 5,
+                        hoverBorderColor: '#333'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                font: {
+                                    family: 'Cairo',
+                                    size: 14,
+                                    weight: 'bold'
+                                },
+                                color: '#2c3e50',
+                                usePointStyle: true,
+                                pointStyle: 'circle'
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0,0,0,0.8)',
+                            titleColor: '#fff',
+                            bodyColor: '#fff',
+                            titleFont: {
+                                family: 'Cairo',
+                                size: 14,
+                                weight: 'bold'
+                            },
+                            bodyFont: {
+                                family: 'Cairo',
+                                size: 12
+                            },
+                            callbacks: {
+                                label: function(context) {
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total > 0 ? ((context.parsed / total) * 100).toFixed(1) : 0;
+                                    return context.label + ': ' + context.parsed + ' طالب (' + percentage + '%)';
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateRotate: true,
+                        animateScale: true,
+                        duration: 1500
+                    }
+                }
+            });
+        } else {
+            // عرض رسالة عندما لا توجد بيانات
+            feesCtx.canvas.parentElement.innerHTML = `
+                <div style="display: flex; align-items: center; justify-content: center; height: 300px; color: #666;">
+                    <div style="text-align: center;">
+                        <i class="fas fa-chart-pie" style="font-size: 3rem; color: #ddd; margin-bottom: 1rem;"></i>
+                        <h4>لا توجد بيانات للعرض</h4>
+                        <p>لا توجد بيانات طلاب متاحة حالياً</p>
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+    
+<script src="/static/js/student_search_highlight.js"></script>
+</body>
+</html>

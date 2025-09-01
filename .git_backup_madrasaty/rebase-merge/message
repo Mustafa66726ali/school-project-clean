@@ -1,0 +1,4 @@
+Fix: notifications API response and database connection\n- Add success flag to notifications API\n- Fix SSL configuration for PostgreSQL only\n- Add notification models and services
+
+# Conflicts:
+#	app/__init__.py

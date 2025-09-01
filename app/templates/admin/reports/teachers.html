@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير المدرسين</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>تقرير المدرسين</h1>
+      <div class="actions">
+        <a class="btn" href="/admin/reports">العودة للتقارير</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.teachers_report_csv', q=q, contract_type=contract_type) }}">تنزيل CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.preview') }}?title={{ 'تقرير المدرسين'|urlencode }}&pdf={{ url_for('reports.teachers_report_pdf', q=q, contract_type=contract_type)|urlencode }}">معاينة/تنزيل PDF</a>
+      </div>
+    </div>
+
+    <form class="filters" method="get">
+      <div class="filter-item">
+        <label>بحث بالاسم</label>
+        <input type="text" name="q" value="{{ q or '' }}" placeholder="اكتب اسم المدرس" />
+      </div>
+      <div class="filter-item">
+        <label>نوع العقد</label>
+        <select name="contract_type">
+          <option value="" {% if not contract_type %}selected{% endif %}>الكل</option>
+          <option value="دائم" {% if contract_type=='دائم' %}selected{% endif %}>دائم</option>
+          <option value="مؤقت" {% if contract_type=='مؤقت' %}selected{% endif %}>مؤقت</option>
+          <option value="جزئي" {% if contract_type=='جزئي' %}selected{% endif %}>جزئي</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">تطبيق الفلاتر</button>
+        <a class="btn btn-light" href="{{ url_for('reports.teachers_report') }}">إعادة الضبط</a>
+      </div>
+    </form>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-title">عدد المدرسين</div><div class="kpi-value">{{ summary.teachers_count }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي الرواتب الشهرية</div><div class="kpi-value">{{ '%.2f'|format(summary.total_monthly_salaries) }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي الحوافز</div><div class="kpi-value">{{ '%.2f'|format(summary.total_bonuses) }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي السلفيات</div><div class="kpi-value">{{ '%.2f'|format(summary.total_advances) }}</div></div>
+      <div class="kpi"><div class="kpi-title">السلفيات المتبقية</div><div class="kpi-value">{{ '%.2f'|format(summary.total_remaining_advances) }}</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <div class="header">
+          <h3>عدد المواد لكل مدرس</h3>
+          <select id="teachBarType">
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+            <option value="radar">رادار</option>
+          </select>
+        </div>
+        <canvas id="barChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="header">
+          <h3>توزيع أنواع العقود</h3>
+          <select id="teachDonutType">
+            <option value="doughnut">دونات</option>
+            <option value="pie">باي</option>
+            <option value="polarArea">مناطق قطبية</option>
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+          </select>
+        </div>
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h3>جدول المدرسين</h3>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الاسم</th>
+              <th>نوع العقد</th>
+              <th>الراتب الشهري</th>
+              <th>عدد المواد</th>
+              <th>إجمالي الحوافز</th>
+              <th>إجمالي السلفيات</th>
+              <th>السلفيات المتبقية</th>
+              <th>الرصيد المتاح</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if rows %}
+              {% for r in rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.name }}">{{ r.name }}</td>
+                <td>{{ r.contract_type }}</td>
+                <td>{{ '%.2f'|format(r.monthly_salary) }}</td>
+                <td>{{ r.subjects_count }}</td>
+                <td>{{ '%.2f'|format(r.bonuses_total) }}</td>
+                <td>{{ '%.2f'|format(r.advances_total) }}</td>
+                <td>{{ '%.2f'|format(r.remaining_advances) }}</td>
+                <td>{{ '%.2f'|format(r.available_balance) }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="empty">لا توجد بيانات مطابقة للفلاتر الحالية</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="rows-data" type="application/json">{{ rows | tojson }}</script>
+  <script src="/static/reports/charts.js"></script>
+  <script>
+    (function(){
+      const rows = JSON.parse(document.getElementById('rows-data').textContent);
+      const labels = rows.map(r => r.name);
+      const subjectsCounts = rows.map(r => r.subjects_count);
+      const contracts = rows.map(r => r.contract_type || 'غير محدد');
+      const contractMap = contracts.reduce((acc, c)=>{acc[c]=(acc[c]||0)+1; return acc;},{});
+
+      // الرسم 1: عدد المواد لكل مدرس
+      ReportCharts.register('barChart','teachBarType',(type)=>{
+        const colors = ['#4e54c8','#8f94fb','#26c6da','#ffb300','#66bb6a','#ef5350','#ab47bc','#5c6bc0'];
+        const bg = (type==='bar') ? subjectsCounts.map((_,i)=> colors[i % colors.length]) : '#4e54c8';
+        const border = Array.isArray(bg) ? bg : '#4e54c8';
+        return {
+          type,
+          data: { labels: labels, datasets: [{ label:'عدد المواد', data: subjectsCounts, backgroundColor: bg, borderColor: border }] },
+          options: { responsive:true, plugins:{ legend:{ display: type!=='bar' } }, scales: (type==='radar')? undefined : { y:{ beginAtZero:true } } }
+        }
+      });
+
+      // الرسم 2: توزيع أنواع العقود
+      ReportCharts.register('donutChart','teachDonutType',(type)=>{
+        const labelsArr = Object.keys(contractMap);
+        const valuesArr = Object.values(contractMap);
+        const colors = ['#8f94fb','#43a047','#ffb300','#26c6da','#ef5350','#ab47bc'];
+        if(['bar','line'].includes(type)){
+          return {
+            type,
+            data: { labels: labelsArr, datasets:[{ data: valuesArr, backgroundColor: colors, borderColor: colors }] },
+            options: { responsive:true, scales:{ y:{ beginAtZero:true } } }
+          }
+        }
+        return {
+          type,
+          data: { labels: labelsArr, datasets:[{ data: valuesArr, backgroundColor: colors }] },
+          options: { responsive:true, plugins:{ legend:{ position:'bottom' } } }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

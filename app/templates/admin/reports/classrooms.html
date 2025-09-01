@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير الفصول الدراسية</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>تقرير الفصول الدراسية</h1>
+      <div class="actions">
+        <a class="btn" href="/admin/reports">العودة للتقارير</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.classrooms_report_csv', q=q, type=type, grade=grade, min_students=min_students, max_students=max_students) }}">تنزيل CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.preview') }}?title={{ 'تقرير الفصول'|urlencode }}&pdf={{ url_for('reports.classrooms_report_pdf', q=q, type=type, grade=grade, min_students=min_students, max_students=max_students)|urlencode }}">معاينة/تنزيل PDF</a>
+      </div>
+    </div>
+
+    <form class="filters" method="get">
+      <div class="filter-item">
+        <label>بحث بالاسم</label>
+        <input type="text" name="q" value="{{ q or '' }}" placeholder="اكتب اسم الفصل" />
+      </div>
+      <div class="filter-item">
+        <label>النوع</label>
+        <select name="type">
+          <option value="" {% if not type %}selected{% endif %}>الكل</option>
+          <option value="ابتدائي" {% if type=='ابتدائي' %}selected{% endif %}>ابتدائي</option>
+          <option value="متوسط" {% if type=='متوسط' %}selected{% endif %}>متوسط</option>
+          <option value="ثانوي" {% if type=='ثانوي' %}selected{% endif %}>ثانوي</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <label>الصف</label>
+        <input type="text" name="grade" value="{{ grade or '' }}" placeholder="مثال: الأول" />
+      </div>
+      <div class="filter-item">
+        <label>أقل عدد طلاب</label>
+        <input type="number" name="min_students" value="{{ min_students if min_students is not none else '' }}" />
+      </div>
+      <div class="filter-item">
+        <label>أقصى عدد طلاب</label>
+        <input type="number" name="max_students" value="{{ max_students if max_students is not none else '' }}" />
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">تطبيق الفلاتر</button>
+        <a class="btn btn-light" href="{{ url_for('reports.classrooms_report') }}">إعادة الضبط</a>
+      </div>
+    </form>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-title">عدد الفصول</div><div class="kpi-value">{{ summary.classrooms_count }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي الطلاب</div><div class="kpi-value">{{ summary.total_students }}</div></div>
+      <div class="kpi"><div class="kpi-title">متوسط الطلاب/فصل</div><div class="kpi-value">{{ '%.1f'|format(summary.avg_students) }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي روابط المواد</div><div class="kpi-value">{{ summary.total_subjects_links }}</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h3>أعلى 10 فصول من حيث عدد الطلاب</h3>
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h3>جدول الفصول</h3>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الاسم</th>
+              <th>النوع</th>
+              <th>الصف</th>
+              <th>الرسوم</th>
+              <th>السعة</th>
+              <th>عدد الطلاب</th>
+              <th>عدد المواد</th>
+              <th>عدد الجداول</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if rows %}
+              {% for r in rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.name }}">{{ r.name }}</td>
+                <td>{{ r.type }}</td>
+                <td>{{ r.grade }}</td>
+                <td>{{ '%.2f'|format(r.fee) }}</td>
+                <td>{{ r.max_students }}</td>
+                <td>{{ r.student_count }}</td>
+                <td>{{ r.subjects_count }}</td>
+                <td>{{ r.timetables_count }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="9" class="empty">لا توجد بيانات مطابقة للفلاتر الحالية</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="rows-data" type="application/json">{{ rows | tojson }}</script>
+  <script src="/static/reports/charts.js"></script>
+  <script>
+    (function(){
+      const rows = JSON.parse(document.getElementById('rows-data').textContent);
+      const top = [...rows].sort((a,b)=>b.student_count-a.student_count).slice(0,10);
+      const barCtx = document.getElementById('barChart');
+      if (barCtx) {
+        new Chart(barCtx, {
+          type: 'bar',
+          data: { labels: top.map(r=>r.name), datasets: [{ label: 'عدد الطلاب', data: top.map(r=>r.student_count), backgroundColor: '#4e54c8' }] },
+          options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

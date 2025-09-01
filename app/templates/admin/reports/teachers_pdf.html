@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير المدرسين (PDF)</title>
+  <style>
+    @page { margin: 22mm 16mm; }
+    body{font-family:'Cairo',Arial,sans-serif; color:#1f2937}
+    h1{font-size:22px; margin:0 0 10px; color:#111827}
+    .subtitle{margin:0 0 16px; color:#6b7280; font-size:12px}
+    .kpis{display:flex; gap:10px; margin:0 0 12px}
+    .kpi{border:1px solid #e5e7eb; padding:8px 10px; border-radius:6px; background:#f9fafb}
+    .kpi .title{font-size:11px; color:#6b7280}
+    .kpi .value{font-weight:bold; color:#111827}
+    .charts{display:flex; gap:14px; align-items:flex-start; margin:8px 0 10px}
+    .charts img{max-width:100%; height:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff}
+    .chart{flex:1}
+    table{width:100%; border-collapse:collapse; margin-top:8px}
+    th,td{border:1px solid #d1d5db; padding:6px 8px; font-size:12px}
+    th{background:#e5f3ff; color:#1e3a8a}
+    tfoot td{font-weight:bold; background:#f3f4f6}
+  </style>
+  </head>
+<body>
+  <h1>تقرير المدرسين</h1>
+  <p class="subtitle">يتضمن الرواتب والحوافز والسلفيات والرصيد المتاح</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="title">عدد المدرسين</div><div class="value">{{ summary.teachers_count }}</div></div>
+    <div class="kpi"><div class="title">إجمالي الرواتب الشهرية</div><div class="value">{{ '%.2f'|format(summary.total_monthly_salaries) }}</div></div>
+    <div class="kpi"><div class="title">إجمالي الحوافز</div><div class="value">{{ '%.2f'|format(summary.total_bonuses) }}</div></div>
+    <div class="kpi"><div class="title">إجمالي السلفيات</div><div class="value">{{ '%.2f'|format(summary.total_advances) }}</div></div>
+    <div class="kpi"><div class="title">السلفيات المتبقية</div><div class="value">{{ '%.2f'|format(summary.total_remaining_advances) }}</div></div>
+  </div>
+
+  
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>الاسم</th>
+        <th>نوع العقد</th>
+        <th>الراتب الشهري</th>
+        <th>عدد المواد</th>
+        <th>إجمالي الحوافز</th>
+        <th>إجمالي السلفيات</th>
+        <th>السلفيات المتبقية</th>
+        <th>الرصيد المتاح</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td>{{ r.name }}</td>
+        <td>{{ r.contract_type }}</td>
+        <td>{{ '%.2f'|format(r.monthly_salary) }}</td>
+        <td>{{ r.subjects_count }}</td>
+        <td>{{ '%.2f'|format(r.bonuses_total) }}</td>
+        <td>{{ '%.2f'|format(r.advances_total) }}</td>
+        <td>{{ '%.2f'|format(r.remaining_advances) }}</td>
+        <td>{{ '%.2f'|format(r.available_balance) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if charts and (charts.pie or charts.bar) %}
+  <h2>الرسوم البيانية</h2>
+  <div class="charts" style="page-break-inside: avoid;">
+    {% if charts.pie %}
+    <div class="chart">
+      <img alt="الرسم البياني: تفصيل مالي" src="{{ charts.pie }}" />
+    </div>
+    {% endif %}
+    {% if charts.bar %}
+    <div class="chart">
+      <img alt="الرسم البياني: عدد المواد (أعلى 10)" src="{{ charts.bar }}" />
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</body>
+</html>

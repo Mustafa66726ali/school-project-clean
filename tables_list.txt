@@ -1,0 +1,26 @@
+قائمة الجداول في قاعدة البيانات:
+- classrooms
+- revenues
+- subjects
+- teachers
+- users
+- workers
+- admin_notifications
+- classroom_subjects
+- employee_salaries
+- exam_schedules
+- expenses
+- messages
+- salary_payments
+- students
+- teacher_advances
+- teacher_bonuses
+- teacher_notifications
+- teacher_subjects
+- timetables
+- attendance
+- exam_schedule_history
+- grades
+- receipts
+- student_fees
+- student_results

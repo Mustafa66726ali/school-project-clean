@@ -1,0 +1,810 @@
+{% extends "base.html" %}
+
+{% block title %}تقويم الامتحانات{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">تقويم الامتحانات</h4>
+                    <div class="btn-group">
+                        <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary">
+                            <i class="fas fa-list"></i> قائمة الامتحانات
+                        </a>
+                        <a href="{{ url_for('exam.add_exam') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> إضافة امتحان
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- شريط التنقل للشهور -->
+                    <div class="calendar-nav d-flex justify-content-between align-items-center mb-4">
+                        <button class="btn btn-outline-primary" onclick="previousMonth()">
+                            <i class="fas fa-chevron-right"></i> الشهر السابق
+                        </button>
+                        <div class="d-flex align-items-center">
+                            <h3 id="currentMonth" class="mb-0 me-3"></h3>
+                            <button class="btn btn-success btn-sm" onclick="forceUpdateCalendar()" title="تحديث فوري">
+                                <i class="fas fa-sync-alt"></i> تحديث
+                            </button>
+                        </div>
+                        <button class="btn btn-outline-primary" onclick="nextMonth()">
+                            الشهر التالي <i class="fas fa-chevron-left"></i>
+                        </button>
+                    </div>
+
+                    <!-- مفتاح الألوان -->
+                    <div class="legend-container mb-4">
+                        <div class="legend">
+                            <div class="legend-item">
+                                <div class="legend-color exam-status-مجدول"></div>
+                                <span>مجدول</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color exam-status-اليوم"></div>
+                                <span>اليوم</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color exam-status-جاري"></div>
+                                <span>جاري</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color exam-status-منتهي"></div>
+                                <span>منتهي</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color exam-status-ملغي"></div>
+                                <span>ملغي</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- التقويم -->
+                    <div class="calendar-container">
+                        <table class="calendar-table">
+                            <thead>
+                                <tr>
+                                    <th>الأحد</th>
+                                    <th>الاثنين</th>
+                                    <th>الثلاثاء</th>
+                                    <th>الأربعاء</th>
+                                    <th>الخميس</th>
+                                    <th>الجمعة</th>
+                                    <th>السبت</th>
+                                </tr>
+                            </thead>
+                            <tbody id="calendarBody">
+                                <!-- سيتم ملء التقويم بـ JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة منبثقة لتفاصيل الامتحان -->
+<div id="examModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">تفاصيل الامتحان</h3>
+            <button class="close-btn" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="modalBody">
+            <!-- سيتم ملء التفاصيل بـ JavaScript -->
+        </div>
+    </div>
+</div>
+
+<style>
+/* أنماط التقويم */
+.calendar-container {
+    overflow-x: auto;
+}
+
+.calendar-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.calendar-table th {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px;
+    text-align: center;
+    font-weight: bold;
+    border: none;
+}
+
+.calendar-table td {
+    height: 120px;
+    width: 14.28%;
+    border: 1px solid #e0e0e0;
+    vertical-align: top;
+    position: relative;
+    padding: 5px;
+    background: #fafafa;
+    transition: all 0.3s ease;
+}
+
+.calendar-table td:hover {
+    background: #f0f0f0;
+}
+
+.calendar-table td.today {
+    border: 3px solid #007bff;
+    background: #e3f2fd;
+}
+
+.calendar-table td.other-month {
+    background: #f8f9fa;
+    color: #6c757d;
+}
+
+.date-number {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 12px;
+    background: rgba(255, 255, 255, 0.7);
+    color: #333;
+    z-index: 2;
+}
+
+/* ألوان الحالات للخلايا */
+.calendar-table td.exam-status-مجدول {
+    background: linear-gradient(135deg, #3498db 0%, #5dade2 100%);
+}
+
+.calendar-table td.exam-status-اليوم {
+    background: linear-gradient(135deg, #9b59b6 0%, #bb6bd9 100%);
+    animation: pulse 2s infinite;
+}
+
+.calendar-table td.exam-status-جاري {
+    background: linear-gradient(135deg, #f39c12 0%, #f7c52d 100%);
+}
+
+.calendar-table td.exam-status-منتهي {
+    background: linear-gradient(135deg, #27ae60 0%, #58d68d 100%);
+}
+
+.calendar-table td.exam-status-ملغي {
+    background: linear-gradient(135deg, #e74c3c 0%, #ec7063 100%);
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+    100% { transform: scale(1); }
+}
+
+/* بطاقات المواد */
+.exam-item {
+    background: rgba(255, 255, 255, 0.9);
+    color: #333;
+    padding: 4px 6px;
+    margin: 2px 0;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-shadow: none;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.exam-item:hover {
+    background: rgba(255, 255, 255, 1);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+}
+
+/* مفتاح الألوان */
+.legend-container {
+    display: flex;
+    justify-content: center;
+}
+
+.legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+}
+
+.legend-color.exam-status-مجدول {
+    background: linear-gradient(135deg, #3498db 0%, #5dade2 100%);
+}
+
+.legend-color.exam-status-اليوم {
+    background: linear-gradient(135deg, #9b59b6 0%, #bb6bd9 100%);
+}
+
+.legend-color.exam-status-جاري {
+    background: linear-gradient(135deg, #f39c12 0%, #f7c52d 100%);
+}
+
+.legend-color.exam-status-منتهي {
+    background: linear-gradient(135deg, #27ae60 0%, #58d68d 100%);
+}
+
+.legend-color.exam-status-ملغي {
+    background: linear-gradient(135deg, #e74c3c 0%, #ec7063 100%);
+}
+
+/* النافذة المنبثقة */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-content {
+    background-color: white;
+    border-radius: 8px;
+    max-width: 500px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.modal-header {
+    padding: 20px;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 8px 8px 0 0;
+}
+
+.modal-title {
+    margin: 0;
+    font-size: 18px;
+}
+
+.close-btn {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: white;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.2s;
+}
+
+.close-btn:hover {
+    background-color: rgba(255,255,255,0.2);
+}
+
+.modal-body {
+    padding: 20px;
+}
+
+.modal-detail {
+    display: flex;
+    margin-bottom: 15px;
+    align-items: center;
+}
+
+.modal-label {
+    font-weight: bold;
+    width: 80px;
+    color: #555;
+}
+
+.modal-value {
+    flex: 1;
+    color: #333;
+}
+
+.status-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    color: white;
+    text-transform: uppercase;
+}
+
+.status-badge.status-مجدول {
+    background: #3498db;
+}
+
+.status-badge.status-اليوم {
+    background: #9b59b6;
+}
+
+.status-badge.status-جاري {
+    background: #f39c12;
+}
+
+.status-badge.status-منتهي {
+    background: #27ae60;
+}
+
+.status-badge.status-ملغي {
+    background: #e74c3c;
+}
+
+/* تحسينات الاستجابة */
+@media (max-width: 768px) {
+    .calendar-table td {
+        height: 80px;
+        font-size: 10px;
+    }
+    
+    .exam-item {
+        font-size: 9px;
+        padding: 2px 4px;
+    }
+    
+    .legend {
+        gap: 10px;
+    }
+    
+    .legend-item {
+        font-size: 12px;
+    }
+}
+</style>
+
+<script>
+// بيانات الامتحانات من الخادم
+let examData = [];
+const currentMonth = {{ current_month }};
+const currentYear = {{ current_year }};
+
+// تشخيص بيانات الامتحانات
+console.log('عدد الامتحانات:', examData.length);
+console.log('بيانات الامتحانات:', examData);
+
+// تحديث الحالات الديناميكية
+function updateDynamicStatuses() {
+    const now = new Date();
+    let statusChanged = false;
+    
+    examData.forEach(exam => {
+        const oldStatus = exam.status;
+        const examDate = new Date(exam.exam_date);
+        const startTime = exam.start_time.split(':');
+        const endTime = exam.end_time.split(':');
+        
+        const examStart = new Date(examDate);
+        examStart.setHours(parseInt(startTime[0]), parseInt(startTime[1]));
+        
+        const examEnd = new Date(examDate);
+        examEnd.setHours(parseInt(endTime[0]), parseInt(endTime[1]));
+        
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        const examDateOnly = new Date(examDate);
+        examDateOnly.setHours(0, 0, 0, 0);
+        
+        // حساب الحالة الديناميكية
+        if (exam.status === 'ملغي') {
+            exam.dynamic_status = 'ملغي';
+        } else if (examEnd < now) {
+            exam.dynamic_status = 'منتهي';
+        } else if (examStart <= now && now <= examEnd) {
+            exam.dynamic_status = 'جاري';
+        } else if (examDateOnly.getTime() === today.getTime() && examStart > now) {
+            exam.dynamic_status = 'اليوم';
+        } else if (examStart > now) {
+            exam.dynamic_status = 'مجدول';
+        } else {
+            exam.dynamic_status = 'مجدول';
+        }
+        
+        // تحديث الحالة المعروضة
+        exam.status = exam.dynamic_status;
+        
+        // تحقق من تغيير الحالة
+        if (oldStatus !== exam.status) {
+            statusChanged = true;
+            console.log(`تغيرت حالة امتحان ${exam.subject} من ${oldStatus} إلى ${exam.status}`);
+        }
+    });
+    
+    // إعادة رسم التقويم إذا تغيرت أي حالة
+    if (statusChanged) {
+        generateCalendar(displayMonth, displayYear);
+        console.log('تم تحديث التقويم بسبب تغيير الحالات');
+    }
+}
+
+// تحديث الحالات كل 10 ثوانٍ للاستجابة السريعة
+setInterval(updateDynamicStatuses, 10000);
+updateDynamicStatuses(); // تحديث فوري
+
+// وظيفة التحديث اليدوي
+function forceUpdateCalendar() {
+    console.log('تحديث يدوي للتقويم...');
+    updateDynamicStatuses();
+    generateCalendar(displayMonth, displayYear);
+}
+
+let displayMonth = currentMonth;
+let displayYear = currentYear;
+
+const monthNames = ['', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 
+                   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+function generateCalendar(month, year) {
+    const calendarBody = document.getElementById('calendarBody');
+    const firstDay = new Date(year, month - 1, 1).getDay();
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const today = new Date();
+    
+    calendarBody.innerHTML = '';
+    
+    let date = 1;
+    
+    // إنشاء 6 أسابيع (صفوف)
+    for (let week = 0; week < 6; week++) {
+        const row = document.createElement('tr');
+        
+        // إنشاء 7 أيام (أعمدة)
+        for (let day = 0; day < 7; day++) {
+            const cell = document.createElement('td');
+            
+            if (week === 0 && day < firstDay) {
+                // أيام الشهر السابق
+                const prevMonth = month === 1 ? 12 : month - 1;
+                const prevYear = month === 1 ? year - 1 : year;
+                const prevMonthDays = new Date(prevYear, prevMonth, 0).getDate();
+                const prevDate = prevMonthDays - firstDay + day + 1;
+                
+                cell.className = 'other-month';
+                cell.innerHTML = `<div class="date-number">${prevDate}</div>`;
+            } else if (date > daysInMonth) {
+                // أيام الشهر التالي
+                const nextDate = date - daysInMonth;
+                cell.className = 'other-month';
+                cell.innerHTML = `<div class="date-number">${nextDate}</div>`;
+                date++;
+            } else {
+                // أيام الشهر الحالي
+                cell.innerHTML = `<div class="date-number">${date}</div>`;
+                
+                // تحديد اليوم الحالي
+                if (date === today.getDate() && month === today.getMonth() + 1 && year === today.getFullYear()) {
+                    cell.classList.add('today');
+                }
+                
+                // البحث عن امتحانات في هذا التاريخ
+                const dayExams = getExamsForDate(year, month, date);
+                if (dayExams.length > 0) {
+                    cell.classList.add('has-exam');
+                    
+                    // تحديد الحالة الرئيسية لليوم (أولوية: اليوم > جاري > مجدول > منتهي > ملغي)
+                    const statusPriority = {'اليوم': 5, 'جاري': 4, 'مجدول': 3, 'منتهي': 2, 'ملغي': 1};
+                    let primaryStatus = dayExams.reduce((prev, current) => {
+                        return (statusPriority[current.status] || 0) > (statusPriority[prev.status] || 0) ? current : prev;
+                    }).status;
+                    
+                    // إضافة كلاس الحالة للخلية
+                    cell.classList.add(`exam-status-${primaryStatus}`);
+                    
+                    dayExams.forEach(exam => {
+                        const examDiv = document.createElement('div');
+                        examDiv.className = `exam-item status-${exam.status}`;
+                        // عرض اسم المادة بدلاً من اسم الجدول
+                        examDiv.textContent = exam.subject || exam.name || 'امتحان';
+                        examDiv.onclick = () => showExamDetails(exam);
+                        cell.appendChild(examDiv);
+                    });
+                }
+                
+                date++;
+            }
+            
+            row.appendChild(cell);
+        }
+        
+        calendarBody.appendChild(row);
+        
+        if (date > daysInMonth) break;
+    }
+}
+
+function getExamsForDate(year, month, date) {
+    const filtered = examData.filter(exam => {
+        const examDate = new Date(exam.exam_date);
+        const matches = examDate.getFullYear() === year && 
+               examDate.getMonth() + 1 === month && 
+               examDate.getDate() === date;
+        if (matches) {
+            console.log(`وجد امتحان ${exam.subject} في ${year}-${month}-${date}`);
+        }
+        return matches;
+    });
+    return filtered;
+}
+
+function showExamDetails(exam) {
+    const modal = document.getElementById('examModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    
+    modalTitle.textContent = `امتحان ${exam.subject}`;
+    
+    modalBody.innerHTML = `
+        <div class="modal-detail">
+            <div class="modal-label">المادة:</div>
+            <div class="modal-value">${exam.subject}</div>
+        </div>
+        <div class="modal-detail">
+            <div class="modal-label">الفصل:</div>
+            <div class="modal-value">${exam.classroom}</div>
+        </div>
+        <div class="modal-detail">
+            <div class="modal-label">المدرس:</div>
+            <div class="modal-value">${exam.teacher}</div>
+        </div>
+        <div class="modal-detail">
+            <div class="modal-label">التاريخ:</div>
+            <div class="modal-value">${exam.exam_date}</div>
+        </div>
+        <div class="modal-detail">
+            <div class="modal-label">الوقت:</div>
+            <div class="modal-value">${exam.start_time} - ${exam.end_time}</div>
+        </div>
+        <div class="modal-detail">
+            <div class="modal-label">القاعة:</div>
+            <div class="modal-value">${exam.exam_room}</div>
+        </div>
+        <div class="modal-detail">
+            <div class="modal-label">النوع:</div>
+            <div class="modal-value">${exam.exam_type}</div>
+        </div>
+        <div class="modal-detail">
+            <div class="modal-label">الحالة:</div>
+            <div class="modal-value">
+                <span class="status-badge status-${exam.status}">${exam.status}</span>
+            </div>
+        </div>
+        <div style="margin-top: 20px; text-align: center; display: flex; gap: 10px; justify-content: center;">
+            <a href="/exam/view/${exam.id}" class="btn btn-secondary">عرض التفاصيل</a>
+            <a href="/exam/edit/${exam.id}" class="btn btn-primary" target="_blank" onclick="openEditWindow(${exam.id})">تعديل الامتحان</a>
+        </div>
+    `;
+    
+    modal.style.display = 'flex';
+}
+
+function closeModal() {
+    document.getElementById('examModal').style.display = 'none';
+}
+
+// تحديث بيانات الامتحانات من الخادم
+async function loadExamData(month, year) {
+    try {
+        const response = await fetch(`/exam/calendar/data?month=${month}&year=${year}`);
+        if (response.ok) {
+            const data = await response.json();
+            examData.length = 0; // مسح البيانات القديمة
+            examData.push(...data); // إضافة البيانات الجديدة
+            console.log(`تم تحديث بيانات ${month}/${year}:`, examData.length, 'امتحان');
+            updateDynamicStatuses(); // تحديث الحالات
+        } else {
+            console.error('خطأ في تحميل البيانات:', response.status);
+        }
+    } catch (error) {
+        console.error('خطأ في الاتصال:', error);
+    }
+}
+
+async function previousMonth() {
+    if (displayMonth === 1) {
+        displayMonth = 12;
+        displayYear--;
+    } else {
+        displayMonth--;
+    }
+    await loadExamData(displayMonth, displayYear);
+    updateCalendarHeader();
+    generateCalendar(displayMonth, displayYear);
+}
+
+async function nextMonth() {
+    if (displayMonth === 12) {
+        displayMonth = 1;
+        displayYear++;
+    } else {
+        displayMonth++;
+    }
+    await loadExamData(displayMonth, displayYear);
+    updateCalendarHeader();
+    generateCalendar(displayMonth, displayYear);
+}
+
+function updateCalendarHeader() {
+    document.getElementById('currentMonth').textContent = `${monthNames[displayMonth]} ${displayYear}`;
+}
+
+// إغلاق النافذة المنبثقة عند النقر خارجها
+document.getElementById('examModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeModal();
+    }
+});
+
+// مراقبة رسائل التحديث من صفحات أخرى
+window.addEventListener('message', function(event) {
+    if (event.data.type === 'EXAM_UPDATED' && event.data.action === 'refresh_calendar') {
+        console.log('تم استقبال إشعار تحديث الامتحان');
+        forceUpdateCalendar();
+    }
+});
+
+// مراقبة تغييرات localStorage للتحديث عبر التبويبات
+window.addEventListener('storage', function(event) {
+    if (event.key === 'examUpdated') {
+        console.log('تم استقبال إشعار تحديث من localStorage');
+        forceUpdateCalendar();
+    }
+});
+
+// فتح نافذة التعديل وتتبع التحديثات
+function openEditWindow(examId) {
+    const editUrl = `/exam/edit/${examId}`;
+    const editWindow = window.open(editUrl, `edit_exam_${examId}`, 'width=1000,height=800,scrollbars=yes,resizable=yes');
+    
+    // التحقق من إغلاق النافذة وتحديث التقويم
+    const checkClosed = setInterval(() => {
+        if (editWindow.closed) {
+            clearInterval(checkClosed);
+            console.log('تم إغلاق نافذة التعديل - تحديث التقويم');
+            forceUpdateCalendar();
+        }
+    }, 1000);
+    
+    // إغلاق المودال
+    closeModal();
+}
+
+// تحديث فوري للتقويم
+async function forceUpdateCalendar() {
+    console.log('بدء التحديث الفوري للتقويم...');
+    
+    // عرض مؤشر التحميل
+    showLoadingIndicator();
+    
+    try {
+        // إعادة تحميل البيانات من الخادم
+        await loadExamData(displayMonth, displayYear);
+        
+        // إعادة توليد التقويم
+        generateCalendar(displayMonth, displayYear);
+        
+        console.log('تم تحديث التقويم بنجاح');
+        showNotification('تم تحديث التقويم بنجاح', 'success');
+        
+    } catch (error) {
+        console.error('خطأ في تحديث التقويم:', error);
+        showNotification('حدث خطأ في تحديث التقويم', 'error');
+    } finally {
+        // إخفاء مؤشر التحميل
+        hideLoadingIndicator();
+    }
+}
+
+// عرض مؤشر التحميل
+function showLoadingIndicator() {
+    let loader = document.getElementById('calendar-loader');
+    if (!loader) {
+        loader = document.createElement('div');
+        loader.id = 'calendar-loader';
+        loader.innerHTML = `
+            <div style="
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: rgba(255, 255, 255, 0.95);
+                padding: 20px;
+                border-radius: 10px;
+                box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+                z-index: 10000;
+                text-align: center;
+            ">
+                <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: #007bff; margin-bottom: 10px;"></i>
+                <div style="color: #333; font-weight: 600;">جاري تحديث التقويم...</div>
+            </div>
+        `;
+        document.body.appendChild(loader);
+    }
+    loader.style.display = 'block';
+}
+
+// إخفاء مؤشر التحميل
+function hideLoadingIndicator() {
+    const loader = document.getElementById('calendar-loader');
+    if (loader) {
+        loader.style.display = 'none';
+    }
+}
+
+// عرض الإشعارات
+function showNotification(message, type = 'info') {
+    const notification = document.createElement('div');
+    notification.className = `notification notification-${type}`;
+    notification.innerHTML = `
+        <div style="
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? '#28a745' : type === 'error' ? '#dc3545' : '#007bff'};
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 9999;
+            max-width: 300px;
+            font-weight: 600;
+        ">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-triangle' : 'info-circle'}"></i>
+            ${message}
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // إزالة الإشعار بعد 3 ثوان
+    setTimeout(() => {
+        notification.remove();
+    }, 3000);
+}
+
+// تهيئة التقويم عند تحميل الصفحة
+document.addEventListener('DOMContentLoaded', async function() {
+    await loadExamData(displayMonth, displayYear);
+    updateCalendarHeader();
+    generateCalendar(displayMonth, displayYear);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>الخرائط والأطلس</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: #f6f8fb;
+            margin: 0;
+            padding: 0;
+        }
+        .topbar {
+            background: #fff;
+            color: #2d3177;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 22px;
+            height: 60px;
+            box-shadow: 0 2px 8px rgba(44,54,84,0.09);
+        }
+        .topbar-icons {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .topbar-icon {
+            color: #4e54c8;
+            background: #f0f2ff;
+            border: none;
+            border-radius: 50%;
+            width: 42px;
+            height: 42px;
+            font-size: 1.45em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .topbar-icon:hover {
+            background: #4e54c8;
+            color: #fff;
+        }
+        .topbar-title {
+            font-size: 1.32em;
+            font-weight: bold;
+            letter-spacing: 1px;
+            color: #2d3177;
+        }
+        .weather-bar {
+            background: #fff;
+            color: #2d3177;
+            padding: 16px 0 16px 0;
+            text-align: center;
+            font-size: 1.18em;
+            box-shadow: 0 1px 6px rgba(44,54,84,0.07);
+            margin-bottom: 22px;
+        }
+        .weather-icon {
+            font-size: 1.4em;
+            vertical-align: middle;
+            margin-left: 7px;
+        }
+        .main-content {
+            padding: 28px 18px 0 18px;
+        }
+        @media (max-width: 600px) {
+            .topbar { flex-direction: column; height: auto; padding: 10px; }
+            .topbar-title { margin: 10px 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div style="display:flex;align-items:center;gap:10px;">
+            <a href="/admin/dashboard" title="رجوع للوحة التحكم" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.3em;text-decoration:none;padding:8px 18px;font-weight:bold;">
+                <span style="font-size:1.3em;margin-left:7px;">🛡️</span> <span style="font-size:1em;">لوحة التحكم</span>
+            </a>
+            <a href="/admin/students" title="قائمة الطلاب" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.3em;text-decoration:none;padding:8px 18px;font-weight:bold;">
+                <span style="font-size:1.3em;margin-left:7px;">👨‍🎓</span> <span style="font-size:1em;">الطلاب</span>
+            </a>
+            <div id="day-box" class="card-hover" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.35em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;min-width:120px;cursor:pointer;" onclick="openCalendarModal()">
+                <span style="font-size:1.25em;margin-left:7px;">📅</span> <span style="font-size:1em;" id="day-text"></span>
+            </div>
+            <div id="clock-box" class="card-hover" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.35em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;min-width:90px;">
+                <span style="font-size:1.25em;margin-left:7px;">⏰</span> <span style="font-size:1em;" id="clock-time"></span>
+            </div>
+        </div>
+        <div class="topbar-title">الخرائط والأطلس</div>
+    </div>
+    <div class="weather-bar" id="weather-bar">
+        <span class="weather-icon">☀️</span> الطقس: جاري التحميل ...
+    </div>
+    <div class="main-content">
+        <!-- هنا يمكن إضافة محتوى الخرائط والأطلس لاحقاً -->
+        <h2 style="color:#4e54c8;text-align:center;">مرحباً بك في صفحة الخرائط والأطلس</h2>
+        <p style="text-align:center;color:#555;">سيتم عرض الخرائط والمعلومات الجغرافية هنا قريباً.</p>
+        <div id="map" style="width:100%;max-width:900px;height:400px;margin:28px auto 0 auto;border-radius:15px;box-shadow:0 2px 18px rgba(44,54,84,0.09);"></div>
+        <div style="text-align:center;color:#888;font-size:0.98em;margin-top:5px;">الخريطة: OpenStreetMap &amp; Leaflet.js (مفتوح المصدر)</div>
+    </div>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-o9N1jRVv6G8zE2C3lCkQo6r5QW7Q4v0v7p3p1Q+4y+E=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-o9N1jRVv6G8zE2C3lCkQo6r5QW7Q4v0v7p3p1Q+4y+E=" crossorigin=""></script>
+    <script>
+        function initMap(lat, lon) {
+            var map = L.map('map').setView([lat, lon], 11);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+            var marker = L.marker([lat, lon]).addTo(map);
+            marker.bindPopup("موقعك الحالي أو الموقع الافتراضي").openPopup();
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            var defaultLat = 24.7136, defaultLon = 46.6753; // وسط السعودية
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(pos) {
+                    initMap(pos.coords.latitude, pos.coords.longitude);
+                }, function() {
+                    initMap(defaultLat, defaultLon);
+                });
+            } else {
+                initMap(defaultLat, defaultLon);
+            }
+        });
+    </script>
+    <!-- نافذة منبثقة للتقويم -->
+    <div id="calendar-modal" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(44,54,84,0.21);z-index:9999;justify-content:center;align-items:center;">
+        <div style="background:#fff;border-radius:18px;box-shadow:0 8px 40px rgba(78,84,200,0.18);padding:32px 28px 24px 28px;min-width:310px;max-width:95vw;position:relative;">
+            <button onclick="closeCalendarModal()" style="position:absolute;top:14px;left:14px;background:#e74c3c;color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-size:1.4em;cursor:pointer;">&times;</button>
+            <button id="calendar-year-btn" onclick="showYearCalendar()" title="عرض التقويم السنوي" style="position:absolute;top:14px;right:14px;background:#f0f2ff;color:#4e54c8;border:none;border-radius:50%;width:34px;height:34px;font-size:1.25em;cursor:pointer;">📅</button>
+            <div style="text-align:center;font-size:1.3em;font-weight:bold;margin-bottom:12px;margin-top:6px;color:#4e54c8;letter-spacing:1px;">التقويم</div>
+            <div id="calendar-container"></div>
+        </div>
+    </div>
+    <script>
+        // تحديث الساعة
+        function updateClock() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('clock-time').textContent = h + ':' + m + ':' + s;
+        }
+        // تحديث اليوم والتاريخ
+        function updateDay() {
+            const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+            const now = new Date();
+            const dayName = days[now.getDay()];
+            const dateStr = now.getFullYear() + '/' + String(now.getMonth()+1).padStart(2,'0') + '/' + String(now.getDate()).padStart(2,'0');
+            document.getElementById('day-text').textContent = dayName + ' - ' + dateStr;
+        }
+        // التقويم المنبثق
+        function openCalendarModal() {
+            document.getElementById('calendar-modal').style.display = 'flex';
+            renderCalendar();
+        }
+        function closeCalendarModal() {
+            document.getElementById('calendar-modal').style.display = 'none';
+        }
+        function renderCalendar(year, month) {
+            const container = document.getElementById('calendar-container');
+            const today = new Date();
+            year = year !== undefined ? year : today.getFullYear();
+            month = month !== undefined ? month : today.getMonth();
+            currentYear = year;
+            currentMonth = month;
+            const days = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
+            let html = `<div style=\"text-align:center;font-weight:bold;font-size:1.2em;margin-bottom:8px;\">${year} - ${month+1}</div>`;
+            html += `<div style=\"text-align:center;color:#111;font-size:1.07em;font-weight:bold;margin-bottom:9px;letter-spacing:0.5px;\">${year} / ${(month+1).toString().padStart(2,'0')}</div>`;
+            html += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;">';
+            const firstDay = new Date(year, month, 1).getDay();
+            const lastDate = new Date(year, month+1, 0).getDate();
+            for (let i = 0; i < firstDay; i++) html += '<div></div>';
+            for (let d = 1; d <= lastDate; d++) {
+                let isToday = (d === today.getDate() && month === today.getMonth() && year === today.getFullYear());
+                html += `<div style='padding:7px 0;border-radius:7px;${isToday?"background:#4e54c8;color:#fff;font-weight:bold;":"color:#111;"}'>${d}</div>`;
+            }
+            html += '</div>';
+            container.innerHTML = html;
+        }
+        function showYearCalendar() {
+            const container = document.getElementById('calendar-container');
+            const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+            let now = new Date();
+            let thisMonth = now.getMonth();
+            let thisYear = now.getFullYear();
+            let html = `<div style=\"text-align:center;font-weight:bold;font-size:1.2em;margin-bottom:12px;\">${currentYear}</div>`;
+            html += '<div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;\">';
+            for (let i = 0; i < 12; i++) {
+                let isCurrent = (i === thisMonth && currentYear === thisYear);
+                html += `<div onclick=\"showMonthCalendar(${currentYear},${i})\" style=\"${isCurrent?"background:#4e54c8;color:#fff;":"background:#f0f2ff;color:#4e54c8;"}border-radius:9px;padding:13px 0;cursor:pointer;font-size:1.07em;font-weight:bold;box-shadow:0 2px 8px rgba(31,38,135,0.08);transition:background 0.18s;\">${months[i]}</div>`;
+            }
+            html += '</div>';
+            container.innerHTML = html;
+        }
+        function showMonthCalendar(year, month) {
+            renderCalendar(year, month);
+        }
+        let currentYear = new Date().getFullYear();
+        let currentMonth = new Date().getMonth();
+        document.addEventListener('DOMContentLoaded', function() {
+            setInterval(updateClock, 1000);
+            updateClock();
+            updateDay();
+            document.getElementById('calendar-modal').addEventListener('click', function(e) {
+                if (e.target === this) closeCalendarModal();
+            });
+        });
+        // الطقس الفعلي بناءً على الموقع الجغرافي
+        document.addEventListener('DOMContentLoaded', function() {
+            const weatherBar = document.getElementById('weather-bar');
+            if (!navigator.geolocation) {
+                weatherBar.innerHTML = '<span class="weather-icon">❌</span> لم يتم دعم تحديد الموقع في هذا المتصفح';
+                return;
+            }
+            weatherBar.innerHTML = '<span class="weather-icon">⏳</span> جاري تحديد موقعك...';
+            navigator.geolocation.getCurrentPosition(function(pos) {
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+                // واجهة Open-Meteo API مجانية ولا تحتاج مفتاح
+                fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto`)
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.current_weather) {
+                            const temp = data.current_weather.temperature;
+                            const code = data.current_weather.weathercode;
+                            const windSpeed = data.current_weather.windspeed;
+                            const windDir = data.current_weather.winddirection;
+                            const humidity = data.current_weather.relativehumidity !== undefined ? data.current_weather.relativehumidity : null;
+                            // وصف حالة الطقس
+                            const codeDesc = {
+                                0: 'صحو', 1: 'غائم جزئياً', 2: 'غائم جزئياً', 3: 'غائم',
+                                45: 'ضباب خفيف', 48: 'ضباب',
+                                51: 'رذاذ خفيف', 53: 'رذاذ متوسط', 55: 'رذاذ كثيف',
+                                56: 'رذاذ متجمد خفيف', 57: 'رذاذ متجمد كثيف',
+                                61: 'أمطار خفيفة', 63: 'أمطار متوسطة', 65: 'أمطار غزيرة',
+                                66: 'أمطار متجمدة خفيفة', 67: 'أمطار متجمدة كثيفة',
+                                71: 'ثلوج خفيفة', 73: 'ثلوج متوسطة', 75: 'ثلوج كثيفة',
+                                77: 'بلورات جليدية', 80: 'زخات خفيفة', 81: 'زخات متوسطة', 82: 'زخات غزيرة',
+                                85: 'زخات ثلجية خفيفة', 86: 'زخات ثلجية كثيفة',
+                                95: 'عواصف رعدية', 96: 'عواصف رعدية مع برد', 99: 'عواصف رعدية شديدة مع برد'
+                            };
+                            const icons = {
+                                0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️', 51: '🌦️', 53: '🌦️', 55: '🌦️', 56: '🌧️', 57: '🌧️', 61: '🌦️', 63: '🌧️', 65: '🌧️', 66: '🌨️', 67: '🌨️', 71: '🌨️', 73: '🌨️', 75: '❄️', 77: '❄️', 80: '🌦️', 81: '🌧️', 82: '🌧️', 85: '🌨️', 86: '🌨️', 95: '⛈️', 96: '⛈️', 99: '⛈️'
+                            };
+                            const icon = icons[code] || '☀️';
+                            // اتجاه الرياح نص عربي
+                            function windDirText(deg) {
+                                if (deg >= 337.5 || deg < 22.5) return 'شمالي';
+                                if (deg >= 22.5 && deg < 67.5) return 'شمالي شرقي';
+                                if (deg >= 67.5 && deg < 112.5) return 'شرقي';
+                                if (deg >= 112.5 && deg < 157.5) return 'جنوبي شرقي';
+                                if (deg >= 157.5 && deg < 202.5) return 'جنوبي';
+                                if (deg >= 202.5 && deg < 247.5) return 'جنوبي غربي';
+                                if (deg >= 247.5 && deg < 292.5) return 'غربي';
+                                return 'شمالي غربي';
+                            }
+                            const desc = codeDesc[code] || 'غير محدد';
+                            let html = `<span class="weather-icon">${icon}</span> الطقس: <b>${desc}</b> | ${temp}° مئوية`;
+                            html += ` <span style="color:#4e54c8;font-size:0.98em;">`;
+                            html += ` | الرياح: ${windSpeed} كم/س (${windDirText(windDir)})`;
+                            if (humidity !== null) html += ` | الرطوبة: ${humidity}%`;
+                            html += `</span>`;
+                            weatherBar.innerHTML = html;
+                        } else {
+                            weatherBar.innerHTML = '<span class="weather-icon">❓</span> تعذر جلب بيانات الطقس';
+                        }
+                    })
+                    .catch(() => {
+                        weatherBar.innerHTML = '<span class="weather-icon">❌</span> تعذر جلب بيانات الطقس';
+                    });
+            }, function(err) {
+                weatherBar.innerHTML = '<span class="weather-icon">❌</span> لم يتم السماح بتحديد الموقع';
+            });
+        });
+    </script>
+</body>
+</html>

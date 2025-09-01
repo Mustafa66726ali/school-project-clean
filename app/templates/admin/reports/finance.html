@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>التقارير المالية</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>التقارير المالية</h1>
+      <div class="actions">
+        <a class="btn" href="/admin/reports">العودة للتقارير</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.finance_report_csv') }}">تنزيل CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.preview') }}?title={{ 'التقارير المالية'|urlencode }}&pdf={{ url_for('reports.finance_report_pdf')|urlencode }}">معاينة/تنزيل PDF</a>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-title">إجمالي الإيرادات</div><div class="kpi-value">{{ '%.2f'|format(summary.total_revenues) }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي المصروفات</div><div class="kpi-value">{{ '%.2f'|format(summary.total_expenses) }}</div></div>
+      <div class="kpi"><div class="kpi-title">الرصيد المتاح</div><div class="kpi-value">{{ '%.2f'|format(summary.available_balance) }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي المستهلك</div><div class="kpi-value">{{ '%.2f'|format(summary.total_consumed_balance) }}</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <div class="header">
+          <h3>مقارنة الإيرادات بالمصروفات</h3>
+          <select id="finBarType">
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+            <option value="radar">رادار</option>
+            <option value="doughnut">دونات (إجمالي)</option>
+            <option value="pie">باي (إجمالي)</option>
+            <option value="polarArea">مناطق قطبية (إجمالي)</option>
+          </select>
+        </div>
+        <canvas id="barChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="header">
+          <h3>توزيع آخر المصروفات</h3>
+          <select id="finDonutType">
+            <option value="doughnut">دونات</option>
+            <option value="pie">باي</option>
+            <option value="polarArea">مناطق قطبية</option>
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+          </select>
+        </div>
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header"><h3>أحدث 50 مصروف</h3></div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الاسم</th>
+              <th>الفئة</th>
+              <th>المبلغ</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if expenses_rows %}
+              {% for r in expenses_rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.name }}">{{ r.name }}</td>
+                <td>{{ r.category }}</td>
+                <td>{{ '%.2f'|format(r.amount) }}</td>
+                <td>{{ r.date }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="5" class="empty">لا توجد مصروفات</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="table-card" style="margin-top:14px">
+      <div class="table-header"><h3>أحدث 50 إيصال</h3></div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الطالب</th>
+              <th>الفصل</th>
+              <th>المبلغ</th>
+              <th>التاريخ</th>
+              <th>رقم الإيصال</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if receipts_rows %}
+              {% for r in receipts_rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.student_name }}">{{ r.student_name }}</td>
+                <td>{{ r.classroom_name }}</td>
+                <td>{{ '%.2f'|format(r.amount) }}</td>
+                <td>{{ r.date }}</td>
+                <td>{{ r.receipt_number }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="6" class="empty">لا توجد إيصالات</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="summary-data" type="application/json">{{ summary | tojson }}</script>
+  <script id="expenses-data" type="application/json">{{ expenses_rows | tojson }}</script>
+  <script src="/static/reports/charts.js"></script>
+  <script>
+    (function(){
+      const summary = JSON.parse(document.getElementById('summary-data').textContent);
+      const expenses = JSON.parse(document.getElementById('expenses-data').textContent);
+
+      // الرسم 1: إيرادات مقابل مصروفات
+      ReportCharts.register('barChart','finBarType',(type)=>{
+        if(['doughnut','pie','polarArea'].includes(type)){
+          return {
+            type,
+            data: { labels:['الإيرادات','المصروفات'], datasets:[{ data:[summary.total_revenues, summary.total_consumed_balance], backgroundColor:['#43a047','#ef5350'] }] }
+          }
+        }
+        return {
+          type,
+          data: { labels:['الإيرادات','المصروفات'], datasets:[{ label:'القيمة', data:[summary.total_revenues, summary.total_consumed_balance], backgroundColor:['#43a047','#ef5350'], borderColor:['#43a047','#ef5350'] }] },
+          options: { responsive:true, plugins:{ legend:{ display: type!=='bar' } }, scales: (type==='radar')? undefined : { y:{ beginAtZero:true } } }
+        }
+      });
+
+      // الرسم 2: توزيع المصروفات حسب الفئة
+      ReportCharts.register('donutChart','finDonutType',(type)=>{
+        const byCat = expenses.reduce((acc,e)=>{acc[e.category]=(acc[e.category]||0)+e.amount; return acc;},{});
+        const labels = Object.keys(byCat);
+        const values = Object.values(byCat);
+        const colors = ['#8f94fb','#43a047','#ffb300','#26c6da','#ef5350','#ab47bc','#5c6bc0','#78909c'];
+        return {
+          type,
+          data: { labels, datasets:[{ data: values, backgroundColor: colors }] },
+          options: { responsive:true, plugins:{ legend:{ position:'bottom' } }, scales: (type==='bar'||type==='line')? { y:{ beginAtZero:true } } : undefined }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

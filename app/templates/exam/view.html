@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ exam.name }} | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            direction: rtl;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            color: #4e54c8;
+            font-size: 1.8em;
+            font-weight: 700;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary { background: #007bff; color: white; }
+        .btn-warning { background: #ffc107; color: #212529; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-success { background: #28a745; color: white; }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .exam-details {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .status-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .exam-title {
+            color: #4e54c8;
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 1em;
+            font-weight: 600;
+            color: white;
+        }
+
+        .status-مجدول { background: #3498db; }
+        .status-جاري { background: #f39c12; }
+        .status-منتهي { background: #27ae60; }
+        .status-ملغي { background: #e74c3c; }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .detail-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #4e54c8;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .detail-value {
+            color: #2c3e50;
+            font-size: 1.1em;
+        }
+
+        .description-section {
+            margin-top: 25px;
+        }
+
+        .description-title {
+            color: #4e54c8;
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .description-content {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .history-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .history-title {
+            color: #4e54c8;
+            font-size: 1.5em;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .history-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #17a2b8;
+        }
+
+        .history-action {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 5px;
+        }
+
+        .history-details {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+
+        .no-history {
+            text-align: center;
+            color: #6c757d;
+            font-style: italic;
+            padding: 20px;
+        }
+
+        .print-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            text-align: center;
+        }
+
+        .print-title {
+            color: #4e54c8;
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .print-actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+
+            .status-header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .print-actions {
+                flex-direction: column;
+            }
+        }
+
+        @media print {
+            body {
+                background: white;
+                color: black;
+            }
+            
+            .header-actions,
+            .print-section,
+            .history-section {
+                display: none;
+            }
+            
+            .container {
+                max-width: none;
+                padding: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-eye"></i> تفاصيل جدول الامتحان</h1>
+            <div class="header-actions">
+                <a href="{{ url_for('exam.edit_exam', exam_id=exam.id) }}" class="btn btn-warning">
+                    <i class="fas fa-edit"></i> تعديل
+                </a>
+                <button onclick="printExam()" class="btn btn-primary">
+                    <i class="fas fa-print"></i> طباعة
+                </button>
+                <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary">
+                    <i class="fas fa-list"></i> قائمة الجداول
+                </a>
+            </div>
+        </div>
+
+        <!-- Exam Details -->
+        <div class="exam-details">
+            <div class="status-header">
+                <h2 class="exam-title">{{ exam.name }}</h2>
+                <span class="status-badge status-{{ exam.status }}">
+                    {{ exam.status }}
+                </span>
+            </div>
+
+            <div class="details-grid">
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-book"></i> المادة
+                    </div>
+                    <div class="detail-value">{{ exam.subject.name }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-door-open"></i> الفصل
+                    </div>
+                    <div class="detail-value">{{ exam.classroom.name }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-user"></i> المدرس المراقب
+                    </div>
+                    <div class="detail-value">{{ exam.teacher.full_name }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-calendar-day"></i> تاريخ الامتحان
+                    </div>
+                    <div class="detail-value">{{ exam.exam_date.strftime('%Y-%m-%d') }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-clock"></i> وقت البداية
+                    </div>
+                    <div class="detail-value">{{ exam.start_time.strftime('%H:%M') }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-clock"></i> وقت النهاية
+                    </div>
+                    <div class="detail-value">{{ exam.end_time.strftime('%H:%M') }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-hourglass-half"></i> مدة الامتحان
+                    </div>
+                    <div class="detail-value">{{ exam.duration_minutes }} دقيقة</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-map-marker-alt"></i> قاعة الامتحان
+                    </div>
+                    <div class="detail-value">{{ exam.exam_room }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-tag"></i> نوع الامتحان
+                    </div>
+                    <div class="detail-value">{{ exam.exam_type }}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">
+                        <i class="fas fa-calendar-plus"></i> تاريخ الإضافة
+                    </div>
+                    <div class="detail-value">{{ exam.created_at.strftime('%Y/%m/%d %H:%M') }}</div>
+                </div>
+            </div>
+
+            <!-- Additional Information -->
+            {% if exam.syllabus %}
+            <div class="description-section">
+                <h3 class="description-title">
+                    <i class="fas fa-list-ul"></i> المنهج المطلوب
+                </h3>
+                <div class="description-content">{{ exam.syllabus }}</div>
+            </div>
+            {% endif %}
+
+            {% if exam.allowed_materials %}
+            <div class="description-section">
+                <h3 class="description-title">
+                    <i class="fas fa-tools"></i> الأدوات المسموحة
+                </h3>
+                <div class="description-content">{{ exam.allowed_materials }}</div>
+            </div>
+            {% endif %}
+
+            {% if exam.notes %}
+            <div class="description-section">
+                <h3 class="description-title">
+                    <i class="fas fa-sticky-note"></i> ملاحظات خاصة
+                </h3>
+                <div class="description-content">{{ exam.notes }}</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Print Section -->
+        <div class="print-section">
+            <h3 class="print-title">طباعة وتصدير</h3>
+            <div class="print-actions">
+                <button onclick="printExam()" class="btn btn-primary">
+                    <i class="fas fa-print"></i> طباعة الجدول
+                </button>
+                <button onclick="exportToPDF()" class="btn btn-success">
+                    <i class="fas fa-file-pdf"></i> تصدير PDF
+                </button>
+                <button onclick="shareExam()" class="btn btn-secondary">
+                    <i class="fas fa-share"></i> مشاركة
+                </button>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div class="history-section">
+            <h3 class="history-title">
+                <i class="fas fa-history"></i> سجل التعديلات
+            </h3>
+            
+            {% if history %}
+                {% for record in history %}
+                <div class="history-item">
+                    <div class="history-action">
+                        <i class="fas fa-{{ 'plus' if record.action == 'إضافة' else 'edit' if record.action == 'تعديل' else 'trash' }}"></i>
+                        {{ record.action }} - {{ record.user.username }}
+                    </div>
+                    <div class="history-details">
+                        {{ record.changed_at.strftime('%Y/%m/%d %H:%M') }}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="no-history">
+                    <i class="fas fa-info-circle"></i>
+                    لا يوجد سجل تعديلات لهذا الجدول
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        function printExam() {
+            window.print();
+        }
+
+        function exportToPDF() {
+            // يمكن تطوير هذه الوظيفة لاحقاً لتصدير PDF
+            alert('سيتم تطوير وظيفة تصدير PDF قريباً');
+        }
+
+        function shareExam() {
+            if (navigator.share) {
+                navigator.share({
+                    title: '{{ exam.name }}',
+                    text: 'جدول امتحان {{ exam.subject.name }} - {{ exam.classroom.name }}',
+                    url: window.location.href
+                });
+            } else {
+                // نسخ الرابط إلى الحافظة
+                navigator.clipboard.writeText(window.location.href).then(function() {
+                    alert('تم نسخ رابط الجدول إلى الحافظة');
+                });
+            }
+        }
+
+        // تحديد لون الحالة ديناميكياً
+        document.addEventListener('DOMContentLoaded', function() {
+            const statusBadge = document.querySelector('.status-badge');
+            const status = '{{ exam.status }}';
+            
+            // إضافة تأثيرات بصرية حسب الحالة
+            if (status === 'جاري') {
+                statusBadge.style.animation = 'pulse 2s infinite';
+            }
+        });
+
+        // تأثير النبض للحالة الجارية
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes pulse {
+                0% { opacity: 1; }
+                50% { opacity: 0.7; }
+                100% { opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

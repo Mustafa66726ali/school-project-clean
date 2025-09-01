@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قائمة المواد الدراسية | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: #f8f9fa;
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        :root {
+            --brand: #4e54c8;
+            --brand-dark: #2d3177;
+            --accent: #e74c3c;
+            --card-bg: #fff;
+            --muted: #8d93ad;
+            --soft: #f0f2ff;
+        }
+        .container {
+            max-width: 1100px;
+            margin: 36px auto 0 auto;
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 4px 22px rgba(31,38,135,0.09);
+            padding: 32px 28px 38px 28px;
+        }
+        .title {
+            font-size: 2em;
+            color: var(--brand);
+            margin-bottom: 18px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        .btn-main {
+            background: var(--brand);
+            color: #fff;
+            padding: 10px 26px;
+            border-radius: 9px;
+            font-size: 1.1em;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(44,54,84,0.13);
+            text-decoration: none;
+            transition: background 0.18s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-main:hover {
+            background: var(--brand-dark);
+        }
+        .table-responsive {
+            overflow-x: auto;
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: inset 0 0 0 1px #eceef7;
+        }
+        .main-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+        }
+        th, td {
+            padding: 14px 10px;
+            text-align: center;
+        }
+        .subject-name-cell {
+            color: var(--brand);
+            font-weight: bold;
+            font-size: 1.11em;
+            letter-spacing: 0.5px;
+        }
+        th {
+            background: linear-gradient(180deg, #f7f8ff 0%, #eef1ff 100%);
+            color: var(--brand);
+            font-size: 1.06em;
+            border-bottom: 2px solid #e4e4e4;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        tr {
+            transition: background 0.15s;
+        }
+        tr:hover {
+            background: #f7f7fa;
+        }
+        tbody tr:nth-child(even) { background: #fcfcff; }
+        tbody tr:hover { box-shadow: 0 4px 14px rgba(78,84,200,0.07) inset; }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.93em;
+            font-weight: 700;
+            letter-spacing: .2px;
+        }
+        .badge-info { background: var(--soft); color: var(--brand-dark); box-shadow: 0 1px 6px rgba(31,38,135,0.08); }
+        .ellipsis {
+            max-width: 260px;
+            display: inline-block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            vertical-align: bottom;
+        }
+        .btn-action {
+            background: none;
+            border: none;
+            color: var(--brand);
+            font-size: 1.1em;
+            margin: 0 3px;
+            cursor: pointer;
+            transition: color 0.18s;
+            text-decoration: none;
+        }
+        .btn-action:hover {
+            color: var(--accent);
+        }
+        .edit-btn, .delete-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            box-shadow: 0 1px 8px rgba(31,38,135,0.09);
+            background: #fff;
+            border: 1px solid #eef1ff;
+            color: var(--brand);
+            text-decoration: none;
+            transition: transform .15s, background .15s, color .15s;
+        }
+        .edit-btn:hover { background: var(--soft); transform: translateY(-1px); }
+        .delete-btn:hover { background: #fff1f0; color: var(--accent); transform: translateY(-1px); }
+        @media (max-width: 700px) {
+            .container {
+                padding: 12px 2vw 18px 2vw;
+            }
+            th, td {
+                padding: 8px 2px;
+                font-size: 0.95em;
+            }
+            .title {
+                font-size: 1.25em;
+            }
+            .ellipsis { max-width: 56vw; }
+        }
+        .icon-hover, .card-hover {
+            transition: transform 0.18s cubic-bezier(.4,2,.6,1), box-shadow 0.18s, background 0.18s;
+            cursor: pointer;
+        }
+        .icon-hover:hover, .card-hover:hover {
+            transform: scale(1.13);
+            box-shadow: 0 6px 20px 0 rgba(78,84,200,0.21), 0 1.5px 6px 0 #4e54c849;
+            background: #f3f6ff !important;
+            color: #3037a2 !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="display:flex;flex-direction:column;align-items:flex-start;margin-bottom:18px;width:100%;">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                <a href="/admin/dashboard" title="رجوع للوحة التحكم" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.25em;text-decoration:none;padding:8px 18px;font-weight:bold;min-width:135px;justify-content:center;">
+                    <span style="font-size:1.25em;margin-left:7px;">🛡️</span> <span style="font-size:1em;">لوحة التحكم</span>
+                </a>
+                <a href="/admin/subjects/add" title="إضافة مادة جديدة" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.25em;text-decoration:none;padding:8px 18px;font-weight:bold;min-width:135px;justify-content:center;">
+                    <span style="font-size:1.25em;margin-left:7px;">📚➕</span> <span style="font-size:1em;">إضافة مادة</span>
+                </a>
+                <div id="day-box" class="card-hover" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.25em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;min-width:120px;justify-content:center;cursor:pointer;">
+                    <span id="calendar-icon" class="icon-hover" style="font-size:1.25em;margin-left:7px;cursor:pointer;">📅</span> <span style="font-size:1em;" id="date-text"></span>
+                </div>
+                <div id="clock-box" class="card-hover" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.25em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;min-width:90px;justify-content:center;">
+                    <span style="font-size:1.25em;margin-left:7px;">⏰</span> <span style="font-size:1em;" id="clock-time"></span>
+                </div>
+            </div>
+            <div class="title" style="align-self:flex-start;font-size:2em;color:#4e54c8;font-weight:bold;letter-spacing:0.5px;">قائمة المواد الدراسية</div>
+            <div style="width:100%;margin:10px 0 18px 0;display:flex;gap:10px;align-items:center;">
+                <select id="filterType" style="padding:10px 12px;border-radius:8px;border:1.5px solid #ddd;font-size:1em;font-family:'Cairo',sans-serif;outline:none;">
+                    <option value="name">اسم المادة</option>
+                    <option value="teacher">اسم المدرس</option>
+                    <option value="id">رقم المادة</option>
+                </select>
+                <input id="searchInput" type="text" placeholder="ابحث باسم المادة..." style="padding:10px 12px;border-radius:8px;border:1.5px solid #ddd;font-size:1em;font-family:'Cairo',sans-serif;outline:none;width:220px;direction:rtl;" autocomplete="off">
+                <select id="filterClass" style="padding:10px 12px;border-radius:8px;border:1.5px solid #ddd;font-size:1em;font-family:'Cairo',sans-serif;outline:none;">
+                    <option value="">كل الفصول</option>
+                    {% for class_ in classes %}
+                        <option value="{{ class_.id }}">{{ class_.name }} ({{ class_.grade }})</option>
+                    {% endfor %}
+                </select>
+                <select id="filterTeacher" style="padding:10px 12px;border-radius:8px;border:1.5px solid #ddd;font-size:1em;font-family:'Cairo',sans-serif;outline:none;">
+                    <option value="">كل الأساتذة</option>
+                    {% for teacher in teachers %}
+                        <option value="{{ teacher.id }}">{{ teacher.name }}</option>
+                    {% endfor %}
+                </select>
+                <button id="search-btn" type="button" class="icon-hover" style="margin-right:7px;background:#f0f2ff;border:none;border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #4e54c81a;font-size:1.3em;color:#4e54c8;transition:background 0.17s;cursor:pointer;">
+                    <span style="font-size:1.1em;">🔍</span>
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="main-table">
+                <thead>
+                    <tr>
+                        <th>رقم المادة</th>
+                        <th>اسم المادة</th>
+                        <th>عدد الفصول</th>
+                        <th>أستاذ المادة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr id="no-subjects-row" style="display:none;"><td colspan="5" style="color:#888;font-size:1.13em;text-align:center;padding:30px 0;">لا توجد مواد مطابقة لنتائج البحث أو التصفية.</td></tr>
+                    {% for subject in subjects %}
+                    <tr class="subject-row" data-id="{{ subject.id }}" data-name="{{ subject.name }}" data-teacher="{{ subject.teacher_names or '-' }}">
+                        <td>{{ subject.id }}</td>
+                        <td class="subject-name-cell subject-link" style="cursor:pointer;"><span class="ellipsis">{{ subject.name }}</span></td>
+                        <td><span class="badge badge-info" title="عدد الفصول المرتبطة">🏫 {{ subject.class_count }}</span></td>
+                        <td><span class="ellipsis" title="{{ subject.teacher_names }}">{{ subject.teacher_names }}</span></td>
+                        <td style="text-align:center; display:flex; gap:7px; justify-content:center; align-items:center;">
+                            <a href="/admin/subjects/{{ subject.id }}/edit" class="edit-btn">✏️</a>
+                            <button type="button" class="delete-btn" style="background:none;border:none;padding:0;cursor:pointer;" title="حذف المادة" onclick="showConfirmDeleteModal('{{ subject.id }}', '{{ subject.name }}', '/admin/subjects/{{ subject.id }}/delete')"><span style="font-size:1.05em;">🗑️</span></button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+        function updateClock() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('clock-time').textContent = h + ':' + m + ':' + s;
+        }
+        function updateDay() {
+            const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+            const now = new Date();
+            const dayName = days[now.getDay()];
+            const dateStr = now.toLocaleDateString('ar-EG');
+            document.getElementById('date-text').textContent = dayName + ' - ' + dateStr;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+        updateDay();
+        // تحديث placeholder البحث حسب نوع الفلترة
+        const filterType = document.getElementById('filterType');
+        const searchInput = document.getElementById('searchInput');
+        filterType.addEventListener('change', function() {
+            if (this.value === 'name') {
+                searchInput.placeholder = 'ابحث باسم المادة...';
+            } else if (this.value === 'teacher') {
+                searchInput.placeholder = 'ابحث باسم المدرس...';
+            } else {
+                searchInput.placeholder = 'ابحث برقم المادة...';
+            }
+        });
+        // البحث الذكي مع إبراز الحرف المطابق
+        const searchInput2 = document.getElementById('searchInput');
+        const filterType2 = document.getElementById('filterType');
+        const filterClass2 = document.getElementById('filterClass');
+        const filterTeacher2 = document.getElementById('filterTeacher');
+        const tableRows = Array.from(document.querySelectorAll('.subject-row'));
+        function highlightMatch(text, term) {
+            if (!term) return text;
+            let chars = term.toLowerCase().split('');
+            let result = '';
+            for (let i = 0; i < text.length; i++) {
+                let c = text[i];
+                if (chars.includes(c.toLowerCase())) {
+                    result += '<span style="background:#ffe066;color:#c0392b;font-weight:bold;">' + c + '</span>';
+                } else {
+                    result += c;
+                }
+            }
+            return result;
+        }
+        function filterSubjects() {
+            const type = filterType2.value;
+            const q = searchInput2.value.trim().toLowerCase();
+            const classVal = filterClass2.value;
+            const teacherVal = filterTeacher2.value;
+            let visibleCount = 0;
+            tableRows.forEach(row => {
+                let show = true;
+                // فلترة حسب الفصل
+                if (classVal && row.dataset.class !== classVal) show = false;
+                // فلترة حسب المدرس لاحقاً
+                if (teacherVal && row.dataset.teacher !== teacherVal) show = false;
+                // بحث ذكي
+                if (q) {
+                    if (type === 'name') {
+                        const name = row.dataset.name.toLowerCase();
+                        if (!name.startsWith(q)) show = false;
+                        row.children[1].innerHTML = highlightMatch(row.dataset.name, q);
+                    } else if (type === 'teacher') {
+                        const teacher = row.dataset.teacher.toLowerCase();
+                        if (!teacher.startsWith(q)) show = false;
+                        row.children[3].innerHTML = highlightMatch(row.dataset.teacher, q);
+                    } else if (type === 'id') {
+                        if (!row.children[0].textContent.startsWith(q)) show = false;
+                    }
+                } else {
+                    row.children[1].innerHTML = row.dataset.name;
+                    row.children[3].innerHTML = row.dataset.teacher;
+                }
+                row.style.display = show ? '' : 'none';
+                if (show) visibleCount++;
+            });
+            var noSubjectsRow = document.getElementById('no-subjects-row');
+            if (noSubjectsRow) {
+                noSubjectsRow.style.display = (visibleCount === 0) ? '' : 'none';
+            }
+        }
+        searchInput2.addEventListener('input', filterSubjects);
+        filterType2.addEventListener('change', filterSubjects);
+        filterClass2.addEventListener('change', filterSubjects);
+        filterTeacher2.addEventListener('change', filterSubjects);
+        // تحويل الضغط على اسم المادة أو الصف لصفحة التفاصيل
+        document.querySelectorAll('.subject-link').forEach(cell => {
+            cell.addEventListener('click', function(e) {
+                const row = cell.closest('.subject-row');
+                window.location.href = '/admin/subjects/' + row.dataset.id;
+            });
+        });
+    </script>
+    <!-- نافذة تأكيد حذف عامة (Popup Modal) -->
+    <div id="confirm-delete-modal" class="popup-overlay" style="display:none;">
+        <div class="popup-window">
+            <button class="popup-close" onclick="closeConfirmDeleteModal()">✖</button>
+            <div class="popup-content">
+                <div class="popup-message" id="confirm-delete-message"></div>
+                <div style="margin-top:18px;">
+                    <button class="popup-confirm" id="confirm-delete-btn" style="font-size:1.1em;">✅ تأكيد</button>
+                    <button type="button" class="popup-cancel" onclick="closeConfirmDeleteModal()" style="font-size:1.1em; margin-right:10px;">❌ إلغاء</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+    let confirmDeleteActionUrl = '';
+    function showConfirmDeleteModal(subjectId, subjectName, actionUrl) {
+        confirmDeleteActionUrl = actionUrl;
+        document.getElementById('confirm-delete-message').innerHTML = 'هل تريد حذف مادة <span style="font-weight:bold;color:#c00;">"'+subjectName+'"</span> بالتأكيد؟';
+        document.getElementById('confirm-delete-modal').style.display = 'flex';
+        document.getElementById('confirm-delete-btn').onclick = function() {
+            fetch(confirmDeleteActionUrl, {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
+                .then(resp => { if (resp.redirected) { window.location.href = resp.url; } else { window.location.reload(); } })
+                .catch(()=>{ window.location.reload(); });
+        };
+    }
+    function closeConfirmDeleteModal() {
+        document.getElementById('confirm-delete-modal').style.display = 'none';
+        confirmDeleteActionUrl = '';
+    }
+    </script>
+</body>
+</html>

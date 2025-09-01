@@ -1,0 +1,295 @@
+{% extends 'base.html' %}
+{% block title %}مراسلة الإدارة{% endblock %}
+{% block header %}مراسلة الإدارة{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='teacher/dashboard.css', v=now.strftime('%Y%m%d%H%M')) }}">
+  <style>
+    .msg-layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    .msg-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: visible; display: flex; flex-direction: column; }
+    .msg-h { position: sticky; top: 0; z-index: 5; background: var(--card); padding: 14px 16px; border-bottom: 1px solid #eef1ff; font-weight: 800; }
+    .msg-b { padding: 0; display: grid; gap: 0; }
+    .page-actions { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .back { display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:12px; background:#f3f5ff; border:1px solid #e7eaff; color:#4e54c8; text-decoration:none; font-weight:700; }
+    .msg-text { width: 100%; min-height: 140px; resize: vertical; padding: 12px; border-radius: 12px; border: 1px solid #e7eaff; outline: none; }
+    .msg-text:focus { box-shadow: 0 0 0 3px rgba(78,84,200,.15); border-color: #cfd6ff; }
+    .attach { display: flex; align-items: center; gap: 10px; }
+    .attach input[type=file] { display: none; }
+    .attach .pick { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #f3f5ff; border: 1px solid #e7eaff; cursor: pointer; }
+    .attach .name { color: var(--muted); font-size: 13px; }
+    .send { display: inline-flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; border: 0; font-weight: 800; }
+    .preview { display: grid; gap: 8px; }
+    .preview img { max-width: 180px; border-radius: 12px; box-shadow: var(--shadow); }
+    .preview .pdf { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #fff3e0; border: 1px solid #ffe0b2; color: #6d4c41; }
+    .sent-list { display: grid; gap: 10px; padding: 12px; max-height: 520px; overflow: auto; }
+    .sent-item { background: var(--card); border: 1px solid #eef1ff; border-radius: 14px; padding: 12px; box-shadow: var(--shadow); }
+    .sent-head { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .sent-body { white-space: pre-wrap; margin-top: 6px; }
+    .sent-attach { margin-top: 8px; display: grid; gap: 6px; }
+    /* محادثة فورية */
+    .chat-wrap { padding: 14px; padding-bottom: 120px; display: grid; gap: 10px; background: #fafbff; overflow: visible; }
+    .msg { display: flex; }
+    .msg.mine { justify-content: flex-end; }
+    .msg.other { justify-content: flex-start; }
+    .bubble { max-width: 70%; padding: 10px 12px; border-radius: 14px; box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,.05)); background: #fff; border: 1px solid #eef1ff; }
+    .mine .bubble { background: #4e54c8; color: #fff; border-color: transparent; }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .mine .meta { color: rgba(255,255,255,.9); }
+    .state-ic{ display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:999px; font-size:11px; line-height:1; border:1px solid transparent; }
+    .ic-read{ background:#ecfdf5; color:#065f46; border-color:#a7f3d0; }
+    .ic-delivered{ background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }
+    .ic-failed{ background:#fff1f2; color:#b91c1c; border-color:#fecdd3; }
+    .attachments { margin-top: 8px; display: grid; gap: 6px; }
+    .attachments img { max-width: 220px; border-radius: 10px; box-shadow: var(--shadow); }
+    .attachments a.pdf { display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #fff3e0; border: 1px solid #ffe0b2; color: #6d4c41; }
+    @media (max-width: 900px){ .msg-layout { grid-template-columns: 1fr; } }
+    /* تحسين الاستجابة للهاتف */
+    @media (max-width: 900px){
+      .chat-wrap{ padding: 12px; }
+      .bubble{ max-width: 86%; }
+    }
+    @media (max-width: 600px){
+      .page-actions{ margin-bottom: 8px; }
+      .msg-b{ padding: 12px; }
+      .msg-text{ min-height: 110px; }
+      .attach{ flex-direction: column; align-items: stretch; }
+      .send{ width: 100%; justify-content: center; }
+      .chat-wrap{ padding: 10px; }
+      .attachments img{ max-width: 70vw; }
+    }
+    /* زر عائم للإرسال على الهاتف */
+    .fab-send{ position: fixed; inset-inline-end: 16px; inset-block-end: 88px; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: linear-gradient(135deg, var(--brand, #4e54c8), var(--brand2, #8f94fb)); box-shadow: 0 6px 16px rgba(0,0,0,.25); display:none; align-items:center; justify-content:center; z-index: 1000; }
+    .fab-send i{ font-size: 18px; }
+    @media (max-width: 600px){ .fab-send{ display:flex; } }
+    /* دمج المحادثة والمحرّر في بطاقة واحدة */
+    .chat-wrap{ padding: 14px; display: grid; gap: 10px; background: #fafbff; overflow: visible; }
+    .composer{ position: sticky; bottom: 0; z-index: 5; background: #ffffff; padding: 16px; border-top: 1px solid #eef1ff; display: grid; gap: 12px; }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="page-actions">
+  <a class="back" href="{{ url_for('teacher_portal.dashboard') }}"><i class="fas fa-angle-right"></i> لوحة المدرّس</a>
+  <span class="muted"></span>
+  
+</div>
+<div class="msg-layout">
+  <div class="msg-card">
+    <div class="msg-h">المحادثة مع الإدارة</div>
+    <div class="msg-b" style="display:flex; flex-direction:column; padding:0;">
+      <div id="chat" class="chat-wrap"></div>
+      <div class="composer">
+        <form method="post" enctype="multipart/form-data">
+          <textarea class="msg-text" name="body" placeholder="اكتب رسالتك هنا..." required></textarea>
+          <div class="attach">
+            <label class="pick"><i class="fas fa-paperclip"></i> إرفاق صورة أو PDF
+              <input type="file" name="attachment" accept="image/*,.pdf" id="msg-attach">
+            </label>
+            <span class="name" id="attach-name">لا يوجد مرفق</span>
+            <button class="send" type="submit"><i class="fas fa-paper-plane"></i> إرسال</button>
+          </div>
+          <div class="preview" id="attach-preview" hidden></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- زر عائم للإرسال على الهاتف -->
+<button type="button" class="fab-send" id="fab-send-teacher" title="إرسال" aria-label="إرسال"><i class="fas fa-paper-plane"></i></button>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script>
+    const fileInput = document.getElementById('msg-attach');
+    const nameEl = document.getElementById('attach-name');
+    const preview = document.getElementById('attach-preview');
+    if (fileInput) {
+      fileInput.addEventListener('change', () => {
+        const f = fileInput.files && fileInput.files[0];
+        if (!f) { nameEl.textContent = 'لا يوجد مرفق'; preview.hidden = true; preview.innerHTML=''; return; }
+        nameEl.textContent = f.name;
+        preview.hidden = false;
+        preview.innerHTML = '';
+        if (f.type.startsWith('image/')) {
+          const img = document.createElement('img');
+          img.src = URL.createObjectURL(f);
+          img.onload = () => URL.revokeObjectURL(img.src);
+          preview.appendChild(img);
+        } else if (f.name.toLowerCase().endsWith('.pdf')) {
+          const a = document.createElement('a');
+          a.href = '#'; a.className = 'pdf'; a.innerHTML = '<i class="fas fa-file-pdf"></i> سيتم إرفاق ملف PDF';
+          preview.appendChild(a);
+        }
+      });
+    }
+
+    // محادثة فورية: جلب الرسائل وعرضها بدون أسماء ملفات داخل النص
+    const chat = document.getElementById('chat');
+    function fmt(ts){ try { return ts.replace('T',' ').slice(0,16); } catch(e){ return ts; } }
+    function nearBottom(){
+      try{
+        const doc = document.documentElement;
+        const scrollTop = window.pageYOffset || doc.scrollTop || 0;
+        const viewportH = window.innerHeight || doc.clientHeight || 0;
+        const docH = Math.max(doc.scrollHeight, doc.offsetHeight, document.body.scrollHeight, document.body.offsetHeight);
+        return (docH - (scrollTop + viewportH)) < 120;
+      }catch(e){ return true; }
+    }
+    function cleanBody(txt){
+      try{
+        return (txt||'').split('\n').filter(ln=>!ln.startsWith('ATTACHMENT: ')).join('\n');
+      }catch(e){ return txt||''; }
+    }
+    function renderMessages(items, append=false){
+      if(!chat || !Array.isArray(items)) return;
+      const stick = nearBottom();
+      if(!append) chat.innerHTML = '';
+      items.forEach(m => {
+        const el = document.createElement('div');
+        el.className = 'msg ' + (m.mine ? 'mine' : 'other');
+        el.innerHTML = `
+          <div class="bubble">
+            <div class="meta">
+              <strong>${m.mine ? 'أنا' : 'الإدارة'}</strong>
+              <span>· ${fmt(m.created_at)}</span>
+              ${m.mine ? (
+                (m.delivery_failed === true || m.status === 'failed')
+                  ? '<span class="state-ic ic-failed" title="فشل التسليم"><i class="fas fa-times"></i></span>'
+                  : (m.is_read === true
+                      ? '<span class="state-ic ic-read" title="تمت القراءة من الإدارة"><i class="fas fa-check-double"></i></span>'
+                      : (m.is_read === false
+                          ? '<span class="state-ic ic-failed" title="غير مفتوحة من الإدارة"><i class="fas fa-times"></i></span>'
+                          : ''))
+              ) : ''}
+              <span style="margin-inline-start:auto; display:inline-flex; gap:8px; align-items:center">
+                <button class="btn-like" data-action="like" data-id="${m.id}" title="إعجاب" style="background:#f5f7ff; border:1px solid #e7eaff; color:#4e54c8; padding:6px 10px; border-radius:8px; cursor:pointer"><i class="fas fa-thumbs-up"></i></button>
+              </span>
+            </div>
+            <div style="white-space: pre-wrap;">${cleanBody(m.body)}</div>
+            <div class="attachments">
+              ${(m.attachments||[]).map(url => url.endsWith('.pdf')
+                ? `<a class=\"pdf\" href=\"${url}\" target=\"_blank\"><i class=\"fas fa-file-pdf\"></i> فتح PDF</a>`
+                : `<a href=\"${url}\" target=\"_blank\"><img src=\"${url}\" alt=\"مرفق\"></a>`
+              ).join('')}
+            </div>
+          </div>`;
+        chat.appendChild(el);
+      });
+      if(stick){
+        const doc = document.documentElement;
+        const docH = Math.max(doc.scrollHeight, doc.offsetHeight, document.body.scrollHeight, document.body.offsetHeight);
+        window.scrollTo({ top: docH, behavior: 'smooth' });
+      }
+    }
+
+    let latestTs = null; // سيُضبط بعد أول جلب
+    async function fetchThread(){
+      try{
+        const url = new URL(`{{ url_for('teacher_portal.api_messages_thread_teacher') }}`, window.location.origin);
+        if(latestTs) url.searchParams.set('since', latestTs);
+        const res = await fetch(url);
+        if(!res.ok) return;
+        const data = await res.json();
+        if(Array.isArray(data.messages)){
+          if(latestTs) renderMessages(data.messages, true); else renderMessages(data.messages, false);
+        }
+        if(data.latest) latestTs = data.latest;
+      }catch(e){ /* تجاهل مؤقت */ }
+    }
+    // تحميل أولي ثم استطلاع كل 4 ثوانٍ
+    fetchThread();
+    setInterval(fetchThread, 4000);
+
+    // تعامل مع زر الإعجاب عبر تفويض الأحداث (الحذف سيتم عبر الضغط المطوّل)
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if(!btn) return;
+      const id = btn.getAttribute('data-id');
+      const action = btn.getAttribute('data-action');
+      if(!id || !action) return;
+      if(action === 'like'){
+        try{
+          const res = await fetch(`{{ url_for('teacher_portal.api_like_message_teacher', message_id=0) }}`.replace('0', id), {method:'POST'});
+          // ستظهر رسالة الإعجاب تلقائيًا عبر الاستطلاع لاحقًا
+        }catch(err){ /* تجاهل */ }
+      }
+    });
+
+    // قائمة حذف بالضغط المطوّل (لرسائلي فقط): "حذف من الجميع"
+    let lpTimer = null;
+    let startPos = {x:0, y:0};
+    function showDeleteMenu(x, y, msgId){
+      const old = document.getElementById('ctx-del-menu');
+      if(old) old.remove();
+      const menu = document.createElement('div');
+      menu.id = 'ctx-del-menu';
+      menu.style.position = 'fixed';
+      menu.style.insetInlineStart = x + 'px';
+      menu.style.insetBlockStart = y + 'px';
+      menu.style.background = '#ffffff';
+      menu.style.border = '1px solid #e5e7eb';
+      menu.style.boxShadow = '0 8px 20px rgba(0,0,0,.12)';
+      menu.style.borderRadius = '10px';
+      menu.style.padding = '8px';
+      menu.style.zIndex = '2000';
+      menu.dir = 'rtl';
+      menu.innerHTML = `
+        <button id="ctx-del-all" style="display:block; width:100%; text-align:start; background:#fff1f2; border:1px solid #fecdd3; color:#b91c1c; padding:8px 10px; border-radius:8px; cursor:pointer">
+          <i class="fas fa-trash"></i> حذف من الجميع
+        </button>
+      `;
+      document.body.appendChild(menu);
+      const close = () => { if(menu) menu.remove(); document.removeEventListener('click', close, {capture:true}); };
+      setTimeout(()=> document.addEventListener('click', close, {capture:true, once:true}), 0);
+      document.getElementById('ctx-del-all').addEventListener('click', async () => {
+        try{
+          const res = await fetch(`{{ url_for('teacher_portal.api_delete_message_teacher', message_id=0) }}`.replace('0', msgId), {method:'POST'});
+          if(res.ok){
+            const el = document.querySelector(`.msg.mine [data-id="${msgId}"]`);
+            const wrap = el ? el.closest('.msg') : null;
+            if(wrap) wrap.remove();
+          }
+        }catch(e){}
+        close();
+      });
+    }
+    function bindLongPress(container){
+      if(!container) return;
+      container.addEventListener('mousedown', (ev) => {
+        const msgEl = ev.target.closest('.msg.mine');
+        if(!msgEl) return;
+        // نستخرج المعرف من زر الإعجاب أو من أي عنصر يحمل data-id
+        const idHolder = msgEl.querySelector('[data-id]');
+        const msgId = idHolder ? idHolder.getAttribute('data-id') : null;
+        if(!msgId) return;
+        startPos = {x: ev.clientX, y: ev.clientY};
+        lpTimer = setTimeout(()=> showDeleteMenu(startPos.x, startPos.y, msgId), 600);
+      });
+      ['mouseup','mouseleave'].forEach(evt => container.addEventListener(evt, ()=>{ if(lpTimer){ clearTimeout(lpTimer); lpTimer=null; } }));
+      // لمس للأجهزة اللمسية
+      container.addEventListener('touchstart', (ev) => {
+        const t = ev.touches[0];
+        const msgEl = ev.target.closest('.msg.mine');
+        if(!msgEl) return;
+        const idHolder = msgEl.querySelector('[data-id]');
+        const msgId = idHolder ? idHolder.getAttribute('data-id') : null;
+        if(!msgId) return;
+        startPos = {x: t.clientX, y: t.clientY};
+        lpTimer = setTimeout(()=> showDeleteMenu(startPos.x, startPos.y, msgId), 600);
+      }, {passive:true});
+      ['touchend','touchcancel'].forEach(evt => container.addEventListener(evt, ()=>{ if(lpTimer){ clearTimeout(lpTimer); lpTimer=null; } }));
+    }
+    bindLongPress(chat);
+
+    // زر عائم: إرسال النموذج على الهاتف
+    const fabTeacher = document.getElementById('fab-send-teacher');
+    const formTeacher = document.querySelector('.msg-card form');
+    if(fabTeacher && formTeacher){
+      fabTeacher.addEventListener('click', () => {
+        if (typeof formTeacher.requestSubmit === 'function') formTeacher.requestSubmit(); else formTeacher.submit();
+      });
+    }
+  </script>
+{% endblock %}

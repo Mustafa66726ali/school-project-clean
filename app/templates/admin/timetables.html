@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قائمة الجداول الدراسية | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: #f8f9fa;
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .timetables-container {
+            max-width: 1100px;
+            margin: 36px auto 0 auto;
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 4px 22px rgba(31,38,135,0.09);
+            padding: 32px 28px 38px 28px;
+        }
+        .timetables-title {
+            font-size: 2em;
+            color: #4e54c8;
+            margin-bottom: 18px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        .filters-row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+            align-items: center;
+        }
+        .filters-row input[type="text"] {
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1.5px solid #ddd;
+            font-size: 1em;
+            min-width: 220px;
+            outline: none;
+            transition: border 0.2s;
+            font-family: 'Cairo', sans-serif;
+        }
+        .filters-row input[type="text"]:focus {
+            border: 1.5px solid #4e54c8;
+        }
+        .filters-row select {
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1.5px solid #ddd;
+            font-size: 1em;
+            font-family: 'Cairo', sans-serif;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .filters-row select:focus {
+            border: 1.5px solid #4e54c8;
+        }
+        .card-hover {
+            transition: box-shadow 0.18s, transform 0.18s, background 0.18s, color 0.18s, font-size 0.18s;
+        }
+        .card-hover:hover {
+            box-shadow: 0 16px 48px rgba(78,84,200,0.30), 0 4px 16px rgba(31,38,135,0.16);
+            transform: scale(1.10) translateY(-9px);
+            z-index: 20;
+            background: #f0f2ff !important;
+            color: #2d3177 !important;
+            font-size: 1.17em;
+        }
+        .timetables-list {
+            margin-top: 10px;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(31,38,135,0.05);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+        }
+        th, td {
+            padding: 14px 10px;
+            text-align: center;
+        }
+        th {
+            background: #f2f2f7;
+            color: #4e54c8;
+            font-size: 1.06em;
+            border-bottom: 2px solid #e4e4e4;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        tr {
+            transition: background 0.15s;
+        }
+        tr:hover {
+            background: #f7f7fa;
+        }
+        .btn-main {
+            display:inline-flex;align-items:center;gap:7px;background:#4e54c8;color:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.08em;text-decoration:none;padding:8px 26px;font-weight:bold;transition:background 0.18s;border:none;cursor:pointer;
+        }
+        @media (max-width: 700px) {
+            .timetables-container {
+                padding: 12px 2vw 18px 2vw;
+            }
+            th, td {
+                padding: 8px 2px;
+                font-size: 0.95em;
+            }
+            .timetables-title {
+                font-size: 1.25em;
+            }
+            .filters-row input[type="text"], .filters-row select {
+                min-width: unset;
+                flex: 1 1 160px;
+            }
+            .table-main { min-width: 600px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="timetables-container">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <a href="/admin/dashboard" title="رجوع للوحة التحكم" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.3em;text-decoration:none;padding:8px 18px;font-weight:bold;">
+                    <span style="font-size:1.3em;margin-left:7px;">🛡️</span> <span style="font-size:1em;">لوحة التحكم</span>
+                </a>
+                <a href="{{ url_for('admin.timetable_add') }}" title="إضافة جدول جديد" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.3em;text-decoration:none;padding:8px 18px;font-weight:bold;">
+                    <span style="font-size:1.3em;margin-left:7px;">📅➕</span> <span style="font-size:1em;">إضافة جدول</span>
+                </a>
+                <div id="clock-box" class="card-hover" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.35em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;min-width:90px;">
+                    <span style="font-size:1.25em;margin-left:7px;">⏰</span> <span style="font-size:1em;" id="clock-time"></span>
+                </div>
+            </div>
+        </div>
+        <div class="timetables-title">قائمة الجداول الدراسية</div>
+        <form class="filters-row" method="get" onsubmit="/* السماح بإرسال البحث التقليدي */">
+            <input type="text" name="q" id="timetable-search-input" placeholder="ابحث باسم الجدول..." value="{{ request.args.get('q', '') }}" autocomplete="off">
+            <select name="classroom" id="timetable-class-filter">
+                <option value="">كل الفصول</option>
+                {% for c in classes %}
+                <option value="{{ c.name }}" {% if request.args.get('classroom') == c.name %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" style="background:#4e54c8; color:#fff; border:none; border-radius:8px; padding:10px 22px; font-family:'Cairo',sans-serif; font-size:1em; cursor:pointer; transition:background 0.2s;">بحث</button>
+        </form>
+        <div style="margin-bottom: 18px; display: flex; justify-content: flex-start;">
+            <a href="{{ url_for('admin.timetable_add') }}" class="btn-main">
+                <span style="font-size:1.25em;margin-left:7px;">📅➕</span> <span style="font-size:1em;">إضافة جدول</span>
+            </a>
+        </div>
+        <div style="overflow-x:auto; width:100%;">
+            <table class="table-main" id="timetables-table" style="width:100%;background:#fff;border-radius:10px;overflow:hidden;min-width:700px;">
+                <thead>
+                    <tr>
+                        <th>المعرف</th>
+                        <th style="text-align:right; padding-right:0;">اسم الجدول</th>
+                        <th>الفصل</th>
+                        <th>تاريخ الإنشاء</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for timetable in timetables %}
+                    <tr>
+                        <td>{{ '%05d' % timetable.id }}</td>
+                        <td style="text-align:right; padding-right:0;"><a href="/admin/timetable/{{ timetable.id }}" style="color:#4e54c8;text-decoration:underline;font-weight:bold;">{{ timetable.name.split(' - ', 1)[0] }}</a></td>
+                        <td>{{ timetable.classroom.name if timetable.classroom else '-' }}</td>
+                        <td>{{ timetable.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <div style="display:flex;gap:7px;align-items:center;">
+                                <a href="/admin/timetable/{{ timetable.id }}/edit" class="btn-main" style="background:#e3eafc;color:#2d3177;padding:5px 13px;font-size:0.98em;border-radius:7px;">تعديل</a>
+                                <form method="post" action="/admin/timetable/{{ timetable.id }}/delete" style="display:inline;">
+                                    <button type="submit" class="btn-main" style="background:#ffeaea;color:#c0392b;padding:5px 13px;font-size:0.98em;border-radius:7px;" onclick="return confirm('هل أنت متأكد من حذف الجدول؟');">حذف</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr class="no-data-row">
+                        <td colspan="5" style="color:#999;">لا يوجد جداول مطابقة للبحث أو التصفية.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </div>
+    </div>
+    <script>
+        function updateClock() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('clock-time').textContent = h + ':' + m + ':' + s;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // بحث فوري وتصفية حسب الفصل
+        (function(){
+            const table = document.getElementById('timetables-table');
+            if(!table) return;
+            const rows = () => Array.from(table.querySelectorAll('tbody tr')).filter(r=>!r.classList.contains('no-data-row'));
+            const emptyRow = table.querySelector('.no-data-row');
+            const searchInput = document.getElementById('timetable-search-input');
+            const classFilter = document.getElementById('timetable-class-filter');
+            function applyFilters(){
+                const q = (searchInput?.value || '').trim().toLowerCase();
+                const cls = (classFilter?.value || '').trim();
+                let visibleCount = 0;
+                rows().forEach(tr=>{
+                    const nameCell = tr.children[1]?.innerText?.toLowerCase() || '';
+                    const classCell = tr.children[2]?.innerText || '';
+                    const matchQ = !q || nameCell.includes(q);
+                    const matchC = !cls || classCell === cls;
+                    const show = matchQ && matchC;
+                    tr.style.display = show ? '' : 'none';
+                    if(show) visibleCount++;
+                });
+                if(emptyRow){ emptyRow.style.display = visibleCount ? 'none' : ''; }
+            }
+            if(searchInput) searchInput.addEventListener('input', applyFilters);
+            if(classFilter) classFilter.addEventListener('change', applyFilters);
+            // تطبيق على الفور إذا كانت هناك قيم قادمة من الاستعلام
+            applyFilters();
+        })();
+    </script>
+</body>
+</html>

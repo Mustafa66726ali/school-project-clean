@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>معلومات الطالب | نظام إدارة المدرسة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #667eea;
+            --secondary-color: #764ba2;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --white: #ffffff;
+            --text-primary: #1f2937;
+            --text-secondary: #6b7280;
+            --border-color: #e5e7eb;
+            --border-radius: 0.75rem;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            font-family: 'Cairo', sans-serif;
+            line-height: 1.6;
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .page-header h1 {
+            color: var(--white);
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .page-header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+
+        .student-card {
+            background: var(--white);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow-xl);
+            overflow: hidden;
+            margin-bottom: 2rem;
+        }
+
+        .student-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: var(--white);
+            padding: 2rem;
+            text-align: center;
+            position: relative;
+        }
+
+        .student-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            margin: 0 auto 1rem;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .student-name {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .student-id {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .student-content {
+            padding: 2rem;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .info-card {
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+            transition: var(--transition);
+        }
+
+        .info-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            background: var(--white);
+            border-radius: 0.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+        }
+
+        .info-item:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateX(5px);
+        }
+
+        .info-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: var(--white);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 1rem;
+            flex-shrink: 0;
+        }
+
+        .info-content {
+            flex: 1;
+        }
+
+        .info-label {
+            font-weight: 600;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .info-value {
+            font-weight: 700;
+            color: var(--text-primary);
+            font-size: 1rem;
+        }
+
+        .status-paid {
+            color: #27ae60 !important;
+        }
+
+        .status-unpaid {
+            color: #e74c3c !important;
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px 12px 0 0;
+            margin: -20px -20px 20px -20px;
+        }
+
+        .modal-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .student-info-mini {
+            opacity: 0.9;
+        }
+
+        .classroom-badge {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .fees-summary-card {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .summary-title, .payment-title {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #495057;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .fees-total {
+            color: #6c757d !important;
+            font-weight: bold;
+        }
+
+        .progress-container {
+            margin-top: 15px;
+        }
+
+        .progress-bar {
+            background: #e9ecef;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 5px;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #28a745, #20c997);
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            text-align: center;
+            font-size: 0.9em;
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        .payment-section {
+            background: #fff;
+            border: 2px solid #e3f2fd;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .input-with-icon {
+            position: relative;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6c757d;
+            z-index: 2;
+        }
+
+        .form-input.enhanced {
+            padding-left: 40px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .form-input.enhanced:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .input-hint {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        #max-amount {
+            font-weight: bold;
+            color: #e67e22;
+        }
+
+        .notes-section {
+            background: linear-gradient(135deg, #fef7cd, #fef3c7);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            border-left: 4px solid var(--warning-color);
+        }
+
+        .notes-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 700;
+            color: var(--warning-color);
+            margin-bottom: 1rem;
+        }
+
+        .results-section {
+            background: var(--white);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-md);
+        }
+
+        .results-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 1.5rem;
+            font-size: 1.25rem;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .results-table th,
+        .results-table td {
+            padding: 1rem;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .results-table th {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        .results-table tr:hover {
+            background: var(--light-bg);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 2rem;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.875rem 1.5rem;
+            border: none;
+            border-radius: var(--border-radius);
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: 'Cairo', sans-serif;
+            text-decoration: none;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: var(--white);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color), #059669);
+            color: var(--white);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger-color), #dc2626);
+            color: var(--white);
+        }
+
+        .btn-secondary {
+            background: var(--white);
+            color: var(--text-primary);
+            border: 2px solid var(--border-color);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .payment-cards-grid {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-start;
+        }
+
+        .payment-card {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 10px 14px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 110px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            user-select: none;
+        }
+
+        .payment-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.15);
+            border-color: #007bff;
+        }
+
+        .payment-card.selected {
+            border-color: #28a745;
+            background: linear-gradient(135deg, #d4edda, #f8fff9);
+            box-shadow: 0 4px 12px rgba(40, 167, 69, 0.2);
+        }
+
+        .card-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            flex-shrink: 0;
+        }
+
+        .full-payment .card-icon {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+        }
+
+        .half-payment .card-icon {
+            background: linear-gradient(135deg, #ffc107, #e0a800);
+            color: white;
+        }
+
+        .quarter-payment .card-icon {
+            background: linear-gradient(135deg, #17a2b8, #138496);
+            color: white;
+        }
+
+        .card-content {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .card-title {
+            font-weight: 600;
+            font-size: 0.8em;
+            color: #495057;
+            line-height: 1.2;
+        }
+
+        .card-amount {
+            font-weight: bold;
+            font-size: 0.75em;
+            color: #007bff;
+            line-height: 1;
+        }
+
+        .payment-card.selected .card-amount {
+            color: #28a745;
+        }
+
+        .card-check {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #28a745;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6em;
+            opacity: 0;
+            transform: scale(0);
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .payment-card.selected .card-check {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .payment-card:active {
+            transform: scale(0.98);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        .modal-content {
+            background: var(--white);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow-xl);
+            padding: 2rem;
+            max-width: 500px;
+            width: 100%;
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            background: var(--danger-color);
+            color: var(--white);
+            border: none;
+            border-radius: 50%;
+            width: 2rem;
+            height: 2rem;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-title {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid var(--border-color);
+            border-radius: var(--border-radius);
+            font-size: 1rem;
+            font-family: 'Cairo', sans-serif;
+            transition: var(--transition);
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .fee-info {
+            background: linear-gradient(135deg, var(--info-color), #2563eb);
+            color: var(--white);
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            margin: 1rem 0;
+        }
+
+        .fee-error {
+            background: linear-gradient(135deg, var(--danger-color), #dc2626);
+            color: var(--white);
+            padding: 0.75rem 1rem;
+            border-radius: var(--border-radius);
+            margin: 1rem 0;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 1rem 0.5rem;
+            }
+
+            .page-header h1 {
+                font-size: 2rem;
+            }
+
+            .student-content {
+                padding: 1rem;
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+
+            .btn {
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .page-header h1 {
+                font-size: 1.75rem;
+            }
+
+            .student-header {
+                padding: 1.5rem;
+            }
+
+            .student-name {
+                font-size: 1.5rem;
+            }
+        }
+        /* تصميم نافذة دفع الرسوم (من النسخة السابقة) */
+        .fees-modal-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.3fr;
+            gap: 0 18px;
+            background: linear-gradient(110deg, #f7faff 60%, #e0e6fa 100%);
+            border-radius: 14px;
+            box-shadow: var(--shadow-md);
+            padding: 18px 20px 12px 20px;
+            margin: 12px 0;
+            font-family: 'Cairo', sans-serif;
+            font-size: 1.09em;
+            color: #2d3177;
+            border: 1.5px solid #d0d7f7;
+        }
+        .fees-modal-labels {
+            display: flex;
+            flex-direction: column;
+            gap: 13px;
+            background: #e8edfa;
+            border-radius: 10px 0 0 10px;
+            padding: 12px 0 12px 4px;
+            font-weight: bold;
+            color: #4361c2;
+            align-items: flex-start;
+        }
+        .fees-modal-label { min-width: 80px; font-size: 1.09em; margin-bottom: 2px; }
+        .fees-modal-values {
+            display: flex;
+            flex-direction: column;
+            gap: 13px;
+            background: #fff;
+            border-radius: 0 10px 10px 0;
+            padding: 12px 2px 12px 10px;
+            align-items: flex-start;
+        }
+        .fees-modal-value { font-weight: bold; font-size: 1.09em; color: #222 !important; }
+        .fees-unit { color: #888; font-size: 0.98em; margin-right: 3px; }
+        /* تحسينات تجاوبية إضافية للمودال */
+        .quick-payment-options { margin-top: 10px; }
+        .quick-option-label { display: flex; align-items: center; gap: 6px; color: #495057; font-weight: 700; margin-bottom: 8px; }
+        .payment-cards-grid { gap: 10px; }
+        .payment-preview-card {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 10px;
+        }
+        .preview-title { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #374151; margin-bottom: 10px; }
+        .preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .preview-item { background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; text-align: center; }
+        .preview-label { display: block; font-size: 0.9em; color: #6b7280; margin-bottom: 4px; }
+        .preview-value { font-weight: 800; color: #111827; }
+        @media (max-width: 600px) {
+            .fees-modal-grid { grid-template-columns: 1fr; padding: 10px 6px 8px 6px; }
+            .fees-modal-labels, .fees-modal-values {
+                border-radius: 10px 10px 0 0;
+                padding: 8px 6px 8px 6px;
+                align-items: flex-end;
+            }
+            .payment-cards-grid { gap: 8px; }
+            .payment-card { min-width: calc(50% - 8px); flex: 1 1 calc(50% - 8px); }
+            .preview-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 400px) {
+            .payment-card { min-width: 100%; flex: 1 1 100%; }
+        }
+        /* ألوان حالة الرسوم داخل المودال مع تجاوز !important في .fees-modal-value */
+        #modal-fees-status.status-paid { color: var(--success-color) !important; }
+        #modal-fees-status.status-unpaid { color: var(--danger-color) !important; }
+    </style>
+</head>
+<body>
+    <!-- تراكب طباعة الإيصال -->
+    <div id="printing-overlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 2000; align-items: center; justify-content: center;">
+        <div style="background: white; padding: 16px 20px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display:flex; align-items:center; gap:10px; font-family:'Cairo',sans-serif; font-weight:700; color:#111827;">
+            <span class="spinner" style="width:18px; height:18px; border:3px solid #e5e7eb; border-top-color:#3b82f6; border-radius:50%; display:inline-block; animation: spin 0.9s linear infinite;"></span>
+            <span>جارٍ طباعة الإيصال...</span>
+        </div>
+    </div>
+    <style>
+        @keyframes spin { from { transform: rotate(0deg);} to { transform: rotate(360deg);} }
+    </style>
+    <div class="container">
+        <div class="page-header">
+            <h1><i class="fas fa-user-graduate"></i> معلومات الطالب</h1>
+            <p>عرض تفاصيل وبيانات الطالب</p>
+        </div>
+
+        <div class="student-card">
+            <div class="student-header">
+                <div class="student-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div class="student-name">{{ student.name }}</div>
+                <div class="student-id">الرقم التعريفي: {{ '%05d' % student.id }}</div>
+            </div>
+
+            <div class="student-content">
+                <div class="info-grid">
+                    <div class="info-card">
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-birthday-cake"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">العمر</div>
+                                <div class="info-value">{{ student.age or '-' }} سنة</div>
+                            </div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-home"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">العنوان</div>
+                                <div class="info-value">{{ student.address or '-' }}</div>
+                            </div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-phone"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">رقم ولي الأمر</div>
+                                <div class="info-value">{{ student.guardian_phone or '-' }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-school"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">الفصل</div>
+                                <div class="info-value">{{ student.classroom.name if student.classroom else '-' }}</div>
+                            </div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">نسبة الحضور</div>
+                                <div class="info-value">{{ student.attendance_percent or '0' }}%</div>
+                            </div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-times-circle"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">نسبة الغياب</div>
+                                <div class="info-value">{{ student.absence_percent or '0' }}%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-money-bill-wave"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">حالة الرسوم</div>
+                                <div id="info-fees-status" class="info-value {% if student.fees_paid %}status-paid{% else %}status-unpaid{% endif %}">
+                                    {% if student.fees_paid %}
+                                        <i class="fas fa-check-circle"></i> مسدد
+                                    {% else %}
+                                        <i class="fas fa-exclamation-circle"></i> غير مسدد
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-coins"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">المبلغ المدفوع</div>
+                                <div id="info-fees-paid" class="info-value">{{ student.fees_amount or 0 }} ألف جنيه</div>
+                            </div>
+                        </div>
+
+                        <div class="info-item">
+                            <div class="info-icon">
+                                <i class="fas fa-percentage"></i>
+                            </div>
+                            <div class="info-content">
+                                <div class="info-label">نسبة الدفع</div>
+                                <div id="info-paid-percent" class="info-value">{{ student.paid_percent or 0 }}%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if student.academic_notes %}
+                <div class="notes-section">
+                    <div class="notes-title">
+                        <i class="fas fa-sticky-note"></i>
+                        ملاحظات أكاديمية
+                    </div>
+                    <p>{{ student.academic_notes }}</p>
+                </div>
+                {% endif %}
+
+                <div class="results-section">
+                    <div class="results-title">
+                        <i class="fas fa-chart-line"></i>
+                        نتائج الطالب السابقة
+                    </div>
+                    {% if results %}
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th><i class="fas fa-book"></i> المادة</th>
+                                <th><i class="fas fa-star"></i> الدرجة</th>
+                                <th><i class="fas fa-calendar"></i> الفصل الدراسي</th>
+                                <th><i class="fas fa-comment"></i> ملاحظات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for result in results %}
+                            <tr>
+                                <td>{{ result.subject }}</td>
+                                <td>{{ result.score }}</td>
+                                <td>{{ result.term or '-' }}</td>
+                                <td>{{ result.notes or '-' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <div style="text-align: center; color: var(--text-secondary); padding: 2rem;">
+                        <i class="fas fa-info-circle" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+                        <p>لا توجد نتائج سابقة لهذا الطالب</p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="action-buttons">
+                    {% if not student.fees_paid %}
+                    <button id="pay-fees-btn" class="btn btn-success">
+                        <i class="fas fa-credit-card"></i>
+                        دفع رسوم
+                    </button>
+                    {% endif %}
+                    
+                    <a href="/admin/student/{{ student.id }}/edit" class="btn btn-primary">
+                        <i class="fas fa-edit"></i>
+                        تعديل المعلومات
+                    </a>
+                    
+                    <a href="/admin/students" class="btn btn-secondary">
+                        <i class="fas fa-arrow-right"></i>
+                        العودة للقائمة
+                    </a>
+                    
+                    <form method="post" action="/admin/student/{{ student.id }}/delete" style="display: inline;" onsubmit="return confirm('هل أنت متأكد من حذف الطالب؟');">
+                        <button type="submit" class="btn btn-danger">
+                            <i class="fas fa-trash"></i>
+                            حذف الطالب
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal دفع الرسوم -->
+    {% if not student.fees_paid %}
+    <div id="pay-fees-modal" class="modal">
+        <div class="modal-content">
+            <button onclick="closePayFeesModal()" class="modal-close">
+                <i class="fas fa-times"></i>
+            </button>
+            
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="fas fa-credit-card"></i>
+                    دفع رسوم الطالب: {{ student.name }}
+                </div>
+                <div class="student-info-mini">
+                    <span class="classroom-badge">{{ student.classroom.name if student.classroom else 'غير محدد' }}</span>
+                </div>
+            </div>
+            
+            <form id="pay-fees-form">
+                {% set real_percent = ((student.fees_amount or 0) / (student.class_fee or 1) * 100) if (student.class_fee or 0) > 0 else 0 %}
+                
+                <!-- ملخص الرسوم الحالي -->
+                <div class="fees-summary-card">
+                    <div class="summary-title">
+                        <i class="fas fa-chart-pie"></i>
+                        ملخص الرسوم الحالي
+                    </div>
+                    <div class="fees-modal-grid">
+                        <div class="fees-modal-labels">
+                            <div class="fees-modal-label">إجمالي الرسوم:</div>
+                            <div class="fees-modal-label">المدفوع حالياً:</div>
+                            <div class="fees-modal-label">المتبقي:</div>
+                            <div class="fees-modal-label">نسبة الإنجاز:</div>
+                            <div class="fees-modal-label">حالة الرسوم:</div>
+                        </div>
+                        <div class="fees-modal-values">
+                            <div class="fees-modal-value fees-total" id="modal-class-fee">{{ student.class_fee or 0 }} <span class="fees-unit">ألف جنيه</span></div>
+                            <div class="fees-modal-value fees-paid" id="modal-fees-paid">{{ student.fees_amount or 0 }} <span class="fees-unit">ألف جنيه</span></div>
+                            <div class="fees-modal-value fees-remaining" id="modal-fees-remaining">{{ student.remaining_fee or 0 }} <span class="fees-unit">ألف جنيه</span></div>
+                            <div class="fees-modal-value fees-percent" id="modal-paid-percent">{{ real_percent|round(1) }} <span class="fees-unit">%</span></div>
+                            <div class="fees-modal-value {% if student.fees_paid %}status-paid{% else %}status-unpaid{% endif %}" id="modal-fees-status">
+                                {% if student.fees_paid %}
+                                    مسدد
+                                {% else %}
+                                    غير مسدد
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- شريط التقدم -->
+                    <div class="progress-container">
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: {{ real_percent|round(1) }}%"></div>
+                        </div>
+                        <div class="progress-text">{{ real_percent|round(1) }}% مكتمل</div>
+                    </div>
+                </div>
+
+                <!-- قسم الدفع الجديد -->
+                <div class="payment-section">
+                    <div class="payment-title">
+                        <i class="fas fa-money-bill-wave"></i>
+                        دفع جديد
+                    </div>
+                    
+                    <!-- خيارات سريعة للدفع -->
+                    <div class="quick-payment-options">
+                        <div class="quick-option-label">
+                            <i class="fas fa-bolt"></i>
+                            خيارات دفع سريعة
+                        </div>
+                        <div class="payment-cards-grid">
+                            {% if (student.remaining_fee or 0) > 0 %}
+                            <div class="payment-card full-payment" onclick="selectPaymentCard(this, '{{ student.remaining_fee or 0 }}')">
+                                <div class="card-icon">
+                                    <i class="fas fa-check-circle"></i>
+                                </div>
+                                <div class="card-content">
+                                    <div class="card-title">دفع كامل</div>
+                                    <div class="card-amount">{{ student.remaining_fee or 0 }}</div>
+                                </div>
+                                <div class="card-check">
+                                    <i class="fas fa-check"></i>
+                                </div>
+                            </div>
+                            {% if (student.remaining_fee or 0) >= 2 %}
+                            <div class="payment-card half-payment" onclick="selectPaymentCard(this, '{{ ((student.remaining_fee or 0) / 2)|round(1) }}')">
+                                <div class="card-icon">
+                                    <i class="fas fa-divide"></i>
+                                </div>
+                                <div class="card-content">
+                                    <div class="card-title">نصف المبلغ</div>
+                                    <div class="card-amount">{{ ((student.remaining_fee or 0) / 2)|round(1) }}</div>
+                                </div>
+                                <div class="card-check">
+                                    <i class="fas fa-check"></i>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% if (student.class_fee or 0) >= 4 %}
+                            <div class="payment-card quarter-payment" onclick="selectPaymentCard(this, '{{ ((student.class_fee or 0) / 4)|round(1) }}')">
+                                <div class="card-icon">
+                                    <i class="fas fa-coins"></i>
+                                </div>
+                                <div class="card-content">
+                                    <div class="card-title">ربع الرسوم</div>
+                                    <div class="card-amount">{{ ((student.class_fee or 0) / 4)|round(1) }}</div>
+                                </div>
+                                <div class="card-check">
+                                    <i class="fas fa-check"></i>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">مبلغ الدفع (ألف جنيه سوداني)</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-coins input-icon"></i>
+                            <input type="number" name="amount" id="pay-amount" class="form-input enhanced" min="1" step="0.01" required placeholder="أدخل المبلغ المراد دفعه" oninput="updatePaymentPreview()">
+                        </div>
+                        <div class="input-hint">
+                            <span>الحد الأقصى: <span id="max-amount">{{ student.remaining_fee or 0 }}</span> ألف جنيه</span>
+                            <span class="payment-preview" id="payment-preview" style="display: none;"></span>
+                        </div>
+                    </div>
+
+                    <!-- معاينة الدفع -->
+                    <div class="payment-preview-card" id="preview-card" style="display: none;">
+                        <div class="preview-title">
+                            <i class="fas fa-eye"></i>
+                            معاينة بعد الدفع
+                        </div>
+                        <div class="preview-grid">
+                            <div class="preview-item">
+                                <span class="preview-label">سيصبح المدفوع:</span>
+                                <span class="preview-value" id="preview-paid">0</span>
+                            </div>
+                            <div class="preview-item">
+                                <span class="preview-label">سيصبح المتبقي:</span>
+                                <span class="preview-value" id="preview-remaining">0</span>
+                            </div>
+                            <div class="preview-item">
+                                <span class="preview-label">النسبة الجديدة:</span>
+                                <span class="preview-value" id="preview-percent">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="pay-fee-error" class="fee-error" style="display: none;"></div>
+                
+                <div class="action-buttons">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-credit-card"></i>
+                        تأكيد الدفع
+                    </button>
+                    <button type="button" onclick="closePayFeesModal()" class="btn btn-secondary">
+                        <i class="fas fa-times"></i>
+                        إلغاء
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        // إدارة Modal دفع الرسوم
+        const payModal = document.getElementById('pay-fees-modal');
+        const payBtn = document.getElementById('pay-fees-btn');
+        
+        if (payBtn && payModal) {
+            payBtn.onclick = function() {
+                payModal.style.display = 'flex';
+            };
+        }
+        
+        function closePayFeesModal() {
+            if (payModal) {
+                payModal.style.display = 'none';
+            }
+        }
+        
+        if (payModal) {
+            payModal.onclick = function(e) {
+                if (e.target === payModal) closePayFeesModal();
+            };
+        }
+        
+        // التحقق من صحة المبلغ
+        function validatePayAmount() {
+            const classFee = parseFloat(document.getElementById('modal-class-fee').textContent) || 0;
+            const paid = parseFloat(document.getElementById('modal-fees-paid').textContent) || 0;
+            const remaining = parseFloat(document.getElementById('modal-fees-remaining').textContent) || 0;
+            const amount = parseFloat(document.getElementById('pay-amount').value) || 0;
+            const errorDiv = document.getElementById('pay-fee-error');
+            
+            if (amount > remaining && remaining > 0) {
+                errorDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> المبلغ أكبر من الرسوم المتبقية! الحد الأقصى هو <strong>' + remaining + '</strong> ألف جنيه سوداني';
+                errorDiv.style.display = 'block';
+                return false;
+            } else {
+                errorDiv.style.display = 'none';
+                return true;
+            }
+        }
+        
+        const payAmountInput = document.getElementById('pay-amount');
+        if (payAmountInput) {
+            payAmountInput.addEventListener('input', validatePayAmount);
+        }
+        
+        // إرسال طلب الدفع
+        const payForm = document.getElementById('pay-fees-form');
+        if (payForm) {
+            payForm.onsubmit = async function(e) {
+                e.preventDefault();
+                
+                if (!validatePayAmount()) {
+                    return;
+                }
+                
+                const amount = parseFloat(document.getElementById('pay-amount').value);
+                if (isNaN(amount) || amount <= 0) {
+                    alert('يرجى إدخال مبلغ صالح');
+                    return;
+                }
+                
+                const studentId = "{{ student.id }}";
+                
+                try {
+                    const res = await fetch('/admin/student/' + studentId + '/pay_fees', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ amount: amount })
+                    });
+                    
+                    const data = await res.json();
+                    
+                    if (data.success) {
+                        // تحديث قيم المودال
+                        const paidEl = document.getElementById('modal-fees-paid');
+                        const remEl = document.getElementById('modal-fees-remaining');
+                        const paidPctEl = document.getElementById('modal-paid-percent');
+                        const unPaidPctEl = document.getElementById('modal-unpaid-percent');
+                        const statusEl = document.getElementById('modal-fees-status');
+                        if (paidEl) paidEl.innerHTML = `${data.fees_amount} <span class="fees-unit">ألف جنيه</span>`;
+                        if (remEl) remEl.innerHTML = `${data.remaining_fee} <span class="fees-unit">ألف جنيه</span>`;
+                        if (paidPctEl) paidPctEl.innerHTML = `${data.paid_percent} <span class="fees-unit">%</span>`;
+                        if (unPaidPctEl) unPaidPctEl.innerHTML = `${data.unpaid_percent} <span class="fees-unit">%</span>`;
+                        if (statusEl) {
+                            statusEl.classList.remove('status-paid', 'status-unpaid');
+                            statusEl.classList.add(data.fees_paid ? 'status-paid' : 'status-unpaid');
+                            statusEl.textContent = data.fees_paid ? 'مسدد' : 'غير مسدد';
+                        }
+
+                        // تحديث معلومات الكرت الرئيسي
+                        const infoPaid = document.getElementById('info-fees-paid');
+                        const infoPct = document.getElementById('info-paid-percent');
+                        const infoStatus = document.getElementById('info-fees-status');
+                        if (infoPaid) infoPaid.textContent = `${data.fees_amount} ألف جنيه سوداني`;
+                        if (infoPct) infoPct.textContent = `${data.paid_percent}%`;
+                        if (infoStatus) {
+                            infoStatus.classList.remove('status-paid', 'status-unpaid');
+                            infoStatus.classList.add(data.fees_paid ? 'status-paid' : 'status-unpaid');
+                            infoStatus.innerHTML = data.fees_paid
+                                ? '<i class="fas fa-check-circle"></i> مسدد'
+                                : '<i class="fas fa-exclamation-circle"></i> غير مسدد';
+                        }
+
+                        // إخفاء زر الدفع إذا تم السداد الكامل
+                        if (data.fees_paid) {
+                            const btn = document.getElementById('pay-fees-btn');
+                            if (btn) btn.style.display = 'none';
+                        }
+
+                        closePayFeesModal();
+                        const overlay = document.getElementById('printing-overlay');
+                        if (overlay) overlay.style.display = 'flex';
+                        if (data.receipt_id) {
+                            setTimeout(() => {
+                                window.open('/receipt/' + data.receipt_id + '/popup', '_blank', 'width=600,height=800,scrollbars=yes');
+                                if (overlay) overlay.style.display = 'none';
+                            }, 1000);
+                        } else {
+                            if (overlay) overlay.style.display = 'none';
+                        }
+                    } else {
+                        alert(data.message || 'حدث خطأ أثناء الدفع');
+                    }
+                } catch (error) {
+                    const overlay = document.getElementById('printing-overlay');
+                    if (overlay) overlay.style.display = 'none';
+                    alert('حدث خطأ في الاتصال');
+                }
+            };
+        }
+
+        // وظائف البطاقات السريعة ومعاينة الدفع
+        function selectPaymentCard(cardElement, amount) {
+            // إزالة التحديد من جميع البطاقات
+            document.querySelectorAll('.payment-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // تحديد البطاقة المضغوطة
+            cardElement.classList.add('selected');
+            
+            // تعبئة المبلغ في الحقل
+            const input = document.getElementById('pay-amount');
+            if (input) {
+                input.value = parseFloat(amount);
+                updatePaymentPreview();
+            }
+        }
+        
+        function setPaymentAmount(amount) {
+            const input = document.getElementById('pay-amount');
+            if (input) {
+                input.value = amount;
+                updatePaymentPreview();
+            }
+        }
+
+        function updatePaymentPreview() {
+            const input = document.getElementById('pay-amount');
+            const previewCard = document.getElementById('preview-card');
+            const previewPaid = document.getElementById('preview-paid');
+            const previewRemaining = document.getElementById('preview-remaining');
+            const previewPercent = document.getElementById('preview-percent');
+            
+            if (!input || !previewCard) return;
+            
+            const amount = parseFloat(input.value) || 0;
+            const currentPaid = parseFloat('{{ student.fees_amount or 0 }}');
+            const totalFees = parseFloat('{{ student.class_fee or 0 }}');
+            const maxAmount = parseFloat('{{ student.remaining_fee or 0 }}');
+            
+            if (amount > 0 && amount <= maxAmount) {
+                const newPaid = currentPaid + amount;
+                const newRemaining = totalFees - newPaid;
+                const newPercent = totalFees > 0 ? (newPaid / totalFees * 100) : 0;
+                
+                previewCard.style.display = 'block';
+                if (previewPaid) previewPaid.textContent = newPaid.toFixed(1) + ' ألف جنيه';
+                if (previewRemaining) previewRemaining.textContent = Math.max(0, newRemaining).toFixed(1) + ' ألف جنيه';
+                if (previewPercent) previewPercent.textContent = newPercent.toFixed(1) + '%';
+            } else {
+                previewCard.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
+

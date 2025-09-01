@@ -1,0 +1,30 @@
+Fix: notifications API response and database connection\n- Add success flag to notifications API\n- Fix SSL configuration for PostgreSQL only\n- Add notification models and services
+
+# Conflicts:
+#	app/__init__.py
+
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# interactive rebase in progress; onto fb59a1d
+# Last command done (1 command done):
+#    pick 763601a # Fix: notifications API response and database connection\n- Add success flag to notifications API\n- Fix SSL configuration for PostgreSQL only\n- Add notification models and services
+# No commands remaining.
+# You are currently rebasing branch 'main' on 'fb59a1d'.
+#
+# Changes to be committed:
+#	modified:   app/__init__.py
+#	modified:   app/controllers/admin_controller.py
+#	modified:   app/controllers/teacher_controller.py
+#	modified:   app/models/__init__.py
+#	new file:   app/models/notification.py
+#	new file:   app/models/notification_setting.py
+#	new file:   app/models/notification_type.py
+#	new file:   app/services/notification_service.py
+#	modified:   app/templates/admin/dashboard.html
+#	new file:   app/templates/admin/notifications.html
+#	new file:   create_test_notifications.py
+#	new file:   migrations/versions/create_advanced_notifications.py
+#	new file:   setup_notification_system.py
+#	new file:   test_comprehensive_notifications.py
+#

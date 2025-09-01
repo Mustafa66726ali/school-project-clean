@@ -1,0 +1,158 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إضافة مادة دراسية جديدة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/subject_add.css">
+</head>
+<body>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+            <a href="/admin/dashboard" title="رجوع للوحة التحكم" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.13em;text-decoration:none;padding:8px 18px;font-weight:bold;">
+                <span style="font-size:1.3em;margin-left:7px;">🛡️</span> <span style="font-size:1em;">لوحة التحكم</span>
+            </a>
+            <a href="/admin/classes" title="الفصول" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.13em;text-decoration:none;padding:8px 18px;font-weight:bold;">
+                <span style="font-size:1.3em;margin-left:7px;">🏫</span> <span style="font-size:1em;">الفصول</span>
+            </a>
+            <a href="/admin/subjects" title="المواد" class="card-hover" style="display:inline-flex;align-items:center;gap:7px;background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.13em;text-decoration:none;padding:8px 18px;font-weight:bold;">
+                <span style="font-size:1.3em;margin-left:7px;">📚</span> <span style="font-size:1em;">المواد</span>
+            </a>
+            <div id="day-box" class="card-hover" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.13em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;min-width:120px;cursor:pointer;">
+                <span style="font-size:1.25em;margin-left:7px;">📅</span> <span style="font-size:1em;" id="day-text"></span>
+            </div>
+            <div id="clock-box" class="card-hover" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.13em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;min-width:90px;">
+                <span style="font-size:1.25em;margin-left:7px;">⏰</span> <span style="font-size:1em;" id="clock-time"></span>
+            </div>
+        </div>
+    </div>
+    <script>
+    function updateClock() {
+        const now = new Date();
+        const h = String(now.getHours()).padStart(2, '0');
+        const m = String(now.getMinutes()).padStart(2, '0');
+        const s = String(now.getSeconds()).padStart(2, '0');
+        document.getElementById('clock-time').textContent = h + ':' + m + ':' + s;
+    }
+    function updateDay() {
+        const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+        const now = new Date();
+        const dayName = days[now.getDay()];
+        const dateStr = now.toLocaleDateString('ar-EG');
+        document.getElementById('day-text').textContent = dayName + ' - ' + dateStr;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+    updateDay();
+    </script>
+    <div class="container">
+        <h2 style="text-align:center;margin-bottom:28px;color:#4e54c8;letter-spacing:1px;">إضافة مادة دراسية جديدة</h2>
+        {% if success_subject %}
+        <div class="popup-success-overlay" id="popupSuccessOverlay">
+            <div class="popup-success-modal" id="popupSuccessModal" tabindex="-1">
+                <button class="popup-success-close" id="popupSuccessClose" aria-label="إغلاق النافذة">&times;</button>
+                <div class="popup-success-content">
+                    <div class="popup-success-title">تمت إضافة المادة بنجاح!</div>
+                    <div class="popup-success-msg">
+                        تم اضافة المادة <span class="popup-success-subject">"{{ success_subject }}"</span>
+                        الى الفصول:
+                        <span class="popup-success-classes">"{{ success_classrooms|join('"، "') }}"</span>
+                        بنجاح.<br>شكراً لاستخدامك النظام.
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var overlay = document.getElementById('popupSuccessOverlay');
+            var modal = document.getElementById('popupSuccessModal');
+            var closeBtn = document.getElementById('popupSuccessClose');
+            function closeModal() {
+                overlay.style.display = 'none';
+            }
+            closeBtn.addEventListener('click', closeModal);
+            overlay.addEventListener('mousedown', function(e) {
+                if (e.target === overlay) closeModal();
+            });
+            // Focus for accessibility
+            modal.focus();
+        });
+        </script>
+        {% endif %}
+        <form method="post" autocomplete="off">
+            <div class="form-group">
+                <label for="name">اسم المادة:</label>
+                <input type="text" class="form-control" id="name" name="name" required placeholder="مثال: رياضيات، علوم، لغة عربية ...">
+            </div>
+            <div class="form-group">
+                <label>اختر المدرسين (يمكن اختيار أكثر من مدرس):</label>
+                <div class="teacher-list">
+                    {% for teacher in teachers %}
+                    <div class="teacher-row">
+                        <label class="teacher-item">
+                            <input type="checkbox" name="teacher_ids" value="{{ teacher.id }}">
+                            <span class="teacher-name">{{ teacher.full_name }}</span>
+                            <small class="teacher-degree">({{ teacher.academic_degree }})</small>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+                <small class="teacher-hint">يجب اختيار مدرس واحد على الأقل</small>
+            </div>
+            <div class="form-group">
+    <label>الفصول الدراسية المرتبطة:</label>
+    <div id="classroom-icons" class="classroom-icons">
+        {% for classroom in classrooms %}
+            <div class="classroom-icon" data-id="{{ classroom.id }}" tabindex="0" title="{{ classroom.name }} ({{ classroom.grade }})">
+    <span class="checkmark"><svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 8.5L7 11.5L12 6.5" stroke="#43a047" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="label">{{ classroom.name }}<br><small style='font-size:0.90em;'>({{ classroom.grade }})</small></span>
+</div>
+        {% endfor %}
+    </div>
+    <input type="hidden" id="classrooms" name="classrooms" required>
+    <small>اضغط على الفصول لاختيارها/إزالتها</small>
+    <div id="selected-classes" style="margin-top:7px;color:#4e54c8;font-weight:500;min-height:18px;">لم يتم اختيار فصول بعد</div>
+</div>
+                <div style="display:flex; gap:12px; justify-content:center; align-items:center; margin-top:10px;">
+                    <button type="submit" class="btn btn-primary">
+                        <span style="font-size:1.1em;vertical-align:middle;">➕</span> إضافة المادة
+                    </button>
+                    <a href="/admin/subjects" class="btn btn-secondary" style="background:#f44336;color:#fff;border:none;padding:8px 21px;border-radius:7px;font-weight:500;text-decoration:none;transition:background 0.2s;"><span style="font-size:1.1em;vertical-align:middle;">❌</span> إلغاء</a>
+                </div>
+        </form>
+    </div>
+    <script src="/static/subject_add.js"></script>
+<script>
+// تحديث التاريخ
+function updateNavbarDate() {
+    var dateSpan = document.getElementById('navbarDateText');
+    if (!dateSpan) return;
+    var today = new Date();
+    var days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+    var months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    var d = days[today.getDay()];
+    var m = months[today.getMonth()];
+    var dateStr = d + ' ' + today.getDate() + ' ' + m + ' ' + today.getFullYear();
+    dateSpan.textContent = dateStr;
+}
+// تحديث الساعة
+function updateNavbarClock() {
+    var clockSpan = document.getElementById('navbarClockText');
+    if (!clockSpan) return;
+    var now = new Date();
+    var h = now.getHours();
+    var m = now.getMinutes();
+    var s = now.getSeconds();
+    var t = (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+    clockSpan.textContent = t;
+}
+setInterval(updateNavbarClock, 1000);
+document.addEventListener('DOMContentLoaded', function() {
+    updateNavbarDate();
+    updateNavbarClock();
+});
+</script>
+</body>
+</html>

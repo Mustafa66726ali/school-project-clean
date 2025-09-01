@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}لوحة التقارير{% endblock %}</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+</head>
+<body>
+  <div class="layout {% block layout_class %}with-sidebar{% endblock %}">
+    {% block sidebar %}
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">📊</div>
+        <div class="brand-text">
+          <div class="brand-title">لوحة التقارير</div>
+          <div class="brand-sub">تقارير النظام</div>
+        </div>
+      </div>
+      <nav class="nav">
+        <div class="nav-section">التقارير</div>
+        <a class="nav-item{% if request.path == '/admin/reports/subjects' %} active{% endif %}" href="/admin/reports/subjects">📚 المواد</a>
+        <a class="nav-item{% if request.path == '/admin/reports/teachers' %} active{% endif %}" href="/admin/reports/teachers">👨‍🏫 المدرسون</a>
+        <a class="nav-item{% if request.path == '/admin/reports/students' %} active{% endif %}" href="/admin/reports/students">👨‍🎓 الطلاب</a>
+        <a class="nav-item{% if request.path == '/admin/reports/exams' %} active{% endif %}" href="/admin/reports/exams">🗓️ الامتحانات</a>
+        <a class="nav-item{% if request.path == '/admin/reports/finance' %} active{% endif %}" href="/admin/reports/finance">💰 المالية</a>
+        <a class="nav-item{% if request.path == '/admin/reports/classrooms' %} active{% endif %}" href="/admin/reports/classrooms">🏫 الفصول</a>
+        <a class="nav-item{% if request.path == '/admin/reports/timetables' %} active{% endif %}" href="/admin/reports/timetables">📅 الجداول</a>
+      </nav>
+    </aside>
+    {% endblock %}
+
+    <main class="content">
+      {% block header %}{% endblock %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="/static/reports/charts.js"></script>
+</body>
+</html>

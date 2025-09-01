@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اختبار التحديث الفوري</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Arial', sans-serif; background: #f8f9fa; }
+        .test-card { margin: 20px; padding: 20px; border-radius: 10px; }
+        .status-btn { margin: 5px; }
+        .result { margin-top: 10px; padding: 10px; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card test-card">
+                    <h3>🧪 اختبار التحديث الفوري</h3>
+                    <p>اختبر تغيير حالة الامتحان ومراقبة التحديث في التقويم</p>
+                    
+                    <div class="mb-3">
+                        <label>امتحان للاختبار:</label>
+                        <select id="examSelect" class="form-select">
+                            <option value="2">امتحان الفيزياء النصفي</option>
+                            <option value="3">امتحان الكيمياء الشهري</option>
+                            <option value="7">امتحان الرياضيات المتقدمة</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>الحالة الجديدة:</label><br>
+                        <button class="btn btn-danger status-btn" onclick="changeStatus('ملغي')">ملغي</button>
+                        <button class="btn btn-success status-btn" onclick="changeStatus('منتهي')">منتهي</button>
+                        <button class="btn btn-warning status-btn" onclick="changeStatus('جاري')">جاري</button>
+                        <button class="btn btn-primary status-btn" onclick="changeStatus('مجدول')">مجدول</button>
+                    </div>
+                    
+                    <div id="result" class="result" style="display: none;"></div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card test-card">
+                    <h3>📅 التقويم المباشر</h3>
+                    <p>يجب أن يتحدث التقويم فوراً عند تغيير الحالة</p>
+                    <iframe src="http://127.0.0.1:5000/exam/calendar" 
+                            width="100%" height="400" frameborder="0"></iframe>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-12">
+                <div class="card test-card">
+                    <h3>📊 سجل الاختبارات</h3>
+                    <div id="testLog"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let testCounter = 0;
+        
+        async function changeStatus(newStatus) {
+            const examId = document.getElementById('examSelect').value;
+            const resultDiv = document.getElementById('result');
+            const logDiv = document.getElementById('testLog');
+            
+            testCounter++;
+            
+            try {
+                // إرسال طلب تحديث الحالة
+                const response = await fetch('/exam/update_status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        exam_id: parseInt(examId),
+                        status: newStatus
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    // عرض نتيجة النجاح
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `✅ تم تحديث الامتحان ${examId} إلى حالة "${newStatus}" بنجاح!`;
+                    resultDiv.style.display = 'block';
+                    
+                    // إضافة إلى السجل
+                    const logEntry = document.createElement('div');
+                    logEntry.className = 'alert alert-success';
+                    logEntry.innerHTML = `
+                        <strong>اختبار #${testCounter}</strong> - 
+                        امتحان ${examId} → ${newStatus} - 
+                        ${new Date().toLocaleTimeString('ar')}
+                    `;
+                    logDiv.appendChild(logEntry);
+                    
+                    // إرسال إشعار للتقويم
+                    window.postMessage({
+                        type: 'examStatusUpdated',
+                        examId: examId,
+                        newStatus: newStatus
+                    }, '*');
+                    
+                    // تحديث localStorage أيضاً
+                    localStorage.setItem('examStatusUpdate', JSON.stringify({
+                        examId: examId,
+                        newStatus: newStatus,
+                        timestamp: Date.now()
+                    }));
+                    
+                } else {
+                    throw new Error(result.error || 'فشل في التحديث');
+                }
+                
+            } catch (error) {
+                // عرض نتيجة الخطأ
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ خطأ: ${error.message}`;
+                resultDiv.style.display = 'block';
+                
+                // إضافة إلى السجل
+                const logEntry = document.createElement('div');
+                logEntry.className = 'alert alert-danger';
+                logEntry.innerHTML = `
+                    <strong>خطأ #${testCounter}</strong> - 
+                    ${error.message} - 
+                    ${new Date().toLocaleTimeString('ar')}
+                `;
+                logDiv.appendChild(logEntry);
+            }
+        }
+        
+        // إضافة معلومات أولية
+        document.addEventListener('DOMContentLoaded', function() {
+            const logDiv = document.getElementById('testLog');
+            logDiv.innerHTML = `
+                <div class="alert alert-info">
+                    <strong>📋 تعليمات الاختبار:</strong><br>
+                    1. اختر امتحان من القائمة<br>
+                    2. اضغط على حالة جديدة<br>
+                    3. راقب التقويم - يجب أن يتحدث فوراً<br>
+                    4. تحقق من تغيير اللون في التاريخ المناسب
+                </div>
+            `;
+        });
+    </script>
+</body>
+</html>

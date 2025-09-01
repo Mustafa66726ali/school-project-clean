@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الوارد | رسائل المدرّسين</title>
+  <link rel="icon" href="/static/school-icon.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { margin:0; font-family:'Cairo', Arial, sans-serif; background: #0f172a; color:#0b1220; }
+    .wrapper { display:flex; min-height:100vh; }
+    .sidebar { width: 360px; background:#0b1220; border-left:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; }
+    .sidebar-header { padding:18px 16px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; justify-content:space-between; align-items:center; }
+    .sidebar-title { color:#e2e8f0; font-weight:700; font-size:18px; display:flex; align-items:center; gap:10px; }
+    .filters { display:flex; gap:8px; }
+    .chip { padding:6px 10px; border-radius:10px; font-size:13px; color:#cbd5e1; background:#111827; text-decoration:none; border:1px solid rgba(255,255,255,0.06); }
+    .chip.active { background:#1d4ed8; color:#fff; border-color:transparent; }
+    .search { padding:10px 14px; margin:12px 12px 0; background:#0f172a; border:1px solid rgba(255,255,255,0.06); border-radius:10px; color:#e2e8f0; }
+    .search-wrap{ position:sticky; top:0; z-index:120; padding:12px 0 0; background:#0b1220; margin:0 12px; }
+    .suggestions{ position:absolute; inset-inline:0; top:100%; margin-top:6px; background:#0f172a; border:1px solid rgba(255,255,255,0.08); border-radius:10px; max-height:280px; overflow:auto; box-shadow:0 8px 24px rgba(0,0,0,.35); display:none; z-index: 2000; }
+    .s-item{ display:flex; align-items:center; gap:10px; padding:10px 12px; color:#cbd5e1; text-decoration:none; border-bottom:1px solid rgba(255,255,255,0.05); }
+    .s-item:hover{ background:#111827; }
+    .s-avatar{ width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,#3b82f6,#06b6d4); display:flex; align-items:center; justify-content:center; color:white; font-weight:700; font-size:12px; }
+    .s-name{ font-size:13px; font-weight:700; color:#e5e7eb; }
+    .s-col{ display:flex; flex-direction:column; gap:4px; min-width:0; flex:1; }
+    .s-row{ display:flex; align-items:center; gap:8px; justify-content:space-between; }
+    .s-meta{ display:flex; align-items:center; gap:8px; color:#9ca3af; font-size:12px; }
+    .s-preview{ color:#9ca3af; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width: 52ch; }
+    .badge{ background:#ef4444; color:white; font-weight:700; border-radius:999px; padding:2px 8px; font-size:11px; }
+    .state-ic{ display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:999px; font-size:11px; line-height:1; border:1px solid transparent; }
+    .ic-read{ background:#ecfdf5; color:#065f46; border-color:#a7f3d0; }        /* ✓✓ تمت القراءة */
+    .ic-delivered{ background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }  /* ✓ وُصلت ولم تُقرأ */
+    .ic-failed{ background:#fff1f2; color:#b91c1c; border-color:#fecdd3; }     /* × لم تُسلَّم */
+    .s-controls{ display:flex; align-items:center; gap:10px; margin:6px 12px 0; color:#9ca3af; font-size:12px; }
+    .s-controls label{ display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+    .s-controls input[type="checkbox"]{ accent-color:#1d4ed8; }
+    mark{ background: #ffe08a; color:#111827; padding:0 2px; border-radius:4px; }
+    .threads { padding:6px 8px 16px; overflow:auto; }
+    .thread { display:flex; gap:12px; padding:12px; margin:10px 8px 0; background:#0f172a; border:1px solid rgba(255,255,255,0.06); border-radius:12px; color:#cbd5e1; text-decoration:none; align-items:center; transition: .2s; }
+    .thread:hover { border-color:#1d4ed8; box-shadow:0 0 0 3px rgba(29,78,216,.15) inset; }
+    .avatar { width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#3b82f6,#06b6d4); display:flex; align-items:center; justify-content:center; color:white; font-weight:700; }
+    .t-main { flex:1; min-width:0; }
+    .t-name { color:#e2e8f0; font-weight:700; font-size:14px; display:flex; align-items:center; gap:8px; }
+    .t-snippet { color:#94a3b8; font-size:12px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-top:2px; }
+    .t-meta { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+    .badge { background:#ef4444; color:white; font-size:11px; border-radius:10px; padding:2px 8px; font-weight:700; }
+    .time { color:#64748b; font-size:11px; }
+    .content { flex:1; display:flex; align-items:center; justify-content:center; background: radial-gradient(1200px 600px at 80% -20%, rgba(59,130,246,.15), transparent), radial-gradient(1000px 500px at -10% 120%, rgba(6,182,212,.1), transparent); }
+    .placeholder { text-align:center; color:#94a3b8; max-width:520px; padding:30px; }
+    .placeholder h2 { color:#e2e8f0; margin-bottom:10px; }
+    .placeholder p { line-height:1.8; }
+    .actions { margin-top:16px; display:flex; gap:10px; justify-content:center; }
+    .btn { background:#1d4ed8; color:white; border:none; padding:10px 14px; border-radius:10px; text-decoration:none; font-size:14px; }
+    .btn.secondary { background:#111827; color:#cbd5e1; border:1px solid rgba(255,255,255,0.06); }
+    @media (max-width: 900px) { .wrapper{ flex-direction:column; } .sidebar{ width:100%; } }
+    @media (max-width: 600px){
+      .thread{ padding:10px; gap:10px; }
+      .avatar{ width:36px; height:36px; font-size:13px; }
+      .t-name{ font-size:13px; }
+      .t-snippet{ font-size:11px; }
+      .badge{ font-size:10px; padding:2px 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title"><i class="fas fa-inbox"></i> الوارد</div>
+        <div class="filters">
+          <a class="chip {% if status=='all' %}active{% endif %}" href="{{ url_for('admin.messages_inbox', status='all') }}">الكل</a>
+          <a class="chip {% if status=='unread' %}active{% endif %}" href="{{ url_for('admin.messages_inbox', status='unread') }}">غير مقروء</a>
+          <a class="chip {% if status=='read' %}active{% endif %}" href="{{ url_for('admin.messages_inbox', status='read') }}">مقروء</a>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <input class="search" id="teacher-search" type="search" placeholder="ابحث باسم المدرس..." oninput="onSearchInput(this.value)" onfocus="onSearchFocus()" onblur="onSearchBlur()">
+        <div class="s-controls">
+          <label><input type="checkbox" id="suggest-unread-toggle" onchange="onSuggestToggle(this.checked)"> اقتراحات: غير المقروء فقط</label>
+        </div>
+        <div class="suggestions" id="suggestions"></div>
+      </div>
+      <div class="threads" id="threads">
+        {% if threads %}
+          {% for t in threads %}
+            {% set u = t.teacher_user %}
+            {% if u %}
+            <a class="thread" href="{{ url_for('admin.messages_thread', teacher_user_id=u.id) }}" data-name="{{ (u.full_name or u.username)|lower }}">
+              <div class="avatar">{{ (u.full_name or u.username)[:2] }}</div>
+              <div class="t-main">
+                <div class="t-name">
+                  <span>{{ u.full_name or u.username }}</span>
+                  {% if t.unread_count>0 %}<span class="badge">{{ t.unread_count }}</span>{% endif %}
+                </div>
+                {% set body = t.last_message.body if t.last_message else '' %}
+                {% set clean_lines = [] %}
+                {% for ln in (body or '').split('\n') %}
+                  {% if not ln.startswith('ATTACHMENT: ') %}
+                    {% set _ = clean_lines.append(ln) %}
+                  {% endif %}
+                {% endfor %}
+                <div class="t-snippet">{{ (clean_lines|join(' ') )[:90] }}</div>
+              </div>
+              <div class="t-meta">
+                <div class="time">{{ t.last_message.created_at.strftime('%Y-%m-%d %H:%M') if t.last_message else '' }}</div>
+                <div>
+                  {# مبدئياً: إن كان هناك غير مقروء من المدرّس -> × حمراء (غير مفتوحة)، وإلا ✓✓ #}
+                  {% if t.delivery_failed %}
+                    <span class="state-ic ic-failed" title="لم تُسلَّم"><i class="fas fa-times"></i></span>
+                  {% elif t.unread_count>0 %}
+                    <span class="state-ic ic-failed" title="غير مفتوحة من المدير"><i class="fas fa-times"></i></span>
+                  {% else %}
+                    <span class="state-ic ic-read" title="تمت القراءة"><i class="fas fa-check-double"></i></span>
+                  {% endif %}
+                </div>
+              </div>
+            </a>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <div class="placeholder" style="padding:20px; width:100%">
+            لا توجد رسائل حالياً
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+    <main class="content">
+      <div class="placeholder">
+        <h2><i class="fas fa-message"></i> اختر محادثة</h2>
+        <p>اختر أحد المدرسين من القائمة لعرض الرسائل والرد عليها. تظهر علامة حمراء بعدد الرسائل غير المقروءة لكل محادثة.</p>
+        <div class="actions">
+          <a class="btn" href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home"></i> العودة للوحة</a>
+          <a class="btn secondary" href="{{ url_for('admin.messages_inbox', status='unread') }}"><i class="fas fa-eye-slash"></i> عرض غير المقروء</a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script>
+    // حالة البحث والاقتراحات
+    let LATEST_THREADS = [];
+    let SUGGEST_UNREAD_ONLY = false;
+    let hideTimer = null;
+    function highlight(text, q){
+      if(!q) return text;
+      try{
+        const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return text.replace(new RegExp(esc, 'ig'), m=>`<mark>${m}</mark>`);
+      }catch(e){ return text; }
+    }
+    function formatTime(iso){
+      if(!iso) return '';
+      try{
+        const d = new Date(iso);
+        const now = new Date();
+        const sameDay = d.toDateString() === now.toDateString();
+        const pad = n => String(n).padStart(2,'0');
+        if(sameDay){ return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+      }catch(e){ return ''; }
+    }
+    function renderSuggestions(q){
+      const box = document.getElementById('suggestions');
+      if(!box) return;
+      box.innerHTML = '';
+      const source = Array.isArray(LATEST_THREADS) ? LATEST_THREADS : [];
+      const filtered = source
+        .filter(t => (t.teacher_name||'').toLowerCase().includes((q||'').toLowerCase()))
+        .filter(t => !SUGGEST_UNREAD_ONLY || Number(t.unread_count||0) > 0)
+        .sort((a,b)=>{
+          const au = Number(a.unread_count||0)>0, bu = Number(b.unread_count||0)>0;
+          if (au !== bu) return bu - au; // غير المقروء أولاً
+          const at = a.last_message_at ? new Date(a.last_message_at).getTime() : 0;
+          const bt = b.last_message_at ? new Date(b.last_message_at).getTime() : 0;
+          return bt - at; // الأحدث أولاً
+        });
+      if(!filtered.length){ box.style.display = 'none'; return; }
+      filtered.forEach(t => {
+        const name = t.teacher_name||'';
+        const a = document.createElement('a');
+        a.className = 's-item';
+        a.href = `{{ url_for('admin.messages_thread', teacher_user_id=0) }}`.replace('0', String(t.teacher_user_id));
+        const unread = Number(t.unread_count||0);
+        const time = formatTime(t.last_message_at);
+        const preview = (t.last_preview||'').replace(/\n+/g,' ').trim();
+        // أيقونة الحالة في الاقتراحات: نفترض فشل التسليم إن وُجدت إشارة صريحة، وإلا نستخدم unread
+        const ic = (t.delivery_failed === true || t.last_status === 'failed')
+          ? '<span class="state-ic ic-failed" title="لم تُسلَّم"><i class="fas fa-times"></i></span>'
+          : (Number(unread) > 0
+              ? '<span class="state-ic ic-failed" title="غير مفتوحة من المدير"><i class="fas fa-times"></i></span>'
+              : '<span class="state-ic ic-read" title="تمت القراءة"><i class="fas fa-check-double"></i></span>');
+        a.innerHTML = `
+          <div class="s-avatar">${name.slice(0,2)}</div>
+          <div class="s-col">
+            <div class="s-row">
+              <div class="s-name">${highlight(name, q||'')}</div>
+              <div class="s-meta">
+                ${unread > 0 ? `<span class="badge">${unread}</span>` : ''}
+                ${ic}
+                ${time ? `<span>${time}</span>` : ''}
+              </div>
+            </div>
+            ${preview ? `<div class="s-preview">${preview}</div>` : ''}
+          </div>
+        `;
+        box.appendChild(a);
+      });
+      box.style.display = 'block';
+    }
+    function onSuggestToggle(checked){
+      SUGGEST_UNREAD_ONLY = !!checked;
+      const q = document.getElementById('teacher-search')?.value || '';
+      renderSuggestions(q);
+    }
+    function onSearchInput(q){
+      // فلترة قائمة الرسائل الحالية أيضاً
+      filterThreads(q);
+      renderSuggestions(q);
+    }
+    function onSearchFocus(){
+      clearTimeout(hideTimer);
+      const inp = document.getElementById('teacher-search');
+      renderSuggestions(inp ? inp.value : '');
+    }
+    function onSearchBlur(){
+      // مهلة قصيرة للسماح بالنقر على عنصر الاقتراح قبل الإخفاء
+      hideTimer = setTimeout(()=>{
+        const box = document.getElementById('suggestions');
+        if(box) box.style.display = 'none';
+      }, 150);
+    }
+    function filterThreads(q){
+      q = (q||'').toLowerCase();
+      const items = document.querySelectorAll('#threads .thread');
+      items.forEach(it=>{
+        const name = (it.getAttribute('data-name')||'').toLowerCase();
+        it.style.display = name.includes(q) ? '' : 'none';
+      });
+    }
+    // استطلاع دوري لتحديث الوارد
+    const STATUS = "{{ status }}";
+    async function fetchThreads(){
+      try {
+        const res = await fetch(`{{ url_for('admin.api_messages_threads') }}?status=${encodeURIComponent(STATUS)}`);
+        if(!res.ok) return;
+        const data = await res.json();
+        LATEST_THREADS = data.threads || [];
+        renderThreads(LATEST_THREADS);
+        // جدّد الاقتراحات إن كان الصندوق مفتوحًا
+        const sug = document.getElementById('suggestions');
+        if(sug && sug.style.display === 'block'){
+          const q = document.getElementById('teacher-search')?.value || '';
+          renderSuggestions(q);
+        }
+      } catch(e){ /* تجاهل الأخطاء المؤقتة */ }
+    }
+    function renderThreads(list){
+      const wrap = document.getElementById('threads');
+      if(!wrap) return;
+      // احتفظ بنص البحث الحالي
+      const q = document.querySelector('.search')?.value || '';
+      wrap.innerHTML = '';
+      if(!list.length){
+        wrap.innerHTML = '<div class="placeholder" style="padding:20px; width:100%">لا توجد رسائل حالياً</div>';
+        return;
+      }
+      list.forEach(t => {
+        const a = document.createElement('a');
+        a.className = 'thread';
+        a.href = `{{ url_for('admin.messages_thread', teacher_user_id=0) }}`.replace('0', String(t.teacher_user_id));
+        a.setAttribute('data-name', (t.teacher_name||'').toLowerCase());
+        a.innerHTML = `
+          <div class="avatar">${(t.teacher_name||'').slice(0,2)}</div>
+          <div class="t-main">
+            <div class="t-name">
+              <span>${t.teacher_name||''}</span>
+              ${t.unread_count>0 ? `<span class="badge">${t.unread_count}</span>`: ''}
+            </div>
+            <div class="t-snippet">${(t.last_preview||'').replace(/ATTACHMENT:\s+[^\s]+/g,'').trim()}</div>
+          </div>
+          <div class="t-meta">
+            <div class="time">${(t.last_message_at||'').replace('T',' ').slice(0,16)}</div>
+            <div>${(t.delivery_failed === true || t.last_status === 'failed')
+              ? '<span class="state-ic ic-failed" title="لم تُسلَّم"><i class="fas fa-times"></i></span>'
+              : (Number(t.unread_count||0)>0
+                  ? '<span class="state-ic ic-failed" title="غير مفتوحة من المدير"><i class="fas fa-times"></i></span>'
+                  : '<span class="state-ic ic-read" title="تمت القراءة"><i class="fas fa-check-double"></i></span>')}
+            </div>
+          </div>`;
+        wrap.appendChild(a);
+      });
+      // أعد تطبيق الفلترة حسب البحث
+      filterThreads(q);
+    }
+    // ابدأ فوراً ثم كل 5 ثوانٍ
+    fetchThreads();
+    setInterval(fetchThreads, 5000);
+  </script>
+</body>
+</html>

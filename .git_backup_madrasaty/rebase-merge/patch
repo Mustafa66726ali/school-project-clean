@@ -1,0 +1,597 @@
+diff --git a/create_test_notifications.py b/create_test_notifications.py
+new file mode 100644
+index 0000000..46374b3
+--- /dev/null
++++ b/create_test_notifications.py
+@@ -0,0 +1,89 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++
++import sys
++import os
++sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++
++from app import create_app, db
++from app.models.admin_notification import AdminNotification
++from app.models.user import User
++from datetime import datetime, timedelta
++
++def create_test_notifications():
++    app = create_app()
++    
++    with app.app_context():
++        admin_user = User.query.filter_by(role='admin').first()
++        if not admin_user:
++            print("Admin user not found")
++            return
++        
++        print(f"Found admin: {admin_user.username}")
++        
++        # إنشاء إشعارات تجريبية
++        test_notifications = [
++            {
++                'title': 'طالب جديد تم تسجيله',
++                'body': 'تم تسجيل طالب جديد باسم أحمد محمد في الصف الثالث الابتدائي',
++                'url': '/admin/students',
++                'created_at': datetime.utcnow() - timedelta(minutes=5)
++            },
++            {
++                'title': 'تقرير الحضور اليومي',
++                'body': 'تقرير حضور اليوم جاهز للمراجعة. نسبة الحضور: 95%',
++                'url': '/admin/attendance',
++                'created_at': datetime.utcnow() - timedelta(hours=2)
++            },
++            {
++                'title': 'رسالة جديدة من معلم',
++                'body': 'المعلم أحمد علي أرسل رسالة جديدة تتطلب الرد',
++                'url': '/admin/messages',
++                'created_at': datetime.utcnow() - timedelta(hours=4)
++            },
++            {
++                'title': 'نتائج الامتحانات متاحة',
++                'body': 'تم رفع نتائج امتحان الرياضيات للصف الخامس',
++                'url': '/admin/results',
++                'created_at': datetime.utcnow() - timedelta(days=1)
++            },
++            {
++                'title': 'تحديث في النظام',
++                'body': 'تم تحديث نظام إدارة المدرسة بميزات جديدة',
++                'url': '#',
++                'created_at': datetime.utcnow() - timedelta(days=2)
++            }
++        ]
++        
++        # حذف الإشعارات القديمة للاختبار
++        AdminNotification.query.filter_by(recipient_user_id=admin_user.id).delete()
++        
++        # إضافة الإشعارات الجديدة
++        for notif_data in test_notifications:
++            notification = AdminNotification(
++                recipient_user_id=admin_user.id,
++                title=notif_data['title'],
++                body=notif_data['body'],
++                url=notif_data['url'],
++                is_read=False,
++                created_at=notif_data['created_at']
++            )
++            db.session.add(notification)
++        
++        # تحديد أول إشعارين كمقروءين
++        db.session.commit()
++        notifications = AdminNotification.query.filter_by(recipient_user_id=admin_user.id).limit(2).all()
++        for notif in notifications:
++            notif.is_read = True
++        
++        db.session.commit()
++        
++        total_count = AdminNotification.query.filter_by(recipient_user_id=admin_user.id).count()
++        unread_count = AdminNotification.query.filter_by(recipient_user_id=admin_user.id, is_read=False).count()
++        
++        print(f"Created {total_count} notifications for admin")
++        print(f"Unread notifications count: {unread_count}")
++        print("Test notifications created successfully!")
++
++if __name__ == '__main__':
++    create_test_notifications()
+diff --git a/setup_notification_system.py b/setup_notification_system.py
+new file mode 100644
+index 0000000..02babf3
+--- /dev/null
++++ b/setup_notification_system.py
+@@ -0,0 +1,93 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++
++import sys
++import os
++sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++
++from app import create_app, db
++from app.models.notification_type import NotificationType
++from app.models.notification_setting import NotificationSetting
++from app.models.user import User
++
++def setup_notification_system():
++    app = create_app()
++    
++    with app.app_context():
++        print("Setting up advanced notification system...")
++        
++        # Create notification types if they don't exist
++        notification_types_data = [
++            # Admin notifications - High Priority
++            {'name': 'new_student', 'name_ar': 'طالب جديد', 'description': 'New student registered', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-user-plus'},
++            {'name': 'new_teacher', 'name_ar': 'معلم جديد', 'description': 'New teacher added', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-chalkboard-teacher'},
++            {'name': 'urgent_message', 'name_ar': 'رسالة عاجلة', 'description': 'Urgent message from teacher', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-exclamation-triangle'},
++            {'name': 'system_error', 'name_ar': 'خطأ في النظام', 'description': 'System error occurred', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-bug'},
++            {'name': 'teacher_absent', 'name_ar': 'غياب معلم', 'description': 'Teacher absent without notice', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-user-times'},
++            
++            # Admin notifications - Medium Priority
++            {'name': 'new_grades', 'name_ar': 'درجات جديدة', 'description': 'New grades uploaded', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-chart-line'},
++            {'name': 'attendance_report', 'name_ar': 'تقرير حضور', 'description': 'Daily attendance report ready', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-clipboard-list'},
++            {'name': 'leave_request', 'name_ar': 'طلب إجازة', 'description': 'Teacher leave request', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-calendar-times'},
++            {'name': 'timetable_update', 'name_ar': 'تحديث جدول', 'description': 'Timetable updated', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-calendar-alt'},
++            {'name': 'new_expense', 'name_ar': 'مصروف جديد', 'description': 'New expense added', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-money-bill-wave'},
++            
++            # Admin notifications - Low Priority
++            {'name': 'weekly_report', 'name_ar': 'تقرير أسبوعي', 'description': 'Weekly attendance report', 'priority': 'low', 'color': '#28a745', 'icon': 'fas fa-chart-bar'},
++            {'name': 'monthly_report', 'name_ar': 'تقرير شهري', 'description': 'Monthly financial report', 'priority': 'low', 'color': '#28a745', 'icon': 'fas fa-file-invoice-dollar'},
++            {'name': 'backup_created', 'name_ar': 'نسخة احتياطية', 'description': 'Backup created successfully', 'priority': 'low', 'color': '#28a745', 'icon': 'fas fa-database'},
++            {'name': 'system_update', 'name_ar': 'تحديث النظام', 'description': 'System update available', 'priority': 'low', 'color': '#28a745', 'icon': 'fas fa-sync-alt'},
++            
++            # Teacher notifications - High Priority
++            {'name': 'admin_reply', 'name_ar': 'رد المدير', 'description': 'Admin replied to your message', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-reply'},
++            {'name': 'schedule_change', 'name_ar': 'تغيير الجدول', 'description': 'Your schedule has changed', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-calendar-check'},
++            {'name': 'urgent_notice', 'name_ar': 'إشعار عاجل', 'description': 'Urgent administrative notice', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-bullhorn'},
++            {'name': 'meeting_reminder', 'name_ar': 'تذكير اجتماع', 'description': 'Meeting reminder', 'priority': 'high', 'color': '#dc3545', 'icon': 'fas fa-users'},
++            
++            # Teacher notifications - Medium Priority
++            {'name': 'attendance_reminder', 'name_ar': 'تذكير حضور', 'description': 'Reminder to record attendance', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-clock'},
++            {'name': 'grades_reminder', 'name_ar': 'تذكير درجات', 'description': 'Reminder to upload grades', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-graduation-cap'},
++            {'name': 'new_salary', 'name_ar': 'راتب جديد', 'description': 'New salary added', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-money-check-alt'},
++            {'name': 'new_bonus', 'name_ar': 'مكافأة جديدة', 'description': 'New bonus added', 'priority': 'medium', 'color': '#ffc107', 'icon': 'fas fa-gift'},
++            
++            # Teacher notifications - Low Priority
++            {'name': 'monthly_attendance', 'name_ar': 'حضور شهري', 'description': 'Monthly attendance report', 'priority': 'low', 'color': '#28a745', 'icon': 'fas fa-calendar-check'},
++            {'name': 'profile_update', 'name_ar': 'تحديث الملف', 'description': 'Profile updated successfully', 'priority': 'low', 'color': '#28a745', 'icon': 'fas fa-user-edit'}
++        ]
++        
++        created_types = 0
++        for type_data in notification_types_data:
++            existing = NotificationType.query.filter_by(name=type_data['name']).first()
++            if not existing:
++                notification_type = NotificationType(**type_data)
++                db.session.add(notification_type)
++                created_types += 1
++        
++        db.session.commit()
++        print(f"Created {created_types} notification types")
++        
++        # Create default settings for all users
++        users = User.query.all()
++        settings_created = 0
++        
++        for user in users:
++            existing_settings = NotificationSetting.query.filter_by(user_id=user.id).count()
++            if existing_settings == 0:
++                NotificationSetting.create_default_settings(user.id)
++                settings_created += 1
++        
++        print(f"Created default settings for {settings_created} users")
++        
++        # Show statistics
++        total_types = NotificationType.query.count()
++        total_users = User.query.count()
++        total_settings = NotificationSetting.query.count()
++        
++        print(f"\nSystem Statistics:")
++        print(f"- Notification Types: {total_types}")
++        print(f"- Users: {total_users}")
++        print(f"- Notification Settings: {total_settings}")
++        print(f"\nAdvanced notification system setup completed successfully!")
++
++if __name__ == '__main__':
++    setup_notification_system()
+diff --git a/test_comprehensive_notifications.py b/test_comprehensive_notifications.py
+new file mode 100644
+index 0000000..49a1d58
+--- /dev/null
++++ b/test_comprehensive_notifications.py
+@@ -0,0 +1,397 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""
++اختبار شامل لنظام الإشعارات المتقدم
++يختبر جميع وظائف النظام: الإنشاء، الإرسال، القراءة، والحذف
++"""
++
++import sys
++import os
++import io
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++
++# Fix Unicode encoding issues
++sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
++
++from app import create_app, db
++from app.models.user import User
++from app.models.notification import Notification
++from app.models.notification_type import NotificationType
++from app.models.notification_setting import NotificationSetting
++from app.services.notification_service import NotificationService, NotificationTriggers
++from datetime import datetime, timedelta
++import json
++
++def test_notification_system():
++    """اختبار شامل لنظام الإشعارات"""
++    app = create_app()
++    
++    with app.app_context():
++        print("=" * 60)
++        print("🔔 اختبار نظام الإشعارات الشامل")
++        print("=" * 60)
++        
++        # 1. اختبار إنشاء الإشعارات الأساسية
++        print("\n📝 1. اختبار إنشاء الإشعارات...")
++        test_basic_notifications()
++        
++        # 2. اختبار المشغلات التلقائية
++        print("\n🚀 2. اختبار المشغلات التلقائية...")
++        test_notification_triggers()
++        
++        # 3. اختبار إعدادات المستخدم
++        print("\n⚙️ 3. اختبار إعدادات الإشعارات...")
++        test_notification_settings()
++        
++        # 4. اختبار العمليات المجمعة
++        print("\n📊 4. اختبار العمليات المجمعة...")
++        test_bulk_operations()
++        
++        # 5. اختبار الفلترة والبحث
++        print("\n🔍 5. اختبار الفلترة والبحث...")
++        test_filtering_and_search()
++        
++        # 6. اختبار الأداء
++        print("\n⚡ 6. اختبار الأداء...")
++        test_performance()
++        
++        # 7. إحصائيات النظام
++        print("\n📈 7. إحصائيات النظام...")
++        show_system_stats()
++        
++        print("\n" + "=" * 60)
++        print("✅ اكتمل اختبار نظام الإشعارات بنجاح!")
++        print("=" * 60)
++
++def test_basic_notifications():
++    """اختبار إنشاء الإشعارات الأساسية"""
++    try:
++        # جلب مستخدم إداري للاختبار
++        admin_user = User.query.filter_by(role='admin').first()
++        if not admin_user:
++            print("❌ لم يتم العثور على مستخدم إداري للاختبار")
++            return
++        
++        # إنشاء إشعار عادي
++        service = NotificationService()
++        notification = service.create_notification(
++            type_name='student_added',
++            title='اختبار إشعار جديد',
++            body='هذا إشعار تجريبي لاختبار النظام',
++            recipient_user_id=admin_user.id,
++            priority='high',
++            url='/admin/students'
++        )
++        
++        if notification:
++            print(f"✅ تم إنشاء إشعار جديد: {notification.title}")
++            print(f"   - المستلم: {admin_user.username}")
++            print(f"   - الأولوية: {notification.priority}")
++            print(f"   - الحالة: {'مقروء' if notification.is_read else 'غير مقروء'}")
++        else:
++            print("❌ فشل في إنشاء الإشعار")
++            
++    except Exception as e:
++        print(f"❌ خطأ في اختبار الإشعارات الأساسية: {str(e)}")
++
++def test_notification_triggers():
++    """اختبار المشغلات التلقائية للإشعارات"""
++    try:
++        admin_user = User.query.filter_by(role='admin').first()
++        if not admin_user:
++            return
++        
++        print("   🎯 اختبار مشغل إضافة طالب...")
++        NotificationTriggers.student_added("أحمد محمد", admin_user.id)
++        
++        print("   🎯 اختبار مشغل إضافة معلم...")
++        NotificationTriggers.teacher_added("فاطمة أحمد", admin_user.id)
++        
++        print("   🎯 اختبار مشغل رد المدير...")
++        teacher_user = User.query.filter_by(role='teacher').first()
++        if teacher_user:
++            NotificationTriggers.admin_reply("محمد علي", admin_user.id, teacher_user.id)
++        
++        print("   🎯 اختبار مشغل تسجيل الحضور...")
++        NotificationTriggers.attendance_recorded("الرياضيات", "الصف الأول", admin_user.id)
++        
++        # عد الإشعارات المنشأة
++        recent_notifications = Notification.query.filter(
++            Notification.created_at >= datetime.utcnow() - timedelta(minutes=5)
++        ).count()
++        
++        print(f"✅ تم إنشاء {recent_notifications} إشعار من المشغلات التلقائية")
++        
++    except Exception as e:
++        print(f"❌ خطأ في اختبار المشغلات: {str(e)}")
++
++def test_notification_settings():
++    """اختبار إعدادات الإشعارات"""
++    try:
++        admin_user = User.query.filter_by(role='admin').first()
++        if not admin_user:
++            return
++        
++        # جلب إعدادات المستخدم
++        settings = NotificationSetting.get_user_settings(admin_user.id)
++        print(f"   📋 عدد إعدادات الإشعارات: {len(settings)}")
++        
++        # اختبار تحديث الإعدادات
++        if settings:
++            setting = settings[0]
++            original_enabled = setting.enabled
++            
++            # تغيير الحالة
++            NotificationSetting.update_setting(
++                admin_user.id, 
++                setting.notification_type_id, 
++                not original_enabled
++            )
++            
++            # التحقق من التحديث
++            updated_setting = NotificationSetting.query.filter_by(
++                user_id=admin_user.id,
++                notification_type_id=setting.notification_type_id
++            ).first()
++            
++            if updated_setting and updated_setting.enabled != original_enabled:
++                print("✅ تم تحديث إعدادات الإشعارات بنجاح")
++                
++                # إعادة الحالة الأصلية
++                NotificationSetting.update_setting(
++                    admin_user.id, 
++                    setting.notification_type_id, 
++                    original_enabled
++                )
++            else:
++                print("❌ فشل في تحديث إعدادات الإشعارات")
++                
++    except Exception as e:
++        print(f"❌ خطأ في اختبار الإعدادات: {str(e)}")
++
++def test_bulk_operations():
++    """اختبار العمليات المجمعة"""
++    try:
++        admin_user = User.query.filter_by(role='admin').first()
++        if not admin_user:
++            return
++        
++        # إنشاء عدة إشعارات للاختبار
++        service = NotificationService()
++        test_notifications = []
++        
++        for i in range(5):
++            notification = service.create_notification(
++                type_name='student_added',
++                title=f'إشعار اختبار مجمع {i+1}',
++                body=f'هذا إشعار تجريبي رقم {i+1} للاختبار المجمع',
++                recipient_user_id=admin_user.id,
++                priority='medium'
++            )
++            if notification:
++                test_notifications.append(notification)
++        
++        print(f"   📦 تم إنشاء {len(test_notifications)} إشعار للاختبار المجمع")
++        
++        # اختبار تحديد الكل كمقروء
++        if test_notifications:
++            notification_ids = [n.id for n in test_notifications]
++            
++            # تحديد كمقروء
++            for notification in test_notifications:
++                notification.mark_as_read()
++            db.session.commit()
++            
++            # التحقق
++            read_count = Notification.query.filter(
++                Notification.id.in_(notification_ids),
++                Notification.is_read == True
++            ).count()
++            
++            print(f"✅ تم تحديد {read_count} إشعار كمقروء")
++            
++            # حذف الإشعارات التجريبية
++            for notification in test_notifications:
++                db.session.delete(notification)
++            db.session.commit()
++            
++            print("✅ تم حذف الإشعارات التجريبية")
++            
++    except Exception as e:
++        print(f"❌ خطأ في اختبار العمليات المجمعة: {str(e)}")
++
++def test_filtering_and_search():
++    """اختبار الفلترة والبحث"""
++    try:
++        admin_user = User.query.filter_by(role='admin').first()
++        if not admin_user:
++            return
++        
++        # اختبار فلترة الإشعارات غير المقروءة
++        unread_count = Notification.get_unread_count(admin_user.id)
++        print(f"   📬 عدد الإشعارات غير المقروءة: {unread_count}")
++        
++        # اختبار فلترة حسب الأولوية
++        high_priority = Notification.query.filter_by(
++            recipient_user_id=admin_user.id,
++            priority='high'
++        ).count()
++        
++        medium_priority = Notification.query.filter_by(
++            recipient_user_id=admin_user.id,
++            priority='medium'
++        ).count()
++        
++        low_priority = Notification.query.filter_by(
++            recipient_user_id=admin_user.id,
++            priority='low'
++        ).count()
++        
++        print(f"   🔴 إشعارات عالية الأولوية: {high_priority}")
++        print(f"   🟡 إشعارات متوسطة الأولوية: {medium_priority}")
++        print(f"   🟢 إشعارات منخفضة الأولوية: {low_priority}")
++        
++        # اختبار فلترة حسب التاريخ
++        today = datetime.utcnow().date()
++        today_notifications = Notification.query.filter(
++            Notification.recipient_user_id == admin_user.id,
++            db.func.date(Notification.created_at) == today
++        ).count()
++        
++        print(f"   📅 إشعارات اليوم: {today_notifications}")
++        
++        print("✅ اكتمل اختبار الفلترة والبحث")
++        
++    except Exception as e:
++        print(f"❌ خطأ في اختبار الفلترة: {str(e)}")
++
++def test_performance():
++    """اختبار الأداء"""
++    try:
++        import time
++        
++        admin_user = User.query.filter_by(role='admin').first()
++        if not admin_user:
++            return
++        
++        # اختبار سرعة إنشاء الإشعارات
++        start_time = time.time()
++        service = NotificationService()
++        
++        for i in range(10):
++            service.create_notification(
++                type_name='student_added',
++                title=f'اختبار أداء {i+1}',
++                body='إشعار لاختبار الأداء',
++                recipient_user_id=admin_user.id,
++                priority='low'
++            )
++        
++        creation_time = time.time() - start_time
++        print(f"   ⚡ وقت إنشاء 10 إشعارات: {creation_time:.3f} ثانية")
++        
++        # اختبار سرعة الاستعلام
++        start_time = time.time()
++        notifications = Notification.get_user_notifications(admin_user.id, limit=50)
++        query_time = time.time() - start_time
++        
++        print(f"   ⚡ وقت استعلام 50 إشعار: {query_time:.3f} ثانية")
++        print(f"   📊 عدد الإشعارات المسترجعة: {len(notifications)}")
++        
++        # تنظيف إشعارات الاختبار
++        test_notifications = Notification.query.filter(
++            Notification.recipient_user_id == admin_user.id,
++            Notification.title.like('اختبار أداء%')
++        ).all()
++        
++        for notification in test_notifications:
++            db.session.delete(notification)
++        db.session.commit()
++        
++        print("✅ اكتمل اختبار الأداء وتم تنظيف البيانات")
++        
++    except Exception as e:
++        print(f"❌ خطأ في اختبار الأداء: {str(e)}")
++
++def show_system_stats():
++    """عرض إحصائيات النظام"""
++    try:
++        # إحصائيات عامة
++        total_notifications = Notification.query.count()
++        total_types = NotificationType.query.count()
++        total_settings = NotificationSetting.query.count()
++        
++        print(f"   📊 إجمالي الإشعارات: {total_notifications}")
++        print(f"   📋 أنواع الإشعارات: {total_types}")
++        print(f"   ⚙️ إعدادات المستخدمين: {total_settings}")
++        
++        # إحصائيات حسب الأولوية
++        high_count = Notification.query.filter_by(priority='high').count()
++        medium_count = Notification.query.filter_by(priority='medium').count()
++        low_count = Notification.query.filter_by(priority='low').count()
++        
++        print(f"   🔴 عالية الأولوية: {high_count}")
++        print(f"   🟡 متوسطة الأولوية: {medium_count}")
++        print(f"   🟢 منخفضة الأولوية: {low_count}")
++        
++        # إحصائيات حسب الحالة
++        read_count = Notification.query.filter_by(is_read=True).count()
++        unread_count = Notification.query.filter_by(is_read=False).count()
++        
++        print(f"   ✅ مقروءة: {read_count}")
++        print(f"   📬 غير مقروءة: {unread_count}")
++        
++        # أحدث الإشعارات
++        recent_notifications = Notification.query.order_by(
++            Notification.created_at.desc()
++        ).limit(5).all()
++        
++        print(f"\n   📝 آخر 5 إشعارات:")
++        for i, notification in enumerate(recent_notifications, 1):
++            print(f"      {i}. {notification.title[:50]}...")
++            print(f"         الأولوية: {notification.priority} | "
++                  f"الحالة: {'مقروء' if notification.is_read else 'غير مقروء'}")
++        
++        # أنواع الإشعارات الأكثر استخداماً
++        print(f"\n   📈 أنواع الإشعارات الأكثر استخداماً:")
++        type_stats = db.session.query(
++            NotificationType.name,
++            db.func.count(Notification.id).label('count')
++        ).join(Notification).group_by(NotificationType.name).order_by(
++            db.func.count(Notification.id).desc()
++        ).limit(5).all()
++        
++        for i, (type_name, count) in enumerate(type_stats, 1):
++            print(f"      {i}. {type_name}: {count} إشعار")
++        
++        print("✅ تم عرض إحصائيات النظام")
++        
++    except Exception as e:
++        print(f"❌ خطأ في عرض الإحصائيات: {str(e)}")
++
++def cleanup_test_data():
++    """تنظيف البيانات التجريبية"""
++    try:
++        # حذف الإشعارات التجريبية
++        test_notifications = Notification.query.filter(
++            Notification.title.like('%اختبار%')
++        ).all()
++        
++        for notification in test_notifications:
++            db.session.delete(notification)
++        
++        db.session.commit()
++        print(f"🧹 تم حذف {len(test_notifications)} إشعار تجريبي")
++        
++    except Exception as e:
++        print(f"❌ خطأ في تنظيف البيانات: {str(e)}")
++
++if __name__ == '__main__':
++    try:
++        test_notification_system()
++    except KeyboardInterrupt:
++        print("\n\n⚠️ تم إيقاف الاختبار بواسطة المستخدم")
++    except Exception as e:
++        print(f"\n\n❌ خطأ عام في الاختبار: {str(e)}")
++    finally:
++        print("\n🔚 انتهى اختبار نظام الإشعارات")

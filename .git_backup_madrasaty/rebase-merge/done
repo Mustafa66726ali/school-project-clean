@@ -1,0 +1,1 @@
+pick 763601a82ce674613b1f334347464b7e5c3f2df8 # Fix: notifications API response and database connection\n- Add success flag to notifications API\n- Fix SSL configuration for PostgreSQL only\n- Add notification models and services

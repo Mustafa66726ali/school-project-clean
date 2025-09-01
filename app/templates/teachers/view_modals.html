@@ -1,0 +1,390 @@
+<!-- Modals for Teacher View Page -->
+
+<!-- صرف مرتب Modal -->
+<div class="modal fade" id="salaryPaymentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">صرف مرتب للمدرس: {{ teacher.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="salaryPaymentForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="salaryAmount" class="form-label">المبلغ (ألف ج.س)</label>
+                        <input type="number" class="form-control" id="salaryAmount" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="salaryDescription" class="form-label">الوصف</label>
+                        <textarea class="form-control" id="salaryDescription" rows="3" placeholder="مرتب شهر..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success">صرف المرتب</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- إضافة مرتب Modal -->
+<div class="modal fade" id="addSalaryModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">إضافة مرتب للمدرس: {{ teacher.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addSalaryForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="addSalaryAmount" class="form-label">المبلغ (ألف ج.س)</label>
+                        <input type="number" class="form-control" id="addSalaryAmount" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="addSalaryDescription" class="form-label">الوصف</label>
+                        <textarea class="form-control" id="addSalaryDescription" rows="3" placeholder="إضافة مرتب..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">إضافة المرتب</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- دفع حافز Modal -->
+<div class="modal fade" id="bonusPaymentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">دفع حافز للمدرس: {{ teacher.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="bonusPaymentForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="bonusAmount" class="form-label">مبلغ الحافز (ألف ج.س)</label>
+                        <input type="number" class="form-control" id="bonusAmount" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="bonusDescription" class="form-label">سبب الحافز</label>
+                        <textarea class="form-control" id="bonusDescription" rows="3" placeholder="حافز تميز، حافز إضافي..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success">دفع الحافز</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- عرض الحوافز Modal -->
+<div class="modal fade" id="viewBonusesModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">حوافز المدرس: {{ teacher.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="bonusesContent">
+                    <!-- سيتم تحميل المحتوى هنا -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- عرض المصروفات Modal -->
+<div class="modal fade" id="viewPaymentsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">مصروفات المدرس: {{ teacher.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="paymentsContent">
+                    <!-- سيتم تحميل المحتوى هنا -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- سلفية Modal -->
+<div class="modal fade" id="advanceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">سلفية للمدرس: {{ teacher.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="advanceForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="advanceAmount" class="form-label">مبلغ السلفية (ألف ج.س)</label>
+                        <input type="number" class="form-control" id="advanceAmount" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="advanceDescription" class="form-label">سبب السلفية</label>
+                        <textarea class="form-control" id="advanceDescription" rows="3" placeholder="سبب طلب السلفية..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-warning">إعطاء السلفية</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- عرض السلفيات Modal -->
+<div class="modal fade" id="viewAdvancesModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">سلفيات المدرس: {{ teacher.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="advancesContent">
+                    <!-- سيتم تحميل المحتوى هنا -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// JavaScript functions for handling modals and AJAX requests
+function getTeacherId() {
+    const el = document.getElementById('teacherId');
+    return el ? el.value : '';
+}
+
+// تنسيق الأرقام مثل القالب الخلفي (بدون كسور) مع اللاحقة "ألف ج.س"
+function formatAmount(amount) {
+    try {
+        const v = Math.round(Number(amount) || 0);
+        return v.toLocaleString('en-US');
+    } catch (_) {
+        return '0';
+    }
+}
+
+// صرف مرتب
+document.getElementById('salaryPaymentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const amount = document.getElementById('salaryAmount').value;
+    const description = document.getElementById('salaryDescription').value;
+    
+    fetch(`/teachers/pay_salary/${getTeacherId()}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            amount: parseFloat(amount),
+            notes: description
+        })
+    })
+    .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, data };
+    })
+    .then(({ ok, data }) => {
+        if (ok && data.success) {
+            alert('تم صرف المرتب بنجاح');
+            location.reload();
+        } else {
+            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('حدث خطأ في الاتصال');
+    });
+});
+
+// إضافة مرتب
+function showAddSalaryModal() {
+    const modal = new bootstrap.Modal(document.getElementById('addSalaryModal'));
+    modal.show();
+}
+
+document.getElementById('addSalaryForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const amount = document.getElementById('addSalaryAmount').value;
+    const description = document.getElementById('addSalaryDescription').value;
+    
+    fetch(`/teachers/add_salary/${getTeacherId()}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            amount: parseFloat(amount),
+            description: description
+        })
+    })
+    .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, data };
+    })
+    .then(({ ok, data }) => {
+        if (ok && data.success) {
+            alert('تم إضافة المرتب بنجاح');
+            location.reload();
+        } else {
+            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('حدث خطأ في الاتصال');
+    });
+});
+
+// دفع حافز
+document.getElementById('bonusPaymentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const amount = document.getElementById('bonusAmount').value;
+    const description = document.getElementById('bonusDescription').value;
+    
+    fetch(`/teachers/add_bonus/${getTeacherId()}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            amount: parseFloat(amount),
+            reason: description,
+            notes: ''
+        })
+    })
+    .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, data };
+    })
+    .then(({ ok, data }) => {
+        if (ok && data.success) {
+            // تحديث الرصيد المتاح وإجمالي الحوافز فوراً
+            const balanceEl = document.getElementById('currentBalance');
+            const bonusesEl = document.getElementById('totalBonusesValue');
+            if (balanceEl && typeof data.available_after_advances !== 'undefined') {
+                balanceEl.textContent = `${formatAmount(data.available_after_advances)} ألف ج.س`;
+            }
+            if (bonusesEl && typeof data.total_bonuses !== 'undefined') {
+                bonusesEl.textContent = `${formatAmount(data.total_bonuses)} ألف ج.س`;
+            }
+
+            // إغلاق المودال وتنظيف الحقول
+            try {
+                const modalEl = document.getElementById('bonusPaymentModal');
+                const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                modal.hide();
+            } catch (_) {}
+            document.getElementById('bonusPaymentForm').reset();
+
+            // تنبيه نجاح مختصر
+            alert(data.message || 'تم دفع الحافز بنجاح');
+        } else {
+            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('حدث خطأ في الاتصال');
+    });
+});
+
+// سلفية
+document.getElementById('advanceForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const amount = document.getElementById('advanceAmount').value;
+    const description = document.getElementById('advanceDescription').value;
+    
+    fetch(`/teachers/give_advance/${getTeacherId()}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            amount: parseFloat(amount),
+            notes: description
+        })
+    })
+    .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, data };
+    })
+    .then(({ ok, data }) => {
+        if (ok && data.success) {
+            alert('تم إعطاء السلفية بنجاح');
+            location.reload();
+        } else {
+            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('حدث خطأ في الاتصال');
+    });
+});
+
+// عرض الحوافز
+document.getElementById('viewBonusesModal').addEventListener('show.bs.modal', function() {
+    fetch(`/teacher/${getTeacherId()}/bonuses`)
+        .then(response => response.text())
+        .then(html => {
+            document.getElementById('bonusesContent').innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('bonusesContent').innerHTML = '<p class="text-danger">حدث خطأ في تحميل البيانات</p>';
+        });
+});
+
+// عرض المصروفات
+document.getElementById('viewPaymentsModal').addEventListener('show.bs.modal', function() {
+    fetch(`/teacher/${getTeacherId()}/payments`)
+        .then(response => response.text())
+        .then(html => {
+            document.getElementById('paymentsContent').innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('paymentsContent').innerHTML = '<p class="text-danger">حدث خطأ في تحميل البيانات</p>';
+        });
+});
+
+// عرض السلفيات
+document.getElementById('viewAdvancesModal').addEventListener('show.bs.modal', function() {
+    fetch(`/teacher/${getTeacherId()}/advances`)
+        .then(response => response.text())
+        .then(html => {
+            document.getElementById('advancesContent').innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('advancesContent').innerHTML = '<p class="text-danger">حدث خطأ في تحميل البيانات</p>';
+        });
+});
+</script>

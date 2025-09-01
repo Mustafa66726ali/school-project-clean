@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة المدرسين - نظام إدارة المدرسة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #667eea 100%);
+            margin: 0;
+            padding: 0;
+            direction: rtl;
+            min-height: 100vh;
+        }
+        
+        /* الشريط العلوي */
+        .top-bar {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.9));
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .page-title {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            color: #2c3e50;
+            font-size: 24px;
+            font-weight: 700;
+        }
+        
+        .page-title i {
+            color: #3498db;
+            font-size: 28px;
+        }
+        
+        .top-actions {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .btn-add {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .btn-add:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(46, 204, 113, 0.4);
+        }
+        
+        .btn-back {
+            background: rgba(52, 152, 219, 0.1);
+            color: #3498db;
+            border: 2px solid #3498db;
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-back:hover {
+            background: #3498db;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(52, 152, 219, 0.4);
+        }
+        
+        /* المحتوى الرئيسي */
+        .main-container {
+            padding: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        /* بطاقة البحث والتصفية */
+        .filter-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+        }
+        
+        .filter-card h3 {
+            color: #2c3e50;
+            font-size: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .filter-card h3 i {
+            color: #3498db;
+        }
+        
+        .filter-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            align-items: end;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .form-group label {
+            color: #555;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .form-control {
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+            font-family: 'Cairo', Arial, sans-serif;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+        
+        .btn-filter {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .btn-filter:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(52, 152, 219, 0.4);
+        }
+        
+        /* جدول المدرسين */
+        .teachers-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .teachers-card h3 {
+            color: #2c3e50;
+            font-size: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .teachers-card h3 i {
+            color: #e74c3c;
+        }
+        
+        .table-responsive {
+            overflow-x: auto;
+            border-radius: 10px;
+        }
+        
+        .teachers-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        
+        .teachers-table thead {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+        }
+        
+        .teachers-table th {
+            padding: 15px;
+            text-align: right;
+            font-weight: 600;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        
+        .teachers-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+        
+        .teachers-table tbody tr {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .teachers-table tbody tr:hover {
+            background: #f8f9fa;
+            transform: translateX(-5px);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .teacher-name {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .badge-danger {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .badge-primary {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .badge-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn-action {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+        
+        .btn-view {
+            background: rgba(52, 152, 219, 0.1);
+            color: #3498db;
+        }
+        
+        .btn-view:hover {
+            background: #3498db;
+            color: white;
+            transform: translateY(-2px);
+        }
+        
+        .btn-edit {
+            background: rgba(241, 196, 15, 0.1);
+            color: #f39c12;
+        }
+        
+        .btn-edit:hover {
+            background: #f39c12;
+            color: white;
+            transform: translateY(-2px);
+        }
+        
+        .btn-delete {
+            background: rgba(231, 76, 60, 0.1);
+            color: #e74c3c;
+        }
+        
+        .btn-delete:hover {
+            background: #e74c3c;
+            color: white;
+            transform: translateY(-2px);
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #95a5a6;
+            font-size: 18px;
+        }
+        
+        .no-data i {
+            font-size: 48px;
+            margin-bottom: 15px;
+            display: block;
+        }
+        
+        /* تأثيرات الحركة */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .filter-card, .teachers-card {
+            animation: fadeIn 0.5s ease;
+        }
+        
+        /* الاستجابة للشاشات الصغيرة */
+        @media (max-width: 768px) {
+            .top-bar {
+                flex-direction: column;
+                gap: 15px;
+                padding: 15px;
+            }
+            
+            .filter-form {
+                grid-template-columns: 1fr;
+            }
+            
+            .table-responsive {
+                border-radius: 0;
+            }
+            
+            .teachers-table {
+                font-size: 12px;
+            }
+            
+            .teachers-table th,
+            .teachers-table td {
+                padding: 8px;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- الشريط العلوي -->
+    <div class="top-bar">
+        <div class="page-title">
+            <i class="fas fa-chalkboard-teacher"></i>
+            <span>إدارة المدرسين</span>
+        </div>
+        <div class="top-actions">
+            <a href="/admin/dashboard" class="btn-back">
+                <i class="fas fa-arrow-right"></i>
+                العودة للوحة التحكم
+            </a>
+            <a href="{{ url_for('teacher.add') }}" class="btn-add">
+                <i class="fas fa-plus"></i>
+                إضافة مدرس جديد
+            </a>
+        </div>
+    </div>
+    
+    <!-- المحتوى الرئيسي -->
+    <div class="main-container">
+        <!-- بطاقة البحث والتصفية -->
+        <div class="filter-card">
+            <h3>
+                <i class="fas fa-search"></i>
+                البحث والتصفية
+            </h3>
+            <form method="get" action="{{ url_for('teacher.index') }}" class="filter-form">
+                <div class="form-group">
+                    <label for="search">البحث بالاسم أو الرقم</label>
+                    <input type="text" class="form-control" id="search" name="search" 
+                           value="{{ search }}" placeholder="ابحث عن مدرس...">
+                </div>
+                <div class="form-group">
+                    <label for="degree">الدرجة العلمية</label>
+                    <select class="form-control" id="degree" name="degree">
+                        <option value="">جميع الدرجات</option>
+                        <option value="بكالوريوس" {% if degree_filter == 'بكالوريوس' %}selected{% endif %}>بكالوريوس</option>
+                        <option value="ماجستير" {% if degree_filter == 'ماجستير' %}selected{% endif %}>ماجستير</option>
+                        <option value="دكتوراه" {% if degree_filter == 'دكتوراه' %}selected{% endif %}>دكتوراه</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="contract">نوع العقد</label>
+                    <select class="form-control" id="contract" name="contract">
+                        <option value="">جميع العقود</option>
+                        <option value="دائم" {% if contract_filter == 'دائم' %}selected{% endif %}>دائم</option>
+                        <option value="مؤقت" {% if contract_filter == 'مؤقت' %}selected{% endif %}>مؤقت</option>
+                        <option value="جزئي" {% if contract_filter == 'جزئي' %}selected{% endif %}>جزئي</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-filter">
+                    <i class="fas fa-filter"></i>
+                    تطبيق التصفية
+                </button>
+            </form>
+        </div>
+        
+        <!-- جدول المدرسين -->
+        <div class="teachers-card">
+            <h3>
+                <i class="fas fa-list"></i>
+                قائمة المدرسين
+            </h3>
+            <div class="table-responsive">
+                <table class="teachers-table">
+                    <thead>
+                        <tr>
+                            <th>الرقم</th>
+                            <th>اسم المدرس</th>
+                            <th>الدرجة العلمية</th>
+                            <th>نوع العقد</th>
+                            <th>المرتب الشهري</th>
+                            <th>رقم الجوال</th>
+                            <th>الحالة</th>
+                            <th>الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for teacher in teachers %}
+                        <tr onclick="viewTeacher({{ teacher.id }})">
+                            <td>{{ teacher.number if teacher.number else teacher.teacher_number }}</td>
+                            <td class="teacher-name">{{ teacher.name if teacher.name else teacher.full_name }}</td>
+                            <td>
+                                {% if teacher.academic_degree == 'دكتوراه' %}
+                                    <span class="badge badge-primary">{{ teacher.academic_degree }}</span>
+                                {% elif teacher.academic_degree == 'ماجستير' %}
+                                    <span class="badge badge-warning">{{ teacher.academic_degree }}</span>
+                                {% else %}
+                                    <span class="badge badge-success">{{ teacher.academic_degree }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ teacher.contract_type }}</td>
+                            <td>{{ '{:,.0f}'.format(teacher.monthly_salary) if teacher.monthly_salary else '-' }} ج.م</td>
+                            <td>{{ teacher.phone if teacher.phone else '-' }}</td>
+                            <td>
+                                {% if teacher.is_active if teacher.is_active is defined else True %}
+                                    <span class="badge badge-success">نشط</span>
+                                {% else %}
+                                    <span class="badge badge-danger">غير نشط</span>
+                                {% endif %}
+                            </td>
+                            <td onclick="event.stopPropagation();">
+                                <div class="action-buttons">
+                                    <button onclick="viewTeacher({{ teacher.id }})" class="btn-action btn-view" title="عرض">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button onclick="editTeacher({{ teacher.id }})" class="btn-action btn-edit" title="تعديل">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button onclick="deleteTeacher({{ teacher.id }}, '{{ teacher.name if teacher.name else teacher.full_name }}')" 
+                                            class="btn-action btn-delete" title="حذف">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8">
+                                <div class="no-data">
+                                    <i class="fas fa-inbox"></i>
+                                    <p>لا توجد بيانات مدرسين حالياً</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function viewTeacher(id) {
+            window.location.href = `/teachers/view/${id}`;
+        }
+        
+        function editTeacher(id) {
+            window.location.href = `/teachers/edit/${id}`;
+        }
+        
+        function deleteTeacher(id, name) {
+            if (confirm(`هل أنت متأكد من حذف المدرس: ${name}؟\n\nهذا الإجراء لا يمكن التراجع عنه.`)) {
+                // إنشاء نموذج لإرسال طلب الحذف
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = `/teachers/delete/${id}`;
+                
+                // إضافة CSRF token إذا كان موجوداً
+                const csrfToken = document.querySelector('meta[name="csrf-token"]');
+                if (csrfToken) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'csrf_token';
+                    input.value = csrfToken.content;
+                    form.appendChild(input);
+                }
+                
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+    </script>
+</body>
+</html>

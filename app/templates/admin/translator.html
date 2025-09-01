@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المترجم الذكي | مدرستي الذكية</title>
+    <link rel="stylesheet" href="/static/subject_add.css">
+    <style>
+        body {
+            background: #f8f9fa;
+            font-family: 'Google Sans', 'Roboto', Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .translator-header {
+            background: #fff;
+            border-bottom: 1px solid #dadce0;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 1px 6px rgba(32,33,36,.28);
+        }
+        .translator-header .back-btn {
+            background: none;
+            border: none;
+            color: #5f6368;
+            font-size: clamp(18px, 3vw, 24px);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            transition: background-color 0.2s;
+        }
+        .translator-header .back-btn:hover {
+            background: #f1f3f4;
+        }
+        .language-selector {
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: flex-end;
+            animation: fadeInUp 0.6s ease 0.2s both;
+        }
+        .language-selector span {
+            font-weight: 600;
+            background: rgba(102, 126, 234, 0.1);
+            padding: 8px 16px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .translator-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .translator-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ff6b6b, #4ecdc4, #45b7d1, #96ceb4, #feca57);
+            animation: shimmer 3s ease-in-out infinite;
+        }
+        
+        @keyframes shimmer {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .language-cards {
+            display: flex;
+            gap: 20px;
+            padding: 20px 30px;
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .language-card {
+            flex: 1;
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(15px);
+            border-radius: 16px;
+            padding: 20px;
+            border: 2px solid rgba(255,255,255,0.2);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .language-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            border-radius: 16px 16px 0 0;
+        }
+        
+        .source-lang::before {
+            background: linear-gradient(90deg, #ff6b6b, #4ecdc4);
+        }
+        
+        .target-lang::before {
+            background: linear-gradient(90deg, #4ecdc4, #45b7d1);
+        }
+        
+        .language-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+            border-color: rgba(255,255,255,0.4);
+        }
+        
+        .lang-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .lang-icon {
+            font-size: clamp(18px, 3.5vw, 24px);
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+        }
+        
+        .lang-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        
+        .lang-select-modern {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            min-width: 150px;
+        }
+        
+        .lang-select-modern option {
+            background: #2c3e50;
+            color: white;
+            padding: 10px;
+        }
+        
+        .translate-section {
+            display: flex;
+            min-height: 450px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            position: relative;
+            gap: 10px;
+        }
+
+        /* شريط أدوات علوي عصري */
+        .panel-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px 0 16px;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            backdrop-filter: blur(8px);
+            background: linear-gradient(135deg, rgba(255,255,255,0.65), rgba(255,255,255,0.35));
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+        .gbtn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 14px; border-radius: 14px; border: 0; cursor: pointer;
+            background: rgba(255,255,255,0.25); color: #1f2937; font-weight: 700;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+            transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+        }
+        .gbtn:hover { transform: translateY(-1px); background: rgba(255,255,255,0.35); box-shadow: 0 10px 24px rgba(0,0,0,0.12); }
+        .gbtn.primary { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; box-shadow: 0 10px 24px rgba(102,126,234,.35); }
+        .gbtn.ghost { background: rgba(255,255,255,0.18); }
+        .panel-actions .spacer { flex: 1; }
+
+        /* عدادات النص */
+        .counters { display:flex; justify-content: space-between; align-items:center; gap:8px; margin-top:8px; color:#6b7280; font-size:12px; }
+        .badge { background: rgba(255,255,255,0.6); border:1px solid rgba(0,0,0,0.05); padding:4px 8px; border-radius:10px; }
+        
+
+        .output-section {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+            position: relative;
+            border-radius: 16px;
+            margin: 15px 15px 15px 0;
+            margin-bottom: 15px;
+        }
+        
+
+        .input-section {
+            flex: 1;
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+            position: relative;
+            border-radius: 16px;
+            margin: 15px 0 15px 15px;
+            border: 1px solid rgba(255,255,255,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+        
+
+        .input-textarea {
+            width: 100%;
+            height: 350px;
+            border: 2px solid rgba(102, 126, 234, 0.2);
+            outline: none;
+            font-size: 18px;
+            line-height: 1.6;
+            resize: none;
+            font-family: 'Google Sans', 'Roboto', Arial, sans-serif;
+            color: #2c3e50;
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            box-shadow: none;
+            box-sizing: border-box;
+        }
+        
+        .input-textarea:focus, .input-textarea:hover {
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1), 0 12px 35px rgba(0,0,0,0.15);
+            transform: translateY(-2px);
+        }
+        .input-textarea::placeholder {
+            color: #9aa0a6;
+        }
+        .action-buttons {
+            padding: 16px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .file-upload {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .file-input {
+            display: none;
+        }
+        .file-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 0;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 120px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+            position: relative;
+            overflow: hidden;
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .file-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.6s ease;
+        }
+        
+        .file-btn:hover::before {
+            left: 100%;
+        }
+        
+        .file-btn-icon {
+            font-size: clamp(16px, 3.5vw, 20px);
+            transition: transform 0.3s ease;
+        }
+        
+        .file-btn:hover .file-btn-icon {
+            transform: scale(1.2) rotate(5deg);
+        }
+        
+        .file-btn-text {
+            font-size: 12px;
+            font-weight: 600;
+            opacity: 0.9;
+        }
+        
+        .file-btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.5);
+            background: linear-gradient(135deg, #764ba2, #667eea);
+        }
+        
+        .file-btn:active {
+            transform: translateY(-1px) scale(0.98);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .file-upload {
+            position: relative;
+        }
+        
+        .file-upload.dragover .file-btn {
+            background: linear-gradient(135deg, #4ecdc4, #44a08d);
+            animation: dragPulse 1s infinite;
+        }
+        
+        @keyframes dragPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .file-upload.uploading .file-btn {
+            background: linear-gradient(135deg, #feca57, #ff9ff3);
+            animation: uploadSpin 1s linear infinite;
+        }
+        
+        @keyframes uploadSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        .translate-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 20px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-top: 10px;
+            align-self: center;
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .translate-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .translate-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.4);
+        }
+        
+        .translate-btn:hover::before {
+            left: 100%;
+        }
+        
+        .translate-btn:active {
+            transform: translateY(-1px);
+        }
+        .output-textarea {
+            width: 100%;
+            height: 350px;
+            padding: 20px 20px 32px 20px; /* إزاحة سفلية إضافية لتوفير مسافة تحت زر النسخ */
+            font-size: 18px;
+            line-height: 1.6;
+            color: #2c3e50;
+            text-shadow: 0 1px 2px rgba(76, 175, 80, 0.2);
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-y: auto;
+            border: 2px solid rgba(69, 183, 209, 0.2);
+            border-radius: 16px;
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(10px);
+            font-family: 'Google Sans', 'Roboto', Arial, sans-serif;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            box-sizing: border-box;
+        }
+        /* زر النسخ أسفل آخر سطر مترجم داخل الصندوق */
+        #translator-result { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+        #copy-translated-badge {
+            position: static;
+            display: none; /* يظهر فقط عند وجود نص */
+            width: 32px; height: 32px;
+            border-radius: 10px;
+            border: none; outline: none;
+            background: rgba(255,255,255,.85);
+            color: #555;
+            cursor: pointer;
+            align-items: center; justify-content: center;
+            transition: background-color .15s ease, color .15s ease;
+            margin: 6px 0 12px 12px;
+        }
+        #copy-translated-badge:hover { background: rgba(0,0,0,.06); color: #222; }
+        #copy-translated-badge[aria-pressed="true"] { color: #16a34a; }
+        #copy-translated-badge .icon { width: 20px; height: 20px; display: block; }
+        /* دعم عام للشارة لو وُجدت كفئة */
+        .copy-badge { display: inline-flex; align-items:center; justify-content:center; }
+        /* حاوية زر الصوت أسفل صندوق الترجمة وبالمركز */
+        .below-output-actions { margin-top: 4px; display: flex; justify-content: center; }
+        /* زر الصوت الرمادي أسفل البطاقة */
+        .speak-icon-btn {
+            background: transparent;
+            border: none;
+            color: #6b7280; /* رمادي */
+            font-size: 22px;
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color .15s ease, background-color .15s ease;
+        }
+        .speak-icon-btn:hover { color: #4b5563; background: rgba(0,0,0,0.04); }
+        
+        .output-textarea:hover {
+            border-color: #45b7d1;
+            box-shadow: 0 12px 35px rgba(0,0,0,0.15);
+            transform: translateY(-1px);
+        }
+        
+        /* تنسيق تظليل الكلمات أثناء القراءة */
+        .word-highlight-translated {
+            background: rgba(0, 200, 0, 0.3);
+            border-radius: 4px;
+            padding: 0 2px;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        
+        .word-highlight-source {
+            background: none !important;
+            color: inherit !important;
+            text-shadow: none !important;
+            padding: 0 2px;
+            transition: all 0.2s ease;
+        }
+        .translated-text {
+            font-family: 'Google Sans', 'Roboto', Arial, sans-serif;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+        .loading {
+            display: none;
+            color: #5f6368;
+            font-size: 14px;
+            padding: 8px 16px;
+        }
+        .speak-btn {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            background: none;
+            border: none;
+            color: #5f6368;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            transition: background-color 0.2s;
+        }
+        .speak-btn:hover {
+            background: #f1f3f4;
+        }
+        .audio-controls {
+            display: flex;
+            align-items: center;
+            gap: 25px;
+            padding: 25px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .audio-controls::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            animation: slide 3s infinite;
+        }
+        
+        @keyframes slide {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        .control-btn {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a52);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: clamp(44px, 9vw, 60px);
+            height: clamp(44px, 9vw, 60px);
+            font-size: clamp(16px, 5vw, 22px);
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.4);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .control-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(255,255,255,0.3);
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            transform: translate(-50%, -50%);
+        }
+        
+        .control-btn:hover {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 12px 35px rgba(255, 107, 107, 0.6);
+        }
+        
+        .control-btn:hover::before {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .speed-control label {
+            font-weight: 600;
+            color: white;
+            font-size: 14px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .speed-slider {
+            width: 120px;
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.2);
+            outline: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .speed-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #feca57, #ff9ff3);
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(254, 202, 87, 0.4);
+            transition: all 0.3s ease;
+        }
+        
+        .speed-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 6px 20px rgba(254, 202, 87, 0.6);
+        }
+        #speed-value {
+            font-weight: 700;
+            color: #feca57;
+            min-width: 35px;
+            text-align: center;
+            font-size: 16px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            background: rgba(255,255,255,0.1);
+            padding: 4px 8px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+        .voice-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .voice-control label {
+            font-weight: 600;
+            color: white;
+            font-size: 14px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .voice-selector {
+            padding: 12px 16px;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 12px;
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            color: white;
+            font-size: 14px;
+            min-width: 180px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .voice-selector:focus {
+            outline: none;
+            border-color: #feca57;
+            box-shadow: 0 0 0 3px rgba(254, 202, 87, 0.3);
+            background: rgba(255,255,255,0.15);
+        }
+        
+        .voice-selector option {
+            background: #2c3e50;
+            color: white;
+        }
+        
+        /* تظليل الكلمات أثناء القراءة */
+        .word-highlight-translated {
+            background: #4caf50 !important;
+            color: #fff !important;
+            border-radius: 6px !important;
+            box-shadow: 0 2px 12px rgba(76, 175, 80, 0.6) !important;
+            font-weight: bold !important;
+            padding: 2px 4px !important;
+            transition: all 0.2s ease !important;
+        }
+        
+        .word-highlight-source {
+            background: #ffeb3b !important;
+            color: #333 !important;
+            border-radius: 6px !important;
+            box-shadow: 0 2px 12px rgba(255, 235, 59, 0.6) !important;
+            font-weight: bold !important;
+            padding: 2px 4px !important;
+            transition: all 0.2s ease !important;
+        }
+        @media (max-width: 768px) {
+            .translate-section {
+                flex-direction: column;
+            }
+            .input-section {
+                border-left: none;
+                border-bottom: 1px solid #dadce0;
+                margin: 10px 0 10px 0;
+                padding: 12px;
+            }
+            .translator-container {
+                margin: 8px;
+                padding: 0 8px;
+            }
+            .panel-actions { flex-wrap: wrap; padding: 10px 12px 0; }
+            .gbtn { flex: 1 1 45%; justify-content: center; }
+            /* إخفاء عناصر الواجهة السفلية غير الضرورية في الموبايل */
+            .action-buttons .file-upload { display: none; }
+            .action-buttons .translate-btn { display: none; }
+            /* ضبط ارتفاع مناطق النص ليكون ديناميكيًا حسب الشاشة */
+            .input-textarea, .output-textarea { height: clamp(220px, 38vh, 60vh); }
+            /* إخفاء عناصر التحكم بالصوت والسرعة والإبقاء على زر التشغيل فقط */
+            .audio-controls { padding: 14px 16px; gap: 14px; }
+            .audio-controls .speed-control, .audio-controls .voice-control { display: none; }
+            /* تقليل الهوامش في قسم الإخراج */
+            .output-section { margin: 10px 0; padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="translator-header">
+        <button class="back-btn" onclick="history.back()" title="رجوع للخلف">
+            <span class="back-icon">←</span>
+            <span class="back-text">رجوع</span>
+        </button>
+        <div class="translator-title-container">
+            <div class="translate-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#1a73e8" width="100%" height="100%">
+                    <path d="M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/>
+                </svg>
+            </div>
+            <h1 class="translator-title">المترجم الذكي</h1>
+        </div>
+        <div class="header-actions">
+            <button class="theme-toggle" id="theme-toggle" title="تبديل السمة">
+                <span class="theme-icon">🌓</span>
+            </button>
+        </div>
+    </div>
+    <style>
+        @keyframes popInHeader {
+            0% { opacity: 0; transform: translateY(-40px) scale(0.9); }
+            80% { opacity: 1; transform: translateY(10px) scale(1.07); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes spinTrans {
+            0% { transform: rotate(-9deg) scale(1.03); }
+            100% { transform: rotate(13deg) scale(1.14); }
+        }
+        .translator-header {
+            background: #fff;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 1px 6px rgba(32,33,36,.28);
+            position: relative;
+            z-index: 10;
+        }
+        .translator-title-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .translate-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(26, 115, 232, 0.1);
+            border-radius: 50%;
+            width: clamp(36px, 7vw, 52px);
+            height: clamp(36px, 7vw, 52px);
+            animation: spinTrans 1.5s ease-in-out infinite alternate;
+        }
+        .translate-icon svg { width: 60%; height: 60%; }
+        .translator-title {
+            margin: 0;
+            font-size: clamp(16px, 4vw, 22px);
+            font-weight: 500;
+            color: #1a73e8;
+            background: linear-gradient(45deg, #1a73e8, #34a853);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradientShift 3s ease infinite;
+            background-size: 200% 200%;
+        }
+        .back-btn {
+            background: #f1f3f4;
+            border: none;
+            border-radius: 24px;
+            padding: 8px 16px 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-family: 'Google Sans', 'Roboto', Arial, sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            color: #5f6368;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 1px 2px rgba(60,64,67,0.1);
+        }
+        .back-btn:hover {
+            background: #e8f0fe;
+            color: #1a73e8;
+            transform: translateX(-2px);
+            box-shadow: 0 2px 8px rgba(26, 115, 232, 0.2);
+        }
+        .back-btn:active {
+            transform: translateX(0);
+        }
+        .back-icon {
+            font-size: clamp(14px, 2.5vw, 20px);
+            transition: transform 0.3s ease;
+        }
+        .back-btn:hover .back-icon {
+            transform: translateX(-2px);
+        }
+        .theme-toggle {
+            background: transparent;
+            border: none;
+            font-size: clamp(16px, 3.5vw, 22px);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: clamp(34px, 6vw, 44px);
+            height: clamp(34px, 6vw, 44px);
+        }
+        .theme-toggle:hover {
+            background: #f1f3f4;
+            transform: rotate(30deg);
+        }
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+    </style>
+    <div class="translator-container">
+        <div class="translator-main">
+            <div class="panel-actions">
+                <button class="gbtn primary" id="translate-btn-top" title="ترجمة فورية">⚡ ترجمة سريعة</button>
+            </div>
+            <div class="audio-controls">
+                <div class="speed-control">
+                    <label for="speed-range">السرعة:</label>
+                    <input type="range" id="speed-range" min="0.5" max="2" step="0.1" value="1" class="speed-slider">
+                    <span id="speed-value">1x</span>
+                </div>
+                <div class="voice-control">
+                    <label for="voice-select">الصوت:</label>
+                    <select id="voice-select" class="voice-selector">
+                        <option value="">تحديد الصوت...</option>
+                    </select>
+                </div>
+            </div>
+            <!-- بطاقات اللغة المحدثة -->
+            <div class="language-cards">
+                <div class="language-card source-lang">
+                    <div class="lang-header">
+                        <span class="lang-icon">🌍</span>
+                        <span id="detected-lang" class="lang-name">اكتشاف اللغة...</span>
+                    </div>
+                </div>
+                <div class="language-card target-lang">
+                    <div class="lang-header">
+                        <span class="lang-icon">🎯</span>
+                        <select id="target-lang" class="lang-select-modern">
+                            <option value="en">الإنجليزية</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="translate-section">
+                <div class="input-section">
+                    <div class="text-area">
+                        <textarea id="source-text" class="input-textarea" placeholder="أدخل النص المراد ترجمته..."></textarea>
+                        <div class="counters">
+                            <span class="badge">أحرف: <b id="src-chars">0</b></span>
+                            <span class="badge">كلمات: <b id="src-words">0</b></span>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <div class="file-upload" id="file-upload-area">
+                            <input type="file" id="file-input" class="file-input" accept=".txt,.doc,.docx,.pdf">
+                            <button class="file-btn" id="file-upload-btn" title="رفع ملف">
+                                <span class="file-btn-icon">📁</span>
+                                <span class="file-btn-text">رفع ملف</span>
+                            </button>
+                        </div>
+                        <button class="translate-btn" id="translate-btn">ترجمة</button>
+                        <div class="loading" id="loading-indicator">جاري الترجمة...</div>
+                    </div>
+                </div>
+                <div class="output-section">
+                    <div class="output-textarea" id="translator-result">
+                        <div id="translated-text" class="translated-text"></div>
+                        <button id="copy-translated-badge" class="copy-badge" title="نسخ الترجمة" aria-label="نسخ الترجمة">📋</button>
+                    </div>
+                    <!-- زر القراءة الصوتية داخل البطاقة أسفل صندوق النص وبالمنتصف -->
+                    <div class="below-output-actions">
+                        <button id="speak-btn" class="speak-icon-btn" title="استمع للترجمة">🔊</button>
+                    </div>
+                    <div class="counters">
+                        <span class="badge">أحرف: <b id="out-chars">0</b></span>
+                        <span class="badge">كلمات: <b id="out-words">0</b></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+window.addEventListener('DOMContentLoaded', function() {
+    // قائمة لغات قوقل المدعومة (رمز - اسم)
+    const googleLanguages = [
+        {code:'ar', name:'العربية'}, {code:'en', name:'الإنجليزية'}, {code:'fr', name:'الفرنسية'}, {code:'es', name:'الإسبانية'},
+        {code:'de', name:'الألمانية'}, {code:'ru', name:'الروسية'}, {code:'zh-CN', name:'الصينية المبسطة'}, {code:'zh-TW', name:'الصينية التقليدية'},
+        {code:'ja', name:'اليابانية'}, {code:'ko', name:'الكورية'}, {code:'it', name:'الإيطالية'}, {code:'tr', name:'التركية'},
+        {code:'fa', name:'الفارسية'}, {code:'ur', name:'الأردية'}, {code:'id', name:'الإندونيسية'}, {code:'ms', name:'الماليزية'},
+        {code:'pt', name:'البرتغالية'}, {code:'hi', name:'الهندية'}, {code:'bn', name:'البنغالية'}, {code:'th', name:'التايلاندية'},
+        {code:'sv', name:'السويدية'}, {code:'nl', name:'الهولندية'}, {code:'pl', name:'البولندية'}, {code:'uk', name:'الأوكرانية'},
+        {code:'el', name:'اليونانية'}, {code:'he', name:'العبرية'}, {code:'cs', name:'التشيكية'}, {code:'ro', name:'الرومانية'},
+        {code:'hu', name:'المجرية'}, {code:'fi', name:'الفنلندية'}, {code:'da', name:'الدنماركية'}, {code:'no', name:'النرويجية'},
+        {code:'bg', name:'البلغارية'}, {code:'hr', name:'الكرواتية'}, {code:'sk', name:'السلوفاكية'}, {code:'sl', name:'السلوفينية'},
+        {code:'et', name:'الإستونية'}, {code:'lt', name:'الليتوانية'}, {code:'lv', name:'اللاتفية'}, {code:'sr', name:'الصربية'},
+        {code:'ca', name:'الكاتالونية'}, {code:'fil', name:'الفلبينية'}, {code:'vi', name:'الفيتنامية'}, {code:'sw', name:'السواحيلية'},
+        {code:'ta', name:'التاميلية'}, {code:'te', name:'التيلجو'}, {code:'ml', name:'المالايالامية'}, {code:'kn', name:'الكانادا'},
+        {code:'mr', name:'الماراثية'}, {code:'gu', name:'الغوجاراتية'}, {code:'pa', name:'البنجابية'}, {code:'si', name:'السنهالية'},
+        {code:'my', name:'البورمية'}, {code:'km', name:'الخميرية'}, {code:'lo', name:'اللاوية'}, {code:'am', name:'الأمهرية'},
+        {code:'zu', name:'الزولو'}, {code:'af', name:'الأفريقانية'}, {code:'sq', name:'الألبانية'}, {code:'az', name:'الأذربيجانية'},
+        {code:'eu', name:'الباسكية'}, {code:'be', name:'البيلاروسية'}, {code:'bs', name:'البوسنية'}, {code:'ceb', name:'السيبوانية'},
+        {code:'eo', name:'الإسبرانتو'}, {code:'gl', name:'الجاليكية'}, {code:'ga', name:'الأيرلندية'}, {code:'jw', name:'الجاوية'},
+        {code:'kk', name:'الكازاخية'}, {code:'ky', name:'القيرغيزية'}, {code:'la', name:'اللاتينية'}, {code:'lb', name:'اللوكسمبرجية'},
+        {code:'mk', name:'المقدونية'}, {code:'mn', name:'المنغولية'}, {code:'ne', name:'النيبالية'}, {code:'ps', name:'البشتو'},
+        {code:'sm', name:'الساموية'}, {code:'yo', name:'اليوروبا'}, {code:'xh', name:'الخوسا'}
+    ];
+    // تعبئة قائمة اللغات
+    const langSelect = document.getElementById('target-lang');
+    googleLanguages.forEach(lang => {
+        let opt = document.createElement('option');
+        opt.value = lang.code; opt.textContent = lang.name;
+        langSelect.appendChild(opt);
+    });
+    langSelect.value = 'en';
+    
+    // أدوات التحكم في الصوت
+    const speakBtn = document.getElementById('speak-btn');
+    const translatedDiv = document.getElementById('translated-text');
+    const sourceTextarea = document.getElementById('source-text');
+    const speedRange = document.getElementById('speed-range');
+    const speedValue = document.getElementById('speed-value');
+    const voiceSelect = document.getElementById('voice-select');
+    // عناصر الأدوات الجديدة
+    const swapBtn = document.getElementById('swap-btn');
+    const copySrcBtn = document.getElementById('copy-source-btn');
+    const copyOutBtn = document.getElementById('copy-output-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const translateTopBtn = document.getElementById('translate-btn-top');
+    const outDiv = document.getElementById('translated-text');
+    const srcChars = document.getElementById('src-chars');
+    const srcWords = document.getElementById('src-words');
+    const outChars = document.getElementById('out-chars');
+    const outWords = document.getElementById('out-words');
+
+    // مراقبة تغيّر النص المترجم لتحديث زر النسخ والعدادات فورًا
+    try {
+        const mo = new MutationObserver(() => updateCounters());
+        mo.observe(translatedDiv, { characterData: true, childList: true, subtree: true });
+    } catch (_) {}
+    let originalText = '';
+    let translatedWordSpans = [];
+    let sourceWordSpans = [];
+    let currentWordIdx = -1;
+    let isPlaying = false;
+    let currentUtterance = null;
+    let availableVoices = [];
+    
+    // تحديث قيمة السرعة
+    speedRange.addEventListener('input', function() {
+        speedValue.textContent = this.value + 'x';
+    });
+
+    // دوال مساعدة
+    const countWords = (txt) => (txt.trim() ? txt.trim().split(/\s+/).length : 0);
+    const updateCounters = () => {
+        const s = sourceTextarea.value;
+        const o = outDiv.innerText || '';
+        srcChars.textContent = s.length;
+        srcWords.textContent = countWords(s);
+        outChars.textContent = o.length;
+        outWords.textContent = countWords(o);
+        // إظهار/إخفاء زر النسخ حسب وجود نص مترجم
+        const copyBadge = document.getElementById('copy-translated-badge');
+        if (copyBadge) {
+            const hasText = o.trim().length > 0;
+            copyBadge.style.display = hasText ? 'inline-flex' : 'none';
+            copyBadge.setAttribute('aria-disabled', hasText ? 'false' : 'true');
+            copyBadge.title = hasText ? 'نسخ الترجمة' : 'لا يوجد نص لنسخه';
+        }
+    };
+    sourceTextarea.addEventListener('input', updateCounters);
+
+    // نسخ للنصوص
+    if (copySrcBtn) copySrcBtn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(sourceTextarea.value); copySrcBtn.textContent = '✅ نُسخ'; setTimeout(()=>copySrcBtn.textContent='📋 نسخ المصدر',1200);} catch(e){}
+    });
+    if (copyOutBtn) copyOutBtn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(outDiv.innerText || ''); copyOutBtn.textContent = '✅ نُسخ'; setTimeout(()=>copyOutBtn.textContent='📋 نسخ الترجمة',1200);} catch(e){}
+    });
+
+    // مسح الكل
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            sourceTextarea.value = '';
+            outDiv.innerText = '';
+            updateCounters();
+            sourceTextarea.focus();
+        });
+    }
+
+    // تبديل المحتوى
+    if (swapBtn) swapBtn.addEventListener('click', () => {
+        const tmp = sourceTextarea.value;
+        sourceTextarea.value = outDiv.innerText || '';
+        outDiv.innerText = tmp;
+        updateCounters();
+    });
+
+    // زر الترجمة العلوي يستدعي السفلي لعدم تكرار المنطق
+    translateTopBtn.addEventListener('click', () => document.getElementById('translate-btn').click());
+
+    // زر النسخ العائم للنص المترجم
+    const copyTranslatedBadge = document.getElementById('copy-translated-badge');
+    if (copyTranslatedBadge) {
+        // SVGs على طريقة شات جي بي تي
+        const svgCopy = '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg" class="icon"><path d="M12.668 10.667C12.668 9.95614 12.668 9.46258 12.6367 9.0791C12.6137 8.79732 12.5758 8.60761 12.5244 8.46387L12.4688 8.33399C12.3148 8.03193 12.0803 7.77885 11.793 7.60254L11.666 7.53125C11.508 7.45087 11.2963 7.39395 10.9209 7.36328C10.5374 7.33197 10.0439 7.33203 9.33301 7.33203H6.5C5.78896 7.33203 5.29563 7.33195 4.91211 7.36328C4.63016 7.38632 4.44065 7.42413 4.29688 7.47559L4.16699 7.53125C3.86488 7.68518 3.61186 7.9196 3.43555 8.20703L3.36524 8.33399C3.28478 8.49198 3.22795 8.70352 3.19727 9.0791C3.16595 9.46259 3.16504 9.95611 3.16504 10.667V13.5C3.16504 14.211 3.16593 14.7044 3.19727 15.0879C3.22797 15.4636 3.28473 15.675 3.36524 15.833L3.43555 15.959C3.61186 16.2466 3.86474 16.4807 4.16699 16.6348L4.29688 16.6914C4.44063 16.7428 4.63025 16.7797 4.91211 16.8027C5.29563 16.8341 5.78896 16.835 6.5 16.835H9.33301C10.0439 16.835 10.5374 16.8341 10.9209 16.8027C11.2965 16.772 11.508 16.7152 11.666 16.6348L11.793 16.5645C12.0804 16.3881 12.3148 16.1351 12.4688 15.833L12.5244 15.7031C12.5759 15.5594 12.6137 15.3698 12.6367 15.0879C12.6681 14.7044 12.668 14.211 12.668 13.5V10.667ZM13.998 12.665C14.4528 12.6634 14.8011 12.6602 15.0879 12.6367C15.4635 12.606 15.675 12.5492 15.833 12.4688L15.959 12.3975C16.2466 12.2211 16.4808 11.9682 16.6348 11.666L16.6914 11.5361C16.7428 11.3924 16.7797 11.2026 16.8027 10.9209C16.8341 10.5374 16.835 10.0439 16.835 9.33301V6.5C16.835 5.78896 16.8341 5.29563 16.8027 4.91211C16.7797 4.63025 16.7428 4.44063 16.6914 4.29688L16.6348 4.16699C16.4807 3.86474 16.2466 3.61186 15.959 3.43555L15.833 3.36524C15.675 3.28473 15.4636 3.22797 15.0879 3.19727C14.7044 3.16593 14.211 3.16504 13.5 3.16504H10.667C9.9561 3.16504 9.46259 3.16595 9.0791 3.19727C8.79739 3.22028 8.6076 3.2572 8.46387 3.30859L8.33399 3.36524C8.03176 3.51923 7.77886 3.75343 7.60254 4.04102L7.53125 4.16699C7.4508 4.32498 7.39397 4.53655 7.36328 4.91211C7.33985 5.19893 7.33562 5.54719 7.33399 6.00195H9.33301C10.022 6.00195 10.5791 6.00131 11.0293 6.03809C11.4873 6.07551 11.8937 6.15471 12.2705 6.34668L12.4883 6.46875C12.984 6.7728 13.3878 7.20854 13.6533 7.72949L13.7197 7.87207C13.8642 8.20859 13.9292 8.56974 13.9619 8.9707C13.9987 9.42092 13.998 9.97799 13.998 10.667V12.665Z"/></svg>';
+        const svgCheck = '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg" class="icon"><path d="M16.7071 6.70711C17.0976 6.31658 17.0976 5.68342 16.7071 5.29289C16.3166 4.90237 15.6834 4.90237 15.2929 5.29289L8 12.5858L4.70711 9.29289C4.31658 8.90237 3.68342 8.90237 3.29289 9.29289C2.90237 9.68342 2.90237 10.3166 3.29289 10.7071L7.29289 14.7071C7.68342 15.0976 8.31658 15.0976 8.70711 14.7071L16.7071 6.70711Z"/></svg>';
+        const setBadgeState = (state) => {
+            if (state === 'copied') {
+                copyTranslatedBadge.setAttribute('aria-pressed', 'true');
+                copyTranslatedBadge.setAttribute('data-state', 'copied');
+                copyTranslatedBadge.setAttribute('aria-label', 'Copied');
+                copyTranslatedBadge.innerHTML = svgCheck;
+            } else {
+                copyTranslatedBadge.setAttribute('aria-pressed', 'false');
+                copyTranslatedBadge.setAttribute('data-state', 'closed');
+                copyTranslatedBadge.setAttribute('aria-label', 'Copy');
+                copyTranslatedBadge.innerHTML = svgCopy;
+            }
+        };
+        // إخفاء مبدئيًا حتى تتوفر ترجمة
+        copyTranslatedBadge.style.display = 'none';
+        // ضبط الحالة الابتدائية للأيقونة
+        setBadgeState('idle');
+        copyTranslatedBadge.addEventListener('click', async () => {
+            const text = (outDiv.innerText || '').trim();
+            if (!text) return;
+            try {
+                await navigator.clipboard.writeText(text);
+                setBadgeState('copied');
+                setTimeout(() => setBadgeState('idle'), 1200);
+            } catch (e) {
+                // في حالات الخطأ نُبقي زر النسخ كما هو
+                setTimeout(() => setBadgeState('idle'), 1200);
+            }
+        });
+        // النقر على صندوق الترجمة نفسه ينسخ أيضًا
+        const outputArea = document.getElementById('translator-result');
+        if (outputArea) {
+            outputArea.addEventListener('click', async (ev) => {
+                // تجاهل إن كان النقر على زر الشارة نفسه
+                if (ev.target && ev.target.id === 'copy-translated-badge') return;
+                const text = (outDiv.innerText || '').trim();
+                if (!text) return;
+                try {
+                    await navigator.clipboard.writeText(text);
+                    setBadgeState('copied');
+                    setTimeout(() => setBadgeState('idle'), 1200);
+                } catch (e) {
+                    setTimeout(() => setBadgeState('idle'), 1200);
+                }
+            });
+        }
+    }
+
+    // تحديث العدادات عند البدء وبعد كل ترجمة محتملة
+    updateCounters();
+    
+    // تحميل الأصوات المتاحة
+    function loadVoices() {
+        availableVoices = speechSynthesis.getVoices();
+        voiceSelect.innerHTML = '<option value="">الصوت الافتراضي</option>';
+        
+        availableVoices.forEach((voice, index) => {
+            const option = document.createElement('option');
+            option.value = index;
+            option.textContent = `${voice.name} (${voice.lang})`;
+            voiceSelect.appendChild(option);
+        });
+    }
+    
+    // تحميل الأصوات عند تحميل الصفحة
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+        speechSynthesis.onvoiceschanged = loadVoices;
+    }
+    loadVoices();
+    speakBtn.onclick = function() {
+        const text = translatedDiv.textContent;
+        const lang = langSelect.value;
+        if (!text.trim()) return;
+        
+        if ('speechSynthesis' in window) {
+            // إذا كان الصوت يعمل، أوقفه
+            if (isPlaying) {
+                window.speechSynthesis.cancel();
+                clearHighlights();
+                restoreSourceTextarea();
+                isPlaying = false;
+                speakBtn.textContent = '🔊';
+                speakBtn.title = 'استمع للترجمة';
+                return;
+            }
+            
+            // تقسيم ذكي للنص المترجم حسب اللغة
+            let translatedWords = smartWordSplit(text, lang);
+            translatedDiv.innerHTML = '';
+            translatedWordSpans = [];
+            translatedWords.forEach((w, i) => {
+                let span = document.createElement('span');
+                span.textContent = w;
+                span.style.transition = 'all 0.2s ease';
+                // إضافة اتجاه النص حسب اللغة
+                if (lang === 'ar' || lang === 'he' || lang === 'fa') {
+                    span.style.direction = 'rtl';
+                }
+                translatedDiv.appendChild(span);
+                translatedWordSpans.push(span);
+            });
+            
+            // تقسيم ذكي للنص الأصلي
+            const sourceText = sourceTextarea.value;
+            const detectedLang = detectedLangSpan.textContent.toLowerCase();
+            let sourceWords = smartWordSplit(sourceText, detectedLang);
+            let sourceHtml = '';
+            sourceWordSpans = [];
+            sourceWords.forEach((w, i) => {
+                const direction = (detectedLang === 'ar' || detectedLang === 'he' || detectedLang === 'fa') ? 'rtl' : 'ltr';
+                sourceHtml += `<span style="transition: all 0.2s ease; direction: ${direction};">${w}</span>`;
+            });
+            
+            // حفظ النص الأصلي واستبداله بـspans
+            const originalSourceText = sourceTextarea.value;
+            sourceTextarea.style.display = 'none';
+            const sourceDiv = document.createElement('div');
+            sourceDiv.innerHTML = sourceHtml;
+            sourceDiv.style.cssText = sourceTextarea.style.cssText;
+            sourceDiv.className = 'input-textarea';
+            sourceDiv.style.display = 'block';
+            sourceDiv.style.minHeight = '200px';
+            sourceDiv.style.maxHeight = '400px';
+            sourceDiv.style.overflowY = 'auto';
+            sourceDiv.style.padding = '20px';
+            sourceTextarea.parentNode.appendChild(sourceDiv);
+            
+            // جمع spans النص الأصلي
+            sourceWordSpans = Array.from(sourceDiv.querySelectorAll('span'));
+            
+            // إعداد النطق
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            currentUtterance.lang = lang;
+            currentUtterance.rate = parseFloat(speedRange.value);
+            
+            // تطبيق الصوت المحدد
+            if (voiceSelect.value && availableVoices[voiceSelect.value]) {
+                currentUtterance.voice = availableVoices[voiceSelect.value];
+            }
+            
+            currentWordIdx = -1;
+            isPlaying = true;
+            speakBtn.textContent = '⏸️';
+            speakBtn.title = 'إيقاف القراءة';
+            
+            // تظليل الكلمات باستخدام onboundary (للأصوات التي تدعمه)
+            let boundarySupported = false;
+            let wordIndex = 0;
+            let startTime = Date.now();
+            
+            currentUtterance.onboundary = function(e) {
+                boundarySupported = true;
+                if (e.name === 'word' && e.charIndex !== undefined) {
+                    let charIdx = e.charIndex;
+                    // حدد أي span تبدأ عند هذا الحرف في النص المترجم
+                    let acc = 0;
+                    for (let i = 0; i < translatedWordSpans.length; i++) {
+                        let len = translatedWordSpans[i].textContent.length;
+                        if (charIdx >= acc && charIdx < acc + len) {
+                            highlightBothWords(i);
+                            wordIndex = i;
+                            break;
+                        }
+                        acc += len;
+                    }
+                }
+            };
+            
+            // حل جذري محسن للتزامن المثالي مع جميع اللغات
+            let totalWords = translatedWordSpans.filter(span => span.textContent.trim()).length;
+            let wordsPerSecond = getAdvancedWordsPerSecond(lang, parseFloat(speedRange.value), text);
+            
+            // حساب مدة كل كلمة بدقة
+            let wordDurations = calculateWordDurations(translatedWordSpans, wordsPerSecond, lang);
+            let cumulativeTimes = [];
+            let total = 0;
+            wordDurations.forEach(duration => {
+                cumulativeTimes.push(total);
+                total += duration;
+            });
+            
+            const preciseHighlight = setInterval(() => {
+                if (!isPlaying) {
+                    clearInterval(preciseHighlight);
+                    return;
+                }
+                
+                // إذا كان onboundary يعمل بشكل صحيح، استخدمه
+                if (boundarySupported && Date.now() - startTime > 1000) {
+                    clearInterval(preciseHighlight);
+                    return;
+                }
+                
+                // حساب دقيق بناء على الوقت المنقضي
+                const elapsed = (Date.now() - startTime) / 1000;
+                
+                // العثور على الكلمة الحالية بناء على الوقت التراكمي
+                let currentWordIndex = -1;
+                for (let i = 0; i < cumulativeTimes.length; i++) {
+                    if (elapsed >= cumulativeTimes[i] && (i === cumulativeTimes.length - 1 || elapsed < cumulativeTimes[i + 1])) {
+                        currentWordIndex = i;
+                        break;
+                    }
+                }
+                
+                if (currentWordIndex !== wordIndex && currentWordIndex >= 0 && currentWordIndex < totalWords) {
+                    // العثور على الكلمة الفعلية في المصفوفة
+                    let actualWordIndex = 0;
+                    let wordCount = 0;
+                    for (let i = 0; i < translatedWordSpans.length; i++) {
+                        if (translatedWordSpans[i].textContent.trim()) {
+                            if (wordCount === currentWordIndex) {
+                                actualWordIndex = i;
+                                break;
+                            }
+                            wordCount++;
+                        }
+                    }
+                    
+                    wordIndex = currentWordIndex;
+                    highlightBothWords(actualWordIndex);
+                }
+            }, 50); // تحديث أكثر دقة
+            
+            currentUtterance.onstart = function() {
+                startTime = Date.now();
+                boundarySupported = false;
+                wordIndex = 0;
+            };
+            
+            currentUtterance.onend = function() {
+                clearHighlights();
+                restoreSourceTextarea();
+                isPlaying = false;
+                speakBtn.textContent = '🔊';
+                speakBtn.title = 'استمع للترجمة';
+                if (preciseHighlight) {
+                    clearInterval(preciseHighlight);
+                }
+            };
+            
+            currentUtterance.onerror = function() {
+                clearHighlights();
+                restoreSourceTextarea();
+                isPlaying = false;
+                speakBtn.textContent = '🔊';
+                speakBtn.title = 'استمع للترجمة';
+                if (preciseHighlight) {
+                    clearInterval(preciseHighlight);
+                }
+            };
+            
+            window.speechSynthesis.cancel(); // أوقف أي قراءة سابقة
+            window.speechSynthesis.speak(currentUtterance);
+        } else {
+            alert('المتصفح لا يدعم تحويل النص إلى صوت');
+        }
+    };
+    function highlightBothWords(idx) {
+        clearHighlights();
+        currentWordIdx = idx;
+        
+        // تظليل الكلمة في النص المترجم
+        if (idx >= 0 && idx < translatedWordSpans.length) {
+            translatedWordSpans[idx].classList.add('word-highlight-translated');
+            
+            // التمرير التلقائي للنص المترجم
+            translatedWordSpans[idx].scrollIntoView({
+                behavior: 'smooth',
+                block: 'center',
+                inline: 'nearest'
+            });
+        }
+        
+        // تظليل محسن للنص الأصلي بناء على عدد الكلمات الفعلية
+        if (idx >= 0 && sourceWordSpans.length > 0) {
+            // حساب عدد الكلمات الفعلية (بدون مسافات)
+            const translatedRealWords = translatedWordSpans.filter(span => span.textContent.trim()).length;
+            const sourceRealWords = sourceWordSpans.filter(span => span.textContent.trim()).length;
+            
+            // حساب موقع الكلمة الفعلية في النص المترجم
+            let translatedWordPosition = 0;
+            let wordCount = 0;
+            for (let i = 0; i <= idx && i < translatedWordSpans.length; i++) {
+                if (translatedWordSpans[i].textContent.trim()) {
+                    if (i === idx) {
+                        translatedWordPosition = wordCount;
+                        break;
+                    }
+                    wordCount++;
+                }
+            }
+            
+            // حساب موقع الكلمة المقابلة في النص الأصلي
+            const ratio = sourceRealWords / translatedRealWords;
+            const targetWordPosition = Math.floor(translatedWordPosition * ratio);
+            
+            // العثور على الكلمة الفعلية في النص الأصلي
+            let sourceWordIndex = 0;
+            let sourceWordCount = 0;
+            for (let i = 0; i < sourceWordSpans.length; i++) {
+                if (sourceWordSpans[i].textContent.trim()) {
+                    if (sourceWordCount === targetWordPosition) {
+                        sourceWordIndex = i;
+                        break;
+                    }
+                    sourceWordCount++;
+                }
+            }
+            
+            if (sourceWordIndex < sourceWordSpans.length) {
+                sourceWordSpans[sourceWordIndex].classList.add('word-highlight-source');
+                
+                // التمرير التلقائي للنص الأصلي
+                sourceWordSpans[sourceWordIndex].scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
+                    inline: 'nearest'
+                });
+            }
+        }
+    }
+    function clearHighlights() {
+        translatedWordSpans.forEach(span => {
+            span.classList.remove('word-highlight-translated');
+        });
+        sourceWordSpans.forEach(span => {
+            span.classList.remove('word-highlight-source');
+        });
+        currentWordIdx = -1;
+    }
+    
+    // حساب سرعة القراءة المتقدم حسب اللغة والنص
+    function getAdvancedWordsPerSecond(language, rate, text) {
+        // سرعة القراءة الأساسية للغات مختلفة (كلمة/ثانية)
+        const baseRates = {
+            'ar': 1.8,    // العربية - معدل محسن
+            'en': 2.3,    // الإنجليزية
+            'fr': 2.1,    // الفرنسية
+            'de': 1.9,    // الألمانية
+            'es': 2.2,    // الإسبانية
+            'it': 2.1,    // الإيطالية
+            'pt': 2.2,    // البرتغالية
+            'ru': 1.8,    // الروسية
+            'ja': 1.6,    // اليابانية
+            'ko': 1.7,    // الكورية
+            'zh': 1.5,    // الصينية
+            'hi': 2.0,    // الهندية
+            'tr': 2.1,    // التركية
+            'nl': 2.2,    // الهولندية
+            'sv': 2.1,    // السويدية
+            'da': 2.2,    // الدانماركية
+            'no': 2.1,    // النرويجية
+            'pl': 1.9,    // البولندية
+            'cs': 1.8,    // التشيكية
+            'sk': 1.9,    // السلوفاكية
+            'hu': 1.8,    // المجرية
+            'fi': 1.7,    // الفنلندية
+            'he': 1.9,    // العبرية
+            'th': 1.6,    // التايلاندية
+            'vi': 2.0,    // الفيتنامية
+        };
+        
+        let baseRate = baseRates[language] || 2.0;
+        
+        // تعديل السرعة بناء على تعقيد النص
+        const avgWordLength = text.split(/\s+/).reduce((sum, word) => sum + word.length, 0) / text.split(/\s+/).length;
+        if (avgWordLength > 7) baseRate *= 0.9; // كلمات طويلة = أبطأ
+        if (avgWordLength < 4) baseRate *= 1.1; // كلمات قصيرة = أسرع
+        
+        // تعديل خاص للغات RTL
+        if (language === 'ar' || language === 'he' || language === 'fa') {
+            baseRate *= 0.95; // تبطيء إضافي للدقة
+        }
+        
+        return baseRate * rate;
+    }
+    
+    // حساب مدة كل كلمة بدقة
+    function calculateWordDurations(wordSpans, wordsPerSecond, language) {
+        const baseDuration = 1 / wordsPerSecond;
+        return wordSpans.filter(span => span.textContent.trim()).map(span => {
+            const word = span.textContent.trim();
+            let duration = baseDuration;
+            
+            // تعديل المدة بناء على طول الكلمة
+            if (word.length > 8) duration *= 1.3;
+            else if (word.length > 5) duration *= 1.1;
+            else if (word.length < 3) duration *= 0.8;
+            
+            // تعديل خاص للعلامات الترقيم
+            if (/[.!?،؛]/.test(word)) duration *= 1.5;
+            if (/[,،]/.test(word)) duration *= 1.2;
+            
+            // تعديل للغات معقدة
+            if (language === 'ar' && /[ًٌٍَُِّْ]/.test(word)) duration *= 1.1;
+            if ((language === 'zh' || language === 'ja') && word.length === 1) duration *= 0.7;
+            
+            return duration;
+        });
+    }
+    
+    // تحسين تقسيم الكلمات حسب اللغة
+    function smartWordSplit(text, language) {
+        if (language === 'ar' || language === 'he' || language === 'fa') {
+            // اللغات التي تكتب من اليمين لليسار
+            return text.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+|[a-zA-Z0-9]+|[^\s\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\w]/g) || [];
+        } else if (language === 'zh' || language === 'ja' || language === 'ko') {
+            // اللغات الآسيوية
+            return text.match(/[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]+|\S+|\s+/g) || [];
+        } else {
+            // اللغات اللاتينية
+            return text.match(/\S+|\s+/g) || [];
+        }
+    }
+    
+    function restoreSourceTextarea() {
+        // استعادة textarea الأصلي
+        const sourceDiv = sourceTextarea.parentNode.querySelector('div.input-textarea');
+        if (sourceDiv) {
+            sourceDiv.remove();
+        }
+        sourceTextarea.style.display = 'block';
+        sourceWordSpans = [];
+    }
+    
+    // اكتشاف اللغة عند الكتابة
+    const detectedLangSpan = document.getElementById('detected-lang');
+    let detectTimeout;
+    
+    sourceTextarea.addEventListener('input', function() {
+        clearTimeout(detectTimeout);
+        const text = this.value.trim();
+        if (text.length > 3) {
+            detectTimeout = setTimeout(() => {
+                detectLanguage(text);
+            }, 500);
+        } else {
+            detectedLangSpan.textContent = 'اكتشاف اللغة';
+        }
+    });
+    
+    async function detectLanguage(text) {
+        try {
+            const resp = await fetch('/api/detect-language', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({text})
+            });
+            const data = await resp.json();
+            if (data.language) {
+                const langName = googleLanguages.find(l => l.code === data.language)?.name || data.language;
+                detectedLangSpan.textContent = langName;
+            }
+        } catch {
+            // في حالة عدم توفر API اكتشاف اللغة، نحاول تخمين بسيط
+            const arabicPattern = /[؀-ۿ]/;
+            const englishPattern = /[a-zA-Z]/;
+            if (arabicPattern.test(text)) {
+                detectedLangSpan.textContent = 'العربية';
+            } else if (englishPattern.test(text)) {
+                detectedLangSpan.textContent = 'الإنجليزية';
+            } else {
+                detectedLangSpan.textContent = 'غير محدد';
+            }
+        }
+    }
+    
+    // ترجمة النص أو الملف
+    document.getElementById('translate-btn').onclick = async function() {
+        const loading = document.getElementById('loading-indicator');
+        loading.style.display = 'block';
+        let text = document.getElementById('source-text').value.trim();
+        const fileInput = document.getElementById('file-input');
+        if (!text && fileInput.files.length > 0) {
+            // قراءة نص الملف
+            const file = fileInput.files[0];
+            if (file.type.startsWith('text/')) {
+                text = await file.text();
+            } else {
+                loading.style.display = 'none';
+                alert('يرجى اختيار ملف نصي فقط');
+                return;
+            }
+        }
+        if (!text) {
+            loading.style.display = 'none';
+            alert('يرجى إدخال نص أو اختيار ملف!');
+            return;
+        }
+        const targetLang = langSelect.value;
+        try {
+            // استدعاء باكند Flask لترجمة Google
+            const resp = await fetch('/api/translate', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({text, target: targetLang})
+            });
+            const data = await resp.json();
+            document.getElementById('translator-result').style.display = 'flex';
+            document.getElementById('translated-text').textContent = data.translated || 'حدث خطأ في الترجمة';
+        } catch {
+            document.getElementById('translator-result').style.display = 'flex';
+            document.getElementById('translated-text').textContent = 'تعذر الاتصال بخدمة الترجمة.';
+        }
+        loading.style.display = 'none';
+    };
+
+});
+
+// تحسين أيقونة رفع الملف
+function initFileUpload() {
+    const fileUploadArea = document.getElementById('file-upload-area');
+    const fileInput = document.getElementById('file-input');
+    const fileBtn = document.getElementById('file-upload-btn');
+    
+    if (!fileBtn) return; // تأكد من وجود العنصر
+    
+    const fileBtnIcon = fileBtn.querySelector('.file-btn-icon');
+    const fileBtnText = fileBtn.querySelector('.file-btn-text');
+    
+    // النقر على الزر
+    fileBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        fileInput.click();
+    });
+    
+    // تأثيرات السحب والإفلات
+    if (fileUploadArea) {
+        fileUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            fileUploadArea.classList.add('dragover');
+            if (fileBtnIcon) fileBtnIcon.textContent = '📤';
+            if (fileBtnText) fileBtnText.textContent = 'إفلات الملف';
+        });
+        
+        fileUploadArea.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            fileUploadArea.classList.remove('dragover');
+            if (fileBtnIcon) fileBtnIcon.textContent = '📁';
+            if (fileBtnText) fileBtnText.textContent = 'رفع ملف';
+        });
+        
+        fileUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            fileUploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload(files[0]);
+            }
+        });
+    }
+    
+    // تغيير الملف
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFileUpload(e.target.files[0]);
+        }
+    });
+    
+    // معالجة رفع الملف
+    function handleFileUpload(file) {
+        if (fileUploadArea) fileUploadArea.classList.add('uploading');
+        if (fileBtnIcon) fileBtnIcon.textContent = '⏳';
+        if (fileBtnText) fileBtnText.textContent = 'جاري الرفع...';
+        
+        // محاكاة رفع الملف
+        setTimeout(() => {
+            if (fileUploadArea) fileUploadArea.classList.remove('uploading');
+            if (fileBtnIcon) fileBtnIcon.textContent = '✅';
+            if (fileBtnText) fileBtnText.textContent = 'تم الرفع';
+            
+            // قراءة محتوى الملف (للملفات النصية)
+            if (file.type === 'text/plain') {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const sourceText = document.getElementById('source-text');
+                    if (sourceText) {
+                        sourceText.value = e.target.result;
+                        // تشغيل اكتشاف اللغة
+                        const event = new Event('input');
+                        sourceText.dispatchEvent(event);
+                    }
+                };
+                reader.readAsText(file);
+            }
+            
+            // إعادة تعيين الأيقونة بعد 3 ثوان
+            setTimeout(() => {
+                if (fileBtnIcon) fileBtnIcon.textContent = '📁';
+                if (fileBtnText) fileBtnText.textContent = 'رفع ملف';
+            }, 3000);
+        }, 2000);
+    }
+}
+
+// تهيئة الصفحة
+document.addEventListener('DOMContentLoaded', function() {
+    initFileUpload();
+});
+
+</script>
+</body>
+</html>

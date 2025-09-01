@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}ملفي الشخصي{% endblock %}
+{% block header %}الملف الشخصي للمدرّس{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <style>
+    /* خلفية غلاف بتدرجات وأشكال ضبابية */
+    .cover {
+      position: relative; inset: 0; height: 220px; border-radius: 24px; overflow: hidden;
+      background: radial-gradient(1200px 300px at 90% -40%, rgba(143,148,251,.25), transparent),
+                  radial-gradient(1000px 300px at 10% 120%, rgba(78,84,200,.25), transparent),
+                  linear-gradient(135deg, #f7f8ff, #f2f5ff);
+      box-shadow: 0 10px 40px rgba(78,84,200,.12);
+      margin-bottom: -120px;
+    }
+    .blob { position:absolute; filter: blur(40px); opacity:.55; }
+    .blob.b1{ width:220px; height:220px; right:10%; top:10%; background: #8f94fb; border-radius: 30% 70% 40% 60% / 50% 40% 60% 50%; }
+    .blob.b2{ width:260px; height:260px; left:8%; bottom:-20px; background: #4e54c8; border-radius: 55% 45% 65% 35% / 40% 60% 40% 60%; }
+
+    /* تغليف الصفحة */
+    .prof-wrap{ display:grid; gap:18px; margin-top: 0; }
+
+    /* بطاقة زجاجية عصرية */
+    .prof-card{
+      backdrop-filter: blur(14px);
+      background: rgba(255,255,255,.72);
+      border: 1px solid rgba(255,255,255,.6);
+      border-radius: 22px;
+      box-shadow: 0 20px 50px rgba(36,40,120,.12);
+      overflow: hidden;
+    }
+    .prof-h{ padding:18px 18px; border-bottom:1px solid rgba(231,234,255,.7); font-weight:900; display:flex; align-items:center; gap:12px; }
+    .prof-b{ padding:20px; }
+
+    /* شبكة متجاوبة */
+    .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    @media (max-width: 900px){ .grid-2{ grid-template-columns:1fr; } }
+
+    /* حقول بتسميات عائمة وأيقونات */
+    .fl{ position: relative; }
+    .fl input{ width:100%; padding:14px 44px 14px 12px; border-radius:14px; border:1px solid #e7eaff; outline:none; background:#fff; transition: box-shadow .2s, border-color .2s; }
+    .fl input:focus{ box-shadow:0 0 0 5px rgba(78,84,200,.12); border-color:#cfd6ff; }
+    .fl label{ position:absolute; right:12px; top:50%; transform: translateY(-50%); color:#6b7280; background:#fff; padding:0 6px; pointer-events:none; transition: all .2s; }
+    .fl input:focus + label,
+    .fl input:not(:placeholder-shown) + label{ top:-8px; font-size:12px; color:#4e54c8; }
+    .fl .ico{ position:absolute; left:10px; top:50%; transform: translateY(-50%); color:#9aa0b5; }
+
+    .actions{ display:flex; gap:10px; justify-content:flex-start; }
+    .btn{ display:inline-flex; align-items:center; gap:8px; padding:12px 16px; border-radius:14px; border:0; font-weight:900; cursor:pointer; }
+    .btn.primary{ background: linear-gradient(135deg, var(--brand, #4e54c8), var(--brand2, #8f94fb)); color:#fff; box-shadow: 0 10px 25px rgba(78,84,200,.25); }
+    .btn:hover{ transform: translateY(-1px); }
+    .muted{ color:#6b7280; font-size:12px; }
+
+    /* رأس صغير للهوية */
+    .avatar{ width:60px;height:60px;border-radius:18px;background:#f3f5ff;display:grid;place-items:center;font-weight:900; font-size:22px; color:#3b3f7a; }
+    .id-meta{ color:#6b7280; font-size:12px; }
+
+    /* زر إظهار/إخفاء كلمة السر */
+    .pw-toggle{ position:absolute; left:10px; top:50%; transform: translateY(-50%); background: none; border:0; color:#6b7280; cursor:pointer; padding:4px; }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="cover">
+  <span class="blob b1"></span>
+  <span class="blob b2"></span>
+</div>
+
+<div class="prof-wrap">
+  <div class="prof-card">
+    <div class="prof-h">
+      <div class="avatar">{{ (teacher.full_name or 'م')[:1] }}</div>
+      <div>
+        <div style="font-weight:900; font-size:16px;">{{ teacher.full_name }}</div>
+        <div class="id-meta">يمكنك تحديث بيانات حسابك من هنا</div>
+      </div>
+    </div>
+    <div class="prof-b">
+      <form method="post" action="{{ url_for('teacher_portal.profile') }}">
+        <div class="grid-2">
+          <div class="fl">
+            <input id="full_name" name="full_name" type="text" value="{{ teacher.full_name }}" placeholder=" " required>
+            <label for="full_name">الاسم الكامل</label>
+            <i class="fas fa-user ico"></i>
+          </div>
+          <div class="fl">
+            <input id="phone" name="phone" type="text" value="{{ teacher.phone or '' }}" placeholder=" ">
+            <label for="phone">رقم الهاتف</label>
+            <i class="fas fa-phone ico"></i>
+          </div>
+          <div class="fl">
+            <input id="email" name="email" type="email" value="{{ user.email }}" placeholder=" " required>
+            <label for="email">البريد الإلكتروني</label>
+            <i class="fas fa-envelope ico"></i>
+          </div>
+          <div class="fl" style="--x:1;">
+            <input id="password" name="password" type="password" placeholder=" ">
+            <label for="password">كلمة السر (اختياري)</label>
+            <button class="pw-toggle" type="button" aria-label="إظهار/إخفاء" onclick="const i=document.getElementById('password'); i.type = (i.type==='password'?'text':'password'); this.innerHTML = (i.type==='password'?'\uF070':'\uF06E')" title="إظهار/إخفاء">&#xf070;</button>
+            <i class="fas fa-lock ico"></i>
+          </div>
+          <div class="fl">
+            <input id="age" name="age" type="number" min="0" step="1" value="{{ teacher.age if teacher.age is defined else '' }}" placeholder=" ">
+            <label for="age">العمر (اختياري)</label>
+            <i class="fas fa-hourglass-half ico"></i>
+          </div>
+        </div>
+        <div class="actions" style="margin-top:12px;">
+          <button class="btn primary" type="submit"><i class="fas fa-save"></i> حفظ التغييرات</button>
+          <a class="btn" href="{{ url_for('teacher_portal.dashboard') }}"><i class="fas fa-angle-right"></i> العودة للوحة</a>
+        </div>
+      </form>
+      <p class="muted" style="margin-top:8px;">لن يتم تغيير كلمة السر إلا إذا أدخلت قيمة جديدة.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

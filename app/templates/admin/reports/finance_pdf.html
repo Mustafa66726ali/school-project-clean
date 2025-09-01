@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>التقارير المالية (PDF)</title>
+  <style>
+    @page { margin: 20mm 14mm; }
+    body{font-family:'Cairo',Arial,sans-serif; color:#1f2937}
+    h1{font-size:22px; margin:0 0 10px; color:#111827}
+    h2{font-size:16px; margin:16px 0 8px; color:#374151}
+    .kpis{display:flex; gap:10px; margin:6px 0 12px}
+    .kpi{border:1px solid #e5e7eb; padding:8px 10px; border-radius:6px; background:#f9fafb}
+    .kpi .title{font-size:11px; color:#6b7280}
+    .kpi .value{font-weight:bold; color:#111827}
+    .charts{display:flex; gap:14px; align-items:flex-start; margin:12px 0 10px}
+    .charts img{max-width:100%; height:auto; border:1px solid #e5e7eb; border-radius:6px; background:#fff}
+    .chart{flex:1}
+    table{width:100%; border-collapse:collapse}
+    th,td{border:1px solid #d1d5db; padding:6px 8px; font-size:12px}
+    th{background:#e5f3ff; color:#1e3a8a}
+    tfoot td{font-weight:bold; background:#f3f4f6}
+  </style>
+</head>
+<body>
+  <h1>الملخص المالي</h1>
+  <div class="kpis">
+    <div class="kpi"><div class="title">إجمالي الإيرادات</div><div class="value">{{ '%.2f'|format(summary.total_revenues) }}</div></div>
+    <div class="kpi"><div class="title">إجمالي المصروفات</div><div class="value">{{ '%.2f'|format(summary.total_expenses) }}</div></div>
+    <div class="kpi"><div class="title">الرصيد المتاح</div><div class="value">{{ '%.2f'|format(summary.available_balance) }}</div></div>
+    <div class="kpi"><div class="title">إجمالي المستهلك</div><div class="value">{{ '%.2f'|format(summary.total_consumed_balance) }}</div></div>
+  </div>
+
+  
+
+  <h2>أحدث 50 مصروف</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>الاسم</th>
+        <th>الفئة</th>
+        <th>المبلغ</th>
+        <th>التاريخ</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in expenses_rows %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td>{{ r.name }}</td>
+        <td>{{ r.category }}</td>
+        <td>{{ '%.2f'|format(r.amount) }}</td>
+        <td>{{ r.date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>أحدث 50 إيصال</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>الطالب</th>
+        <th>الفصل</th>
+        <th>المبلغ</th>
+        <th>التاريخ</th>
+        <th>رقم الإيصال</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in receipts_rows %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td>{{ r.student_name }}</td>
+        <td>{{ r.classroom_name }}</td>
+        <td>{{ '%.2f'|format(r.amount) }}</td>
+        <td>{{ r.date }}</td>
+        <td>{{ r.receipt_number }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if charts and (charts.bar or charts.pie) %}
+  <h2>الرسوم البيانية</h2>
+  <div class="charts" style="page-break-inside: avoid;">
+    {% if charts.bar %}
+    <div class="chart">
+      <img alt="الرسم البياني: إيرادات مقابل مصروفات" src="{{ charts.bar }}" />
+    </div>
+    {% endif %}
+    {% if charts.pie %}
+    <div class="chart">
+      <img alt="الرسم البياني: توزيع المصروفات" src="{{ charts.pie }}" />
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</body>
+</html>

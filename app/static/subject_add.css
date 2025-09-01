@@ -1,0 +1,566 @@
+/* subject_add.css - تصميم عصري لواجهة إضافة مادة دراسية */
+
+.navbar-top {
+    width: 100vw;
+    background: #fff;
+    box-shadow: 0 2px 14px #4e54c81a;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 0 18px 0 12px;
+    height: 58px;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    direction: rtl;
+    border-bottom: 1.5px solid #e9eafd;
+}
+.navbar-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    transition: background 0.18s, box-shadow 0.18s;
+    margin-left: 2px;
+    margin-right: 2px;
+    cursor: pointer;
+    outline: none;
+    border: none;
+    background: none;
+    position: relative;
+}
+.navbar-icon:hover {
+    background: #f0f2ff;
+    box-shadow: 0 2px 8px #8f94fb22;
+}
+.navbar-date, .navbar-clock {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 1.04em;
+    color: #2d3177;
+    font-weight: 500;
+    padding: 0 8px;
+    user-select: none;
+}
+.navbar-date svg, .navbar-clock svg {
+    margin-left: 2px;
+}
+@media (max-width: 600px) {
+    .navbar-top {
+        height: 44px;
+        gap: 8px;
+        padding: 0 2vw 0 2vw;
+    }
+    .navbar-icon {
+        width: 36px;
+        height: 36px;
+    }
+    .navbar-date, .navbar-clock {
+        font-size: 0.93em;
+        padding: 0 3px;
+    }
+}
+body {
+    background: linear-gradient(120deg, #232526 0%, #414345 100%);
+    font-family: 'Cairo', Arial, sans-serif;
+    color: #222;
+}
+.container {
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 6px 36px rgba(78,84,200,0.13), 0 2px 8px rgba(31,38,135,0.09);
+    padding: 36px 28px 24px 28px;
+    max-width: 390px;
+    margin: 60px auto 0 auto;
+    animation: fadeInDown 0.7s cubic-bezier(.39,.58,.57,1.01);
+}
+@media (max-width: 600px) {
+    .container {
+        max-width: 97vw;
+        padding: 18px 3vw;
+        margin-top: 18px;
+    }
+}
+
+.classroom-icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 10px;
+    margin-bottom: 8px;
+    justify-content: center;
+}
+.classroom-icon {
+    background: #f7f8fc;
+    border: 2px solid #dbe3ff;
+    border-radius: 11px;
+    width: 132px;
+    height: 132px;
+    min-width: 132px;
+    min-height: 132px;
+    max-width: 132px;
+    max-height: 132px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.18s, box-shadow 0.18s, background 0.18s, transform 0.13s;
+    font-size: 0.97em;
+    box-shadow: 0 2px 8px rgba(78,84,200,0.06);
+    user-select: none;
+    outline: none;
+    position: relative;
+}
+.card-hover {
+    transition: box-shadow 0.18s, transform 0.18s, background 0.18s, color 0.18s, font-size 0.18s;
+}
+.card-hover:hover {
+    box-shadow: 0 16px 48px rgba(78,84,200,0.30), 0 4px 16px rgba(31,38,135,0.16);
+    transform: scale(1.10) translateY(-9px);
+    z-index: 20;
+    background: #f0f2ff !important;
+    color: #2d3177 !important;
+    font-size: 1.17em;
+}
+/* تمت إزالة تحديد .classroom-icon .icon (الأيقونة) للحفاظ على بساطة التصميم */
+.classroom-icon.selected {
+    border-color: #2196f3;
+    background: linear-gradient(135deg, #d0f0ff 0%, #b2eaff 100%);
+    box-shadow: 0 8px 24px rgba(33,150,243,0.17);
+    transform: scale(1.06) translateY(-4px);
+}
+.classroom-icon.selected .icon {
+    color: #3037a2;
+    transform: scale(1.14);
+}
+.classroom-icon:active {
+    transform: scale(0.97);
+}
+.classroom-icon:focus {
+    border-color: #8f94fb;
+    box-shadow: 0 0 0 2px #dbe3ff;
+}
+.classroom-icon:hover {
+    border-color: #8f94fb;
+    background: #f0f2ff;
+    transform: scale(1.13) rotate(-7deg);
+    transition: transform 0.18s, border-color 0.18s, background 0.18s;
+}
+.classroom-icon .label {
+    text-align: center;
+    color: #2d3177;
+    font-weight: 500;
+    font-size: 1em;
+    line-height: 1.3em;
+}
+
+@keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-30px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.form-group label {
+    font-weight: bold;
+    color: #2d3177;
+    margin-bottom: 7px;
+    display: block;
+}
+.form-group input, .form-group select {
+    border: 1.5px solid #c6c8f5;
+    border-radius: 8px;
+    padding: 9px 6px 9px 9px;
+    font-size: 1.09em;
+    margin-top: 2px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+}
+.input-focused input {
+    border-color: #4e54c8 !important;
+    box-shadow: 0 0 0 2px #dbe3ff;
+}
+#classrooms {
+    min-height: 90px;
+    background: #f7f8fc;
+}
+#selected-classes {
+    margin-top: 7px;
+    font-size: 0.98em;
+    color: #4e54c8;
+    min-height: 18px;
+    font-weight: 500;
+}
+.btn-primary {
+    background: linear-gradient(90deg, #4e54c8 0%, #8f94fb 100%);
+    color: #fff;
+    border: none;
+    border-radius: 9px;
+    padding: 12px;
+    font-size: 1.13em;
+    font-weight: bold;
+    box-shadow: 0 4px 16px rgba(78,84,200,0.13);
+    transition: background 0.2s, transform 0.18s;
+    margin-top: 10px;
+    cursor: pointer;
+}
+.btn-primary.btn-animate {
+    background: linear-gradient(90deg, #8f94fb 0%, #4e54c8 100%);
+    transform: scale(1.07) translateY(-4px);
+    box-shadow: 0 8px 32px rgba(78,84,200,0.19);
+}
+@media (max-width: 600px) {
+    .container {
+        padding: 18px 3vw;
+        margin-top: 18px;
+    }
+}
+
+/* بطاقة مودال عصرية داخل نافذة الحذف */
+.popup-card-modern {
+    background: linear-gradient(135deg, #fff 60%, #f8f7ff 100%);
+    border-radius: 28px;
+    box-shadow: 0 18px 64px 0 rgba(78,84,200,0.23), 0 3px 16px 0 rgba(31,38,135,0.13), 0 0 0 1.5px #8f94fb33;
+    padding: 44px 38px 32px 38px;
+    min-width: 340px;
+    max-width: 97vw;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: popupBounceIn 0.36s cubic-bezier(.23,1.5,.39,1.01) 1;
+    border: none;
+    outline: none;
+    transition: box-shadow 0.18s, transform 0.18s;
+}
+@keyframes popupBounceIn {
+    0% { opacity: 0; transform: scale(.7) translateY(90px); }
+    60% { opacity: 1; transform: scale(1.07) translateY(-8px); }
+    80% { opacity: 1; transform: scale(0.97) translateY(3px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.popup-icon-modern {
+    font-size: 3.2em;
+    margin-bottom: 10px;
+    color: #e53935;
+    filter: drop-shadow(0 4px 12px #e5393522);
+    user-select: none;
+}
+.popup-title-modern {
+    font-size: 1.32em;
+    font-weight: bold;
+    color: #2d3177;
+    margin-bottom: 12px;
+    letter-spacing: 0.2px;
+    text-align: center;
+}
+.popup-actions-modern {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 22px;
+}
+@media (max-width: 600px) {
+    .popup-card-modern {
+        min-width: 0;
+        max-width: 99vw;
+        padding: 18px 2vw 18px 2vw;
+    }
+    .popup-icon-modern {
+        font-size: 2.1em;
+    }
+    .popup-title-modern {
+        font-size: 1.08em;
+    }
+}
+/* نهاية تنسيقات المودال العصرية */
+
+/* نافذة منبثقة عصرية لتأكيد حذف المادة */
+.popup-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(28, 32, 48, 0.32);
+    backdrop-filter: blur(5px) saturate(1.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+    transition: background 0.22s;
+    overflow: hidden;
+}
+.popup-window {
+    background: rgba(255,255,255,0.98);
+    border-radius: 22px;
+    box-shadow: 0 12px 48px 0 rgba(60, 60, 110, 0.23), 0 1.5px 8px 0 rgba(31,38,135,0.11);
+    padding: 38px 32px 30px 32px;
+    min-width: 340px;
+    max-width: 94vw;
+    position: relative;
+    animation: popupAppearModern 0.33s cubic-bezier(.31,1.7,.64,1) 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+@keyframes popupAppearModern {
+    0% { transform: scale(.85) translateY(60px); opacity: 0; }
+    80% { transform: scale(1.04) translateY(-10px); opacity: 1; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.popup-close {
+    position: absolute;
+    top: 13px;
+    left: 16px;
+    width: 34px;
+    height: 34px;
+    background: rgba(240,240,240,0.85);
+    border: none;
+    border-radius: 50%;
+    font-size: 1.33em;
+    color: #888;
+    cursor: pointer;
+    transition: background 0.19s, color 0.19s, box-shadow 0.15s;
+    z-index: 2;
+    box-shadow: 0 2px 8px rgba(120,120,120,0.10);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.popup-close:hover {
+    background: #fbeaea;
+    color: #d32f2f;
+    box-shadow: 0 4px 16px rgba(220,0,0,0.13);
+}
+.popup-content {
+    text-align: center;
+    width: 100%;
+}
+.popup-message {
+    margin-bottom: 20px;
+    color: #2d3177;
+    font-size: 1.19em;
+    font-weight: 600;
+    line-height: 1.8em;
+    letter-spacing: 0.2px;
+}
+.popup-confirm {
+    background: linear-gradient(90deg, #e53935 0%, #d32f2f 100%);
+    color: #fff;
+    border: none;
+    border-radius: 9px;
+    padding: 10px 32px;
+    font-size: 1.09em;
+    margin-left: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 3px 14px 0 rgba(220, 0, 0, 0.10);
+    transition: background 0.19s, box-shadow 0.17s, transform 0.13s;
+}
+.popup-confirm:hover {
+    background: linear-gradient(90deg, #b71c1c 0%, #d32f2f 100%);
+    box-shadow: 0 8px 24px 0 rgba(220, 0, 0, 0.16);
+    transform: scale(1.09);
+}
+.popup-cancel {
+    background: linear-gradient(90deg, #f7f8fc 0%, #ececec 100%);
+    color: #444;
+    border: none;
+    border-radius: 9px;
+    padding: 10px 32px;
+    font-size: 1.09em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.18s, color 0.18s, transform 0.13s;
+}
+.popup-cancel:hover {
+    background: #e0e0e0;
+    color: #d32f2f;
+    transform: scale(1.07);
+}
+@media (max-width: 600px) {
+    .popup-window {
+        min-width: 0;
+        max-width: 99vw;
+        padding: 18px 2vw 18px 2vw;
+    }
+}
+.popup-success-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(33, 150, 243, 0.10);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeInPopup 0.3s cubic-bezier(.39,.58,.57,1.01);
+}
+.popup-success-modal {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 8px 36px rgba(33,150,243,0.18), 0 1.5px 8px rgba(67,160,71,0.13);
+    border: 2.5px solid #43a047;
+    padding: 36px 28px 28px 28px;
+    min-width: 290px;
+    max-width: 98vw;
+    width: 370px;
+    position: relative;
+    text-align: center;
+    direction: rtl;
+    animation: scaleInPopup 0.38s cubic-bezier(.42,.7,.53,1.25);
+}
+@media (max-width: 500px) {
+    .popup-success-modal {
+        width: 95vw;
+        min-width: 0;
+        padding: 18px 6vw 18px 6vw;
+    }
+}
+.popup-success-title {
+    color: #2196f3;
+    font-size: 1.22em;
+    font-weight: bold;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+}
+.popup-success-msg {
+    color: #236d1c;
+    font-size: 1.09em;
+    margin-bottom: 7px;
+    font-weight: 500;
+    line-height: 1.7em;
+}
+.popup-success-subject {
+    color: #2196f3;
+    font-weight: bold;
+}
+.popup-success-classes {
+    color: #4e54c8;
+    font-weight: bold;
+}
+.popup-success-close {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: #f7f8fc;
+    color: #43a047;
+    border-radius: 50%;
+    font-size: 2em;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 8px #43a04719;
+    transition: background 0.17s, color 0.17s;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.popup-success-close:hover {
+    background: #e9eafd;
+    color: #c62828;
+}
+@keyframes fadeInPopup {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes scaleInPopup {
+    from { opacity: 0; transform: scale(0.7); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+
+.classroom-icon .checkmark {
+    display: none;
+    position: absolute;
+    top: 4px;
+    left: 7px;
+    background: #fff;
+    border-radius: 50%;
+    width: 19px;
+    height: 19px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.07);
+    border: 2px solid #43a047;
+    z-index: 2;
+    align-items: center;
+    justify-content: center;
+}
+.classroom-icon.selected .checkmark {
+    display: flex;
+}
+.checkmark svg {
+    width: 13px;
+    height: 13px;
+    color: #43a047;
+    margin: auto;
+}
+
+
+/* قائمة المدرسين - تصميم عصري */
+.teacher-list {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1.5px solid #e3e6ff;
+    border-radius: 12px;
+    padding: 10px;
+    background: #f9faff;
+    box-shadow: inset 0 0 0 1px #f2f3ff;
+}
+.teacher-row {
+    margin-bottom: 6px;
+}
+.teacher-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 8px 10px;
+    border-radius: 10px;
+    transition: background 0.18s, box-shadow 0.18s, transform 0.12s;
+}
+.teacher-item:hover {
+    background: #eef2ff;
+    box-shadow: 0 2px 10px rgba(78,84,200,0.08);
+}
+.teacher-item input[type="checkbox"] {
+    margin-left: 6px;
+    transform: scale(1.15);
+    accent-color: #4e54c8;
+}
+.teacher-name {
+    font-weight: 600;
+    color: #2d3177;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.teacher-degree {
+    margin-right: 6px;
+    color: #6b6f99;
+}
+.teacher-hint {
+    color: #6b6f99;
+    margin-top: 6px;
+    display: block;
+}
+
+/* تحسين شريط التمرير لقائمة المدرسين */
+.teacher-list::-webkit-scrollbar {
+    width: 10px;
+}
+.teacher-list::-webkit-scrollbar-track {
+    background: #f1f2ff;
+    border-radius: 12px;
+}
+.teacher-list::-webkit-scrollbar-thumb {
+    background: #c9cdfc;
+    border-radius: 12px;
+    border: 2px solid #f1f2ff;
+}
+.teacher-list::-webkit-scrollbar-thumb:hover {
+    background: #b2b6fa;
+}

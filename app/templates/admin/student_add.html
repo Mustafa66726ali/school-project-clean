@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إضافة طالب جديد | نظام إدارة المدرسة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #667eea;
+            --secondary-color: #764ba2;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --info-color: #3b82f6;
+            --light-bg: #f8fafc;
+            --white: #ffffff;
+            --text-primary: #1f2937;
+            --text-secondary: #6b7280;
+            --border-color: #e5e7eb;
+            --border-radius: 0.75rem;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            font-family: 'Cairo', sans-serif;
+            line-height: 1.6;
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .form-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .form-header h1 {
+            color: var(--white);
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+
+        .form-container {
+            background: var(--white);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow-xl);
+            overflow: hidden;
+        }
+
+        .form-content {
+            padding: 2.5rem;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group {
+            position: relative;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+            font-size: 0.95rem;
+        }
+
+        .form-label i {
+            color: var(--primary-color);
+            font-size: 1rem;
+        }
+
+        .form-input,
+        .form-select,
+        .form-textarea {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            border: 2px solid var(--border-color);
+            border-radius: var(--border-radius);
+            font-size: 1rem;
+            font-family: 'Cairo', sans-serif;
+            background: var(--white);
+            transition: var(--transition);
+            outline: none;
+        }
+
+        .form-input:focus,
+        .form-select:focus,
+        .form-textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .fee-info {
+            background: linear-gradient(135deg, var(--info-color), #2563eb);
+            color: var(--white);
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            margin-top: 0.5rem;
+            font-weight: 600;
+            display: none;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .fee-info.show {
+            display: block;
+        }
+
+        .fee-error {
+            background: linear-gradient(135deg, var(--danger-color), #dc2626);
+            color: var(--white);
+            padding: 0.75rem 1rem;
+            border-radius: var(--border-radius);
+            margin-top: 0.5rem;
+            font-weight: 600;
+            display: none;
+            animation: shake 0.5s ease-in-out;
+        }
+
+        .fee-error.show {
+            display: block;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.875rem 2rem;
+            border: none;
+            border-radius: var(--border-radius);
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: 'Cairo', sans-serif;
+            text-decoration: none;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: var(--white);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-secondary {
+            background: var(--white);
+            color: var(--text-primary);
+            border: 2px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--light-bg);
+            transform: translateY(-1px);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 1rem 0.5rem;
+            }
+
+            .form-header h1 {
+                font-size: 2rem;
+            }
+
+            .form-content {
+                padding: 1.5rem;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .form-actions {
+                flex-direction: column;
+            }
+
+            .btn {
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .form-header h1 {
+                font-size: 1.75rem;
+            }
+
+            .form-content {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="form-header">
+            <h1><i class="fas fa-user-plus"></i> إضافة طالب جديد</h1>
+            <p>أدخل المعلومات الأساسية للطالب الجديد</p>
+        </div>
+
+        <div class="form-container">
+            <div class="form-content">
+                <form method="post" id="studentForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">
+                                <i class="fas fa-user"></i>
+                                الاسم الرباعي *
+                            </label>
+                            <input type="text" name="name" class="form-input" required placeholder="أدخل اسم الطالب الرباعي">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">
+                                <i class="fas fa-birthday-cake"></i>
+                                العمر
+                            </label>
+                            <input type="number" name="age" class="form-input" min="3" max="30" placeholder="أدخل عمر الطالب">
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label class="form-label">
+                                <i class="fas fa-home"></i>
+                                السكن
+                            </label>
+                            <input type="text" name="address" class="form-input" placeholder="أدخل عنوان سكن الطالب">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">
+                                <i class="fas fa-phone"></i>
+                                رقم ولي الأمر
+                            </label>
+                            <input type="text" name="guardian_phone" class="form-input" placeholder="أدخل رقم هاتف ولي الأمر">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="classroom">
+                                <i class="fas fa-school"></i>
+                                الفصل *
+                            </label>
+                            <select name="classroom" id="classroom" class="form-select" required onchange="showClassFee()">
+                                <option value="">اختر الفصل</option>
+                                {% for c in classes %}
+                                <option value="{{ c.id }}" data-fee="{{ c.fee }}">{{ c.name }} - {{ c.type }} - {{ c.grade }}</option>
+                                {% endfor %}
+                            </select>
+                            <div id="class-fee-info" class="fee-info"></div>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label class="form-label">
+                                <i class="fas fa-sticky-note"></i>
+                                الملاحظات الأكاديمية
+                            </label>
+                            <textarea name="academic_notes" class="form-textarea" placeholder="أدخل أي ملاحظات أكاديمية حول الطالب (اختياري)"></textarea>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label class="form-label">
+                                <i class="fas fa-money-bill-wave"></i>
+                                مبلغ الرسوم المدفوعة (ألف جنيه سوداني) *
+                            </label>
+                            <input type="number" name="fees_amount" id="fees_amount" class="form-input" min="0" step="0.01" required placeholder="أدخل مبلغ الرسوم المدفوعة" oninput="validateFeeAmount()">
+                            <div id="fee-error" class="fee-error"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-plus-circle"></i>
+                            إضافة الطالب
+                        </button>
+                        <a href="{{ url_for('admin.students') }}" class="btn btn-secondary">
+                            <i class="fas fa-times"></i>
+                            إلغاء
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <script>
+        function showClassFee() {
+            const select = document.getElementById('classroom');
+            const feeInfo = document.getElementById('class-fee-info');
+            const selected = select.options[select.selectedIndex];
+            const fee = selected.getAttribute('data-fee');
+            
+            if (fee && select.value) {
+                feeInfo.innerHTML = `
+                    <i class="fas fa-info-circle"></i>
+                    رسوم الفصل: <strong>${fee} ألف جنيه سوداني</strong>
+                `;
+                feeInfo.classList.add('show');
+            } else {
+                feeInfo.classList.remove('show');
+                feeInfo.innerHTML = '';
+            }
+            validateFeeAmount();
+        }
+
+        function validateFeeAmount() {
+            const select = document.getElementById('classroom');
+            const selected = select.options[select.selectedIndex];
+            const classFee = parseFloat(selected.getAttribute('data-fee')) || 0;
+            const amount = parseFloat(document.getElementById('fees_amount').value) || 0;
+            const errorDiv = document.getElementById('fee-error');
+            
+            if (amount > classFee && classFee > 0) {
+                errorDiv.innerHTML = `
+                    <i class="fas fa-exclamation-triangle"></i>
+                    المبلغ أكبر من الرسوم المطلوبة! الحد الأقصى هو <strong>${classFee}</strong> ألف جنيه سوداني
+                `;
+                errorDiv.classList.add('show');
+            } else {
+                errorDiv.classList.remove('show');
+                errorDiv.innerHTML = '';
+            }
+        }
+        
+        // ربط الأحداث
+        document.getElementById('classroom').addEventListener('change', validateFeeAmount);
+        document.getElementById('fees_amount').addEventListener('input', validateFeeAmount);
+        
+        // منع إرسال النموذج إذا المبلغ أكبر من الرسوم
+        document.getElementById('studentForm').addEventListener('submit', function(e) {
+            const select = document.getElementById('classroom');
+            const selected = select.options[select.selectedIndex];
+            const classFee = parseFloat(selected.getAttribute('data-fee')) || 0;
+            const amount = parseFloat(document.getElementById('fees_amount').value) || 0;
+            
+            if (classFee > 0 && amount > classFee) {
+                const errorDiv = document.getElementById('fee-error');
+                errorDiv.innerHTML = `
+                    <i class="fas fa-exclamation-triangle"></i>
+                    المبلغ أكبر من الرسوم المطلوبة! الحد الأقصى هو <strong>${classFee}</strong> ألف جنيه سوداني
+                `;
+                errorDiv.classList.add('show');
+                e.preventDefault();
+                
+                // التمرير إلى رسالة الخطأ
+                errorDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+        
+        // التحديث الأولي عند تحميل الصفحة
+        window.addEventListener('load', function() {
+            showClassFee();
+            validateFeeAmount();
+        });
+    </script>
+</body>
+</html>

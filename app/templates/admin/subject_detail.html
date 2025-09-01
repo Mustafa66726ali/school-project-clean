@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>معلومات المادة</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: #f8f9fa;
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .subject-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f0f2ff;
+            color: #2d3177;
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.95em;
+            box-shadow: 0 1px 6px rgba(31,38,135,0.08);
+            transition: background 0.18s, transform 0.18s;
+            cursor: default;
+        }
+        .subject-chip:hover { background: #eaf0ff; transform: translateY(-1px); }
+        .chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .card-hover, .topbar-icon, .topbar-link {
+            transition: box-shadow 0.18s, background 0.18s, color 0.18s, transform 0.18s;
+        }
+        .card-hover:hover, .topbar-icon:hover, .topbar-link:hover {
+            box-shadow: 0 8px 24px rgba(78,84,200,0.19), 0 2px 8px rgba(31,38,135,0.13);
+            background: #f0f2ff !important;
+            color: #e74c3c !important;
+            transform: translateY(-2px) scale(1.04);
+            cursor: pointer;
+        }
+        .topbar {
+            width: 100%;
+            background: rgba(255,255,255,0.97);
+            box-shadow: 0 2px 12px rgba(31,38,135,0.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 30px 8px 15px;
+            position: sticky;
+            top: 0;
+            z-index: 99;
+        }
+        .topbar-icon {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.4em;
+            padding: 0 6px;
+            color: #4e54c8;
+            transition: color 0.2s;
+            text-decoration: none;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .topbar-icon.active, .topbar-icon:hover {
+            color: #e74c3c !important;
+            background: #f0f2ff;
+        }
+        .topbar-title {
+            font-size: 1.38em;
+            color: #4e54c8;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        .topbar-icons {
+            display: flex;
+            gap: 13px;
+            align-items: center;
+        }
+        .subject-detail-container {
+            max-width: 520px;
+            margin: 60px auto 0 auto;
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 4px 22px rgba(31,38,135,0.09);
+            padding: 30px 26px 22px 26px;
+            transition: box-shadow 0.23s, background 0.23s;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .subject-detail-container:hover {
+            box-shadow: 0 16px 64px rgba(31,38,135,0.20);
+            background: #e2e4ea;
+        }
+        .subject-title {
+            font-size: 1.5em;
+            color: #4e54c8;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .subject-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 18px;
+            margin-bottom: 22px;
+        }
+        .subject-info-key {
+            color: #888;
+            font-weight: bold;
+            font-size: 1.06em;
+            text-align: right;
+        }
+        .subject-info-value {
+            color: #222;
+            font-size: 1.08em;
+            text-align: left;
+            direction: ltr;
+        }
+        .subject-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 18px;
+            margin-top: 18px;
+        }
+        .subject-action-btn {
+            background: #4e54c8;
+            color: #fff;
+            border: none;
+            border-radius: 7px;
+            padding: 8px 22px;
+            font-family: 'Cairo', sans-serif;
+            font-size: 1em;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .subject-action-btn.delete {
+            background: #e74c3c;
+        }
+        .subject-action-btn:hover {
+            background: #23265c;
+        }
+        .subject-action-btn.delete:hover {
+            background: #b71c1c;
+        }
+        .subject-table-icon {
+            font-size: 1.18em;
+            color: #4e54c8;
+            background: #f0f2ff;
+            border-radius: 50%;
+            padding: 5px 9px;
+            margin-right: 8px;
+            cursor: pointer;
+            transition: background 0.18s, color 0.18s;
+        }
+        .subject-table-icon:hover {
+            background: #4e54c8;
+            color: #fff;
+        }
+        @media (max-width: 600px) {
+            .subject-detail-container { padding: 12px 2vw 10px 2vw; }
+            .subject-title { font-size: 1.15em; }
+            .subject-info-grid { grid-template-columns: 1fr; }
+            .subject-actions { flex-direction: column; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- شريط التنقل العلوي -->
+    <!-- شريط علوي مطابق للطالب -->
+    <div style="width:100%;display:flex;flex-direction:row;align-items:center;gap:14px;padding:16px 24px 0 0;margin-bottom:20px;direction:rtl;">
+        <div id="day-box" class="card-hover" style="background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(31,38,135,0.07);padding:8px 14px;display:flex;align-items:center;gap:7px;font-family:'Cairo',sans-serif;font-size:1.07em;color:#4e54c8;min-width:120px;">
+            <span style="font-size:1.35em;">📅</span>
+            <span id="day-text"></span>
+        </div>
+        <div id="clock-box" class="card-hover" style="background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(31,38,135,0.07);padding:8px 14px;display:flex;align-items:center;gap:7px;font-family:'Cairo',sans-serif;font-size:1.07em;color:#4e54c8;min-width:110px;">
+            <span style="font-size:1.35em;">⏰</span>
+            <span id="clock-time"></span>
+        </div>
+        <a href="/admin/dashboard" class="card-hover" title="لوحة التحكم" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.35em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;transition:background 0.2s;">
+            <span style="font-size:1.25em;margin-left:7px;">🛡️</span> <span style="font-size:1em;">لوحة التحكم</span>
+        </a>
+        <a href="/admin/classes" class="card-hover" title="الفصول" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.35em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;transition:background 0.2s;">
+            <span style="font-size:1.25em;margin-left:7px;">🏫</span> <span style="font-size:1em;">الفصول</span>
+        </a>
+        <a href="/admin/subjects" class="card-hover" title="المواد" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.35em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;transition:background 0.2s;">
+            <span style="font-size:1.25em;margin-left:7px;">📖</span> <span style="font-size:1em;">المواد</span>
+        </a>
+        <a href="/admin/teachers" class="card-hover" title="المدرسين" style="background:#fff;color:#4e54c8;border-radius:10px;box-shadow:0 2px 8px rgba(31,38,135,0.09);font-size:1.35em;text-decoration:none;padding:7px 18px;font-weight:bold;display:inline-flex;align-items:center;gap:7px;transition:background 0.2s;">
+            <span style="font-size:1.25em;margin-left:7px;">👨‍🏫</span> <span style="font-size:1em;">المدرسين</span>
+        </a>
+    </div>
+    <div class="subject-title" style="font-size:1.45em;color:#4e54c8;font-weight:bold;text-align:center;margin-bottom:14px;">معلومات المادة</div>
+    <!-- بطاقة تفاصيل المادة -->
+    <div class="subject-detail-container card-hover">
+        <div class="subject-title">{{ subject.name }}</div>
+        <div class="subject-info-grid">
+            <div class="info-row card-hover" style="background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(31,38,135,0.08);padding:13px 18px;margin-bottom:12px;display:flex;align-items:center;gap:12px;transition:box-shadow 0.19s,background 0.19s,transform 0.19s;">
+                <span class="info-label" style="min-width:110px;color:#4e54c8;font-weight:bold;">رقم المادة:</span>
+                <span class="info-value">{{ subject.id }}</span>
+            </div>
+            <div class="info-row card-hover" style="background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(31,38,135,0.08);padding:13px 18px;margin-bottom:12px;display:flex;align-items:center;gap:12px;transition:box-shadow 0.19s,background 0.19s,transform 0.19s;">
+                <span class="info-label" style="min-width:110px;color:#4e54c8;font-weight:bold;">المدرسون:</span>
+                <span class="info-value">
+                    {% if teachers %}
+                        {% for t in teachers %}
+                            <span style="color:#2d3177;font-weight:bold;">{{ t.full_name }}</span>{% if not loop.last %}، {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        <span style="color:#888;">لا يوجد مدرسون مرتبطون</span>
+                    {% endif %}
+                </span>
+            </div>
+            <div id="class-count-row" class="info-row card-hover" style="background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(31,38,135,0.08);padding:13px 18px;margin-bottom:12px;display:flex;align-items:center;gap:12px;transition:box-shadow 0.19s,background 0.19s,transform 0.19s;cursor:pointer;">
+                <span class="info-label" style="min-width:110px;color:#4e54c8;font-weight:bold;">عدد الفصول المرتبطة:</span>
+                <span class="info-value">{{ subject.class_count }}</span>
+            </div>
+            <div id="teacher-count-row" class="info-row card-hover" style="background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(31,38,135,0.08);padding:13px 18px;margin-bottom:0;display:flex;align-items:center;gap:12px;transition:box-shadow 0.19s,background 0.19s,transform 0.19s;cursor:pointer;">
+                <span class="info-label" style="min-width:110px;color:#4e54c8;font-weight:bold;">عدد المدرسين:</span>
+                <span class="info-value">{{ teachers|length }}</span>
+            </div>
+
+            <!-- شرائح الفصول المرتبطة -->
+            <div class="info-row" style="grid-column: 1 / -1; margin-top: 6px;">
+                <div style="color:#4e54c8;font-weight:bold;margin-bottom:8px;">الفصول المرتبطة:</div>
+                {% if classrooms and classrooms|length > 0 %}
+                    <div class="chips-row">
+                        {% for c in classrooms %}
+                            <a href="/admin/class/{{ c.id }}" class="subject-chip" title="فتح صفحة الفصل">🏫 {{ c.name }}</a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div style="color:#888;">لا توجد فصول مرتبطة</div>
+                {% endif %}
+            </div>
+
+            <!-- شرائح المدرسين المرتبطين -->
+            <div class="info-row" style="grid-column: 1 / -1;">
+                <div style="color:#4e54c8;font-weight:bold;margin-bottom:8px;">المدرسون:</div>
+                {% if teachers and teachers|length > 0 %}
+                    <div class="chips-row">
+                        {% for t in teachers %}
+                            <span class="subject-chip" title="{{ t.full_name or t.name }}">👨‍🏫 {{ t.full_name or t.name }}</span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div style="color:#888;">لا يوجد مدرسون مرتبطون</div>
+                {% endif %}
+            </div>
+
+        <!-- نافذة منبثقة للفصول والمدرسين -->
+    <div id="popup-overlay" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(40,46,85,0.18);backdrop-filter:blur(2.5px);z-index:9998;"></div>
+    <div id="popup-card" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(1);background:#fff;border-radius:18px;box-shadow:0 8px 48px rgba(78,84,200,0.23),0 2px 8px rgba(31,38,135,0.14);padding:38px 32px 28px 32px;min-width:300px;max-width:90vw;z-index:9999;transition:box-shadow 0.2s,transform 0.18s;">
+        <div id="popup-title" style="font-size:1.18em;color:#4e54c8;font-weight:bold;text-align:center;margin-bottom:16px;letter-spacing:0.5px;"></div>
+        <div id="popup-list" style="display:flex;flex-direction:column;gap:11px;margin-bottom:18px;"></div>
+        <button onclick="closePopup()" style="background:#e74c3c;color:#fff;border:none;border-radius:8px;padding:7px 22px;font-size:1em;font-family:'Cairo',sans-serif;box-shadow:0 2px 8px rgba(31,38,135,0.09);cursor:pointer;transition:background 0.18s;">إغلاق</button>
+        </div>
+    </div>
+    <!-- أزرار الإجراءات خارج البطاقة -->
+    <div class="subject-actions" style="display:flex;justify-content:center;gap:22px;margin-top:18px;margin-bottom:10px;">
+        <a href="/admin/subjects/{{ subject.id }}/edit" class="subject-action-btn"><span style="font-size:1.12em">✏️</span> تعديل</a>
+        <button type="button" class="subject-action-btn delete" onclick="showConfirmDeleteModal('{{ subject.id }}', '{{ subject.name }}', '/admin/subjects/{{ subject.id }}/delete')"><span style="font-size:1.12em">🗑️</span> حذف</button>
+        <span class="subject-table-icon" title="جدول المادة (قريباً)">📋</span>
+    </div>
+    <!-- بيانات JSON خام للفصول والمدرسين لتجنب أخطاء اللينتر -->
+    <script id="classroom-names-data" type="application/json">{{ classrooms | map(attribute='name') | list | tojson }}</script>
+    <script id="teacher-names-data" type="application/json">[
+        {% for t in teachers %}{{ (t.full_name if t.full_name else t.name) | tojson }}{% if not loop.last %},{% endif %}{% endfor %}
+    ]</script>
+    <script>
+        // نافذة منبثقة للفصول والمدرسين
+        const classCountRow = document.getElementById('class-count-row');
+        const teacherCountRow = document.getElementById('teacher-count-row');
+        const popupOverlay = document.getElementById('popup-overlay');
+        const popupCard = document.getElementById('popup-card');
+        const popupTitle = document.getElementById('popup-title');
+        const popupList = document.getElementById('popup-list');
+        // قراءة بيانات JSON بأمان من وسوم منفصلة
+        let classroomNames = [];
+        let teacherNames = [];
+        try {
+            const cEl = document.getElementById('classroom-names-data');
+            const tEl = document.getElementById('teacher-names-data');
+            classroomNames = cEl ? JSON.parse(cEl.textContent) : [];
+            teacherNames = tEl ? JSON.parse(tEl.textContent) : [];
+        } catch (_) {
+            classroomNames = [];
+            teacherNames = [];
+        }
+        function showPopup(type) {
+            popupList.innerHTML = '';
+            if(type === 'classes') {
+                popupTitle.textContent = 'الفصول المرتبطة بالمادة';
+                if(classroomNames.length === 0) {
+                    popupList.innerHTML = '<div style="color:#888;text-align:center;">لا توجد فصول مرتبطة</div>';
+                } else {
+                    classroomNames.forEach(name => {
+                        const row = document.createElement('div');
+                        row.textContent = name;
+                        row.style.cssText = 'background:#f8f9fa;border-radius:9px;padding:10px 13px;font-size:1.07em;color:#2d3177;box-shadow:0 1px 5px rgba(31,38,135,0.07);transition:background 0.18s,box-shadow 0.18s;';
+                        row.onmouseover = () => {row.style.background='#eaf0ff'; row.style.boxShadow='0 4px 16px rgba(78,84,200,0.13)'};
+                        row.onmouseout = () => {row.style.background='#f8f9fa'; row.style.boxShadow='0 1px 5px rgba(31,38,135,0.07)'};
+                        popupList.appendChild(row);
+                    });
+                }
+            } else if(type === 'teachers') {
+                popupTitle.textContent = 'المدرسون المرتبطون بالمادة';
+                if(teacherNames.length === 0) {
+                    popupList.innerHTML = '<div style="color:#888;text-align:center;">لا يوجد مدرسون مرتبطون</div>';
+                } else {
+                    teacherNames.forEach(name => {
+                        const row = document.createElement('div');
+                        row.textContent = name;
+                        row.style.cssText = 'background:#f8f9fa;border-radius:9px;padding:10px 13px;font-size:1.07em;color:#2d3177;box-shadow:0 1px 5px rgba(31,38,135,0.07);transition:background 0.18s,box-shadow 0.18s;';
+                        row.onmouseover = () => {row.style.background='#eaf0ff'; row.style.boxShadow='0 4px 16px rgba(78,84,200,0.13)'};
+                        row.onmouseout = () => {row.style.background='#f8f9fa'; row.style.boxShadow='0 1px 5px rgba(31,38,135,0.07)'};
+                        popupList.appendChild(row);
+                    });
+                }
+            }
+            popupOverlay.style.display = 'block';
+            popupCard.style.display = 'block';
+        }
+        function closePopup() {
+            popupOverlay.style.display = 'none';
+            popupCard.style.display = 'none';
+        }
+        classCountRow.onclick = () => showPopup('classes');
+        teacherCountRow.onclick = () => showPopup('teachers');
+        popupOverlay.onclick = closePopup;
+
+        // تحديث الساعة مع الثواني
+        function updateClock() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('clock-time').textContent = h + ':' + m + ':' + s;
+        }
+        // تحديث التاريخ داخل صندوق اليوم فقط
+        function updateDay() {
+            const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+            const now = new Date();
+            const dayName = days[now.getDay()];
+            const dateStr = now.getFullYear() + '/' + String(now.getMonth()+1).padStart(2,'0') + '/' + String(now.getDate()).padStart(2,'0');
+            document.getElementById('day-text').textContent = dayName + ' - ' + dateStr;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+        updateDay();
+    </script>
+    <script>
+        let confirmDeleteActionUrl = '';
+        function showConfirmDeleteModal(subjectId, subjectName, actionUrl) {
+            confirmDeleteActionUrl = actionUrl;
+            document.getElementById('confirm-delete-message').innerHTML = 'هل تريد حذف مادة <span style="font-weight:bold;color:#c00;">"' + subjectName + '"</span> بالتأكيد؟';
+            document.getElementById('confirm-delete-modal').style.display = 'flex';
+            document.getElementById('confirm-delete-btn').onclick = function() {
+                fetch(confirmDeleteActionUrl, {method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}})
+                    .then(resp => { if (resp.redirected) { window.location.href = resp.url; } else { window.location.reload(); } })
+                    .catch(()=>{ window.location.reload(); });
+            };
+        }
+        function closeConfirmDeleteModal() {
+            document.getElementById('confirm-delete-modal').style.display = 'none';
+        }
+    </script>
+</body>
+</html>

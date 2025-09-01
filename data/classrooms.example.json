@@ -1,0 +1,29 @@
+[
+  {
+    "name": "الأول أ",
+    "type": "ابتدائي",
+    "grade": "الأول",
+    "fee": 2500,
+    "max_students": 30,
+    "student_count": 0,
+    "subjects_count": 0
+  },
+  {
+    "name": "الأول ب",
+    "type": "ابتدائي",
+    "grade": "الأول",
+    "fee": 2500,
+    "max_students": 30,
+    "student_count": 0,
+    "subjects_count": 0
+  },
+  {
+    "name": "الثاني أ",
+    "type": "ابتدائي",
+    "grade": "الثاني",
+    "fee": 2600,
+    "max_students": 30,
+    "student_count": 0,
+    "subjects_count": 0
+  }
+]

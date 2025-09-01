@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if request.path.startswith('/workers') %}إدارة العمال{% else %}إدارة المدرسين{% endif %} - نظام إدارة المدرسة{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- عنوان الصفحة -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">
+            {% if request.path.startswith('/workers') %}
+                <i class="fas fa-users-cog"></i> إدارة العمال
+            {% else %}
+                <i class="fas fa-chalkboard-teacher"></i> إدارة المدرسين
+            {% endif %}
+        </h1>
+        <div>
+            {% if request.path.startswith('/workers') %}
+                <a href="{{ url_for('workers.add') }}" class="btn btn-success">
+                    <i class="fas fa-user-plus"></i> إضافة عامل
+                </a>
+            {% else %}
+                <a href="{{ url_for('teacher.add') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> إضافة مدرس
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- بطاقة البحث والتصفية -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-search"></i> بحث وتصفية
+            </h6>
+        </div>
+        <div class="card-body">
+            <form method="get" action="{{ url_for('teacher.index') }}" class="row g-3">
+                <div class="col-md-4">
+                    <label for="search" class="form-label">بحث بالاسم أو الرقم</label>
+                    <input type="text" class="form-control" id="search" name="search" 
+                           value="{{ search_query }}" placeholder="ابحث باسم المدرس أو رقمه">
+                </div>
+                <div class="col-md-3">
+                    <label for="degree" class="form-label">الدرجة العلمية</label>
+                    <select class="form-select" id="degree" name="degree">
+                        <option value="">الكل</option>
+                        {% for degree in degrees %}
+                            <option value="{{ degree }}" {% if current_degree == degree %}selected{% endif %}>
+                                {{ degree }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="contract" class="form-label">نوع العقد</label>
+                    <select class="form-select" id="contract" name="contract">
+                        <option value="">الكل</option>
+                        {% for type in contract_types %}
+                            <option value="{{ type }}" {% if current_contract == type %}selected{% endif %}>
+                                {{ type }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter"></i> تصفية
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% block teacher_content %}{% endblock %}
+</div>
+{% endblock %}

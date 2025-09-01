@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block title %}مرتبات المدرّس{% endblock %}
+{% block header %}مرتبات المدرّس{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <style>
+    .t-salaries { display:grid; gap:16px; }
+    .t-salaries .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border:1px solid #eef1ff; border-radius:14px; padding:12px 14px; }
+    .t-salaries .title { font-weight:800; font-size:18px; color:#111827; margin:0; }
+    .t-salaries .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+    .t-salaries .filters .field { display:flex; flex-direction:column; gap:6px; }
+    .t-salaries .filters input, .t-salaries .filters select { border:1px solid #e5e7eb; border-radius:10px; padding:8px 10px; }
+    .t-salaries .filters .btn { background:#4e54c8; color:#fff; border:0; padding:9px 12px; border-radius:10px; }
+
+    .card { background:#fff; border:1px solid #eef1ff; border-radius:14px; }
+    .card-h { padding:10px 12px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; }
+    .card-b { padding:12px; }
+
+    .tbl { width:100%; border-collapse:separate; border-spacing:0; }
+    .tbl th, .tbl td { padding:10px 12px; border-bottom:1px solid #f3f4f6; text-align:right; }
+    .tbl th { background:#fafbff; color:#374151; font-weight:700; }
+    .tbl tr:last-child td { border-bottom:0; }
+    .badge { display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; background:#eef2ff; color:#4e54c8; }
+
+    .chart-wrap { height:300px; }
+    @media (max-width: 600px){ .chart-wrap { height:260px; } }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="t-salaries">
+  <header class="topbar">
+    <h3 class="title">مرتبات المدرّس</h3>
+    <div class="actions">
+      <a class="btn" style="background:#fff;border:1px solid #e5e7eb;color:#4e54c8;border-radius:10px;padding:8px 12px;" href="{{ url_for('teacher_portal.accounting') }}"><i class="fas fa-wallet"></i> المحفظة</a>
+      <a class="btn" style="background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:8px 12px;" href="{{ url_for('teacher_portal.dashboard') }}"><i class="fas fa-arrow-right"></i> رجوع</a>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="card-h">
+      <strong>الفلاتر</strong>
+    </div>
+    <div class="card-b">
+      <form method="get" class="filters">
+        <div class="field">
+          <label>الشهر</label>
+          <input type="month" name="month" value="{{ filters.month }}">
+        </div>
+        <div class="field">
+          <label>من تاريخ</label>
+          <input type="date" name="start_date" value="{{ filters.start_date }}">
+        </div>
+        <div class="field">
+          <label>إلى تاريخ</label>
+          <input type="date" name="end_date" value="{{ filters.end_date }}">
+        </div>
+        <div class="field">
+          <button class="btn" type="submit">تطبيق</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <script>
+    (function() {
+      // تمييز الصفوف القابلة للنقر شكليًا
+      var style = document.createElement('style');
+      style.textContent = '.clickable-row{cursor:pointer;} .clickable-row:hover{background:#f9fafb;}';
+      document.head.appendChild(style);
+
+      // فتح الإيصال في تبويب جديد عند النقر على الصف (مع استثناء الروابط داخل الصف)
+      document.querySelectorAll('tr.clickable-row').forEach(function(tr){
+        tr.addEventListener('click', function(e){
+          if (e.target.closest('a')) return; // لا تتداخل مع الضغط على زر العرض
+          var href = tr.getAttribute('data-href');
+          if (href) window.open(href, '_blank');
+        });
+      });
+    })();
+  </script>
+
+  <section class="card">
+    <div class="card-h">
+      <strong>قائمة المرتبات</strong>
+      <span class="badge">{{ salary_rows|length }} سجل</span>
+    </div>
+    <div class="card-b">
+      <div style="overflow:auto;">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>رقم المرتب</th>
+              <th>رقم العملية</th>
+              <th>شهر المرتب</th>
+              <th>المبلغ</th>
+              <th>الحالة</th>
+              <th>الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if salary_rows and salary_rows|length > 0 %}
+            {% for row in salary_rows %}
+            <tr class="clickable-row" data-href="{{ url_for('teacher_portal.salary_receipt', salary_id=row.obj.id) }}?print=1">
+              <td>{{ row.obj.id }}</td>
+              <td>{{ row.receipt_no }}</td>
+              <td>{{ row.month_label }}</td>
+              <td><b>{{ '%.0f'|format(row.net_salary or 0) }}</b></td>
+              <td>
+                {% if row.status_color == 'green' %}
+                  <span style="color:#059669; font-weight:700;">غير مصروف</span>
+                {% elif row.status_color == 'gray' %}
+                  <span style="color:#6b7280; font-weight:700;">{{ row.status_text }}</span>
+                {% else %}
+                  <span style="color:#dc2626; font-weight:700;">مصروف</span>
+                {% endif %}
+              </td>
+              <td>
+                <a class="btn" title="عرض المرتب" style="background:#4e54c8;color:#fff;border-radius:8px;padding:6px 10px; display:inline-flex; align-items:center; justify-content:center;" href="{{ url_for('teacher_portal.salary_receipt', salary_id=row.obj.id) }}" aria-label="عرض المرتب">
+                  👁️
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr>
+              <td colspan="6" style="text-align:center; color:#6b7280;">لا توجد بيانات.</td>
+            </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <strong>الرسم الشهري (صافي المرتب)</strong>
+      <span class="badge">بيانات سنوية</span>
+    </div>
+    <div class="card-b">
+      <div class="chart-wrap">
+        <canvas id="salariesChart" data-labels='{{ chart_labels|tojson|e }}' data-values='{{ chart_values|tojson|e }}'></canvas>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    (function(){
+      var ctx = document.getElementById('salariesChart');
+      if(!ctx) return;
+      var labels = [];
+      var vals = [];
+      try { labels = JSON.parse(ctx.getAttribute('data-labels') || '[]'); } catch(e) { labels = []; }
+      try { vals = JSON.parse(ctx.getAttribute('data-values') || '[]'); } catch(e) { vals = []; }
+      var maxY = 0;
+      for (var i = 0; i < vals.length; i++) { if (vals[i] > maxY) maxY = vals[i]; }
+      var paddedMax = maxY > 0 ? Math.ceil(maxY * 1.1) : 10;
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'صافي المرتب',
+            data: vals,
+            backgroundColor: 'rgba(78, 84, 200, 0.25)',
+            borderColor: '#4e54c8',
+            borderWidth: 2,
+            borderRadius: 8,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, suggestedMax: paddedMax }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: function(item){ return (item.parsed.y || 0).toLocaleString() + ' جنيه'; } } }
+          }
+        }
+      });
+    })();
+  </script>
+{% endblock %}

@@ -1,0 +1,61 @@
+{
+  "export_info": {
+    "exported_at": "2025-08-01T01:38:04.133582",
+    "total_exams": 4,
+    "include_dynamic_status": true
+  },
+  "exams": [
+    {
+      "id": 4,
+      "subject": "<Subject 5>",
+      "classroom": "<Classroom 6>",
+      "teacher": "<Teacher 2456 - عبد السميه يوسف عز الدين>",
+      "exam_date": "2025-08-01",
+      "start_time": "01:10",
+      "end_time": "02:10",
+      "exam_room": "قاعة 3",
+      "exam_type": "اختبار",
+      "status": "جاري",
+      "created_at": "2025-08-01T08:10:37.183158"
+    },
+    {
+      "id": 1,
+      "subject": "<Subject 4>",
+      "classroom": "<Classroom 1>",
+      "teacher": "<Teacher T001 - أحمد محمد>",
+      "exam_date": "2025-08-05",
+      "start_time": "09:00",
+      "end_time": "11:00",
+      "exam_room": "قاعة 101",
+      "exam_type": "اختبار",
+      "status": "مجدول",
+      "created_at": "2025-08-01T07:37:56.841969"
+    },
+    {
+      "id": 2,
+      "subject": "<Subject 5>",
+      "classroom": "<Classroom 1>",
+      "teacher": "<Teacher T001 - أحمد محمد>",
+      "exam_date": "2025-08-10",
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "exam_room": "مختبر العلوم",
+      "exam_type": "تجريبي",
+      "status": "مجدول",
+      "created_at": "2025-08-01T07:37:56.841969"
+    },
+    {
+      "id": 3,
+      "subject": "<Subject 6>",
+      "classroom": "<Classroom 2>",
+      "teacher": "<Teacher 666 - ياقوتة مصطفى عمر عبد الله>",
+      "exam_date": "2025-08-15",
+      "start_time": "08:30",
+      "end_time": "10:30",
+      "exam_room": "قاعة 203",
+      "exam_type": "امتحان الفترة الأولى",
+      "status": "مجدول",
+      "created_at": "2025-08-01T07:37:56.841969"
+    }
+  ]
+}

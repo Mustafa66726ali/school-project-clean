@@ -1,0 +1,74 @@
+{% extends 'teachers/base.html' %}
+{% block teacher_content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">
+            {% if worker %}
+                <i class="fas fa-edit"></i> تعديل بيانات العامل
+            {% else %}
+                <i class="fas fa-plus"></i> إضافة عامل جديد
+            {% endif %}
+        </h6>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label for="worker_number" class="form-label">رقم العامل</label>
+                    <input type="text" class="form-control" name="worker_number" id="worker_number" required value="{{ worker.worker_number if worker else '' }}">
+                </div>
+                <div class="col-md-8">
+                    <label for="full_name" class="form-label">اسم العامل</label>
+                    <input type="text" class="form-control" name="full_name" id="full_name" required value="{{ worker.full_name if worker else '' }}">
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label for="job_title" class="form-label">المسمى الوظيفي</label>
+                    <input type="text" class="form-control" name="job_title" id="job_title" required value="{{ worker.job_title if worker else '' }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="contract_type" class="form-label">نوع العقد</label>
+                    <select class="form-select" name="contract_type" id="contract_type" required>
+                        <option value="عام" {% if worker and worker.contract_type == 'عام' %}selected{% endif %}>عام</option>
+                        <option value="عامين" {% if worker and worker.contract_type == 'عامين' %}selected{% endif %}>عامين</option>
+                        <option value="مفتوح" {% if worker and worker.contract_type == 'مفتوح' %}selected{% endif %}>مفتوح</option>
+                        <option value="ثلاثة أعوام" {% if worker and worker.contract_type == 'ثلاثة أعوام' %}selected{% endif %}>ثلاثة أعوام</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="monthly_salary" class="form-label">المرتب الشهري</label>
+                    <input type="number" class="form-control" name="monthly_salary" id="monthly_salary" value="{{ worker.monthly_salary if worker else '' }}" min="0" step="0.01">
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label for="phone" class="form-label">رقم الجوال</label>
+                    <input type="text" class="form-control" name="phone" id="phone" value="{{ worker.phone if worker else '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label for="email" class="form-label">البريد الإلكتروني</label>
+                    <input type="email" class="form-control" name="email" id="email" value="{{ worker.email if worker else '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label for="hire_date" class="form-label">تاريخ التعيين</label>
+                    <input type="date" class="form-control" name="hire_date" id="hire_date" value="{{ worker.hire_date.strftime('%Y-%m-%d') if worker and worker.hire_date else '' }}">
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-2">
+                    <label for="is_active" class="form-label">نشط؟</label>
+                    <select class="form-select" name="is_active" id="is_active">
+                        <option value="1" {% if not worker or worker.is_active %}selected{% endif %}>نعم</option>
+                        <option value="0" {% if worker and not worker.is_active %}selected{% endif %}>لا</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">{% if worker %}حفظ التعديلات{% else %}إضافة{% endif %}</button>
+                <a href="{{ url_for('workers.index') }}" class="btn btn-secondary">إلغاء</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

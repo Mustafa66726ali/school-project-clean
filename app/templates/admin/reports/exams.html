@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير الامتحانات</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>تقرير الامتحانات</h1>
+      <div class="actions">
+        <a class="btn" href="/admin/reports">العودة للتقارير</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.exams_report_csv', q=q, status=status) }}">تنزيل CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.preview') }}?title={{ 'تقرير الامتحانات'|urlencode }}&pdf={{ url_for('reports.exams_report_pdf', q=q, status=status)|urlencode }}">معاينة/تنزيل PDF</a>
+      </div>
+    </div>
+
+    <form class="filters" method="get">
+      <div class="filter-item">
+        <label>بحث بالاسم</label>
+        <input type="text" name="q" value="{{ q or '' }}" placeholder="اكتب اسم الجدول" />
+      </div>
+      <div class="filter-item">
+        <label>الحالة</label>
+        <select name="status">
+          <option value="" {% if not status %}selected{% endif %}>الكل</option>
+          <option value="مجدول" {% if status=='مجدول' %}selected{% endif %}>مجدول</option>
+          <option value="اليوم" {% if status=='اليوم' %}selected{% endif %}>اليوم</option>
+          <option value="جاري" {% if status=='جاري' %}selected{% endif %}>جاري</option>
+          <option value="منتهي" {% if status=='منتهي' %}selected{% endif %}>منتهي</option>
+          <option value="ملغي" {% if status=='ملغي' %}selected{% endif %}>ملغي</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">تطبيق الفلاتر</button>
+        <a class="btn btn-light" href="{{ url_for('reports.exams_report') }}">إعادة الضبط</a>
+      </div>
+    </form>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-title">عدد الامتحانات</div><div class="kpi-value">{{ summary.exams_count }}</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h3>توزيع الحالات</h3>
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h3>جدول الامتحانات</h3>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الاسم</th>
+              <th>المادة</th>
+              <th>الفصل</th>
+              <th>المدرس</th>
+              <th>التاريخ</th>
+              <th>البداية</th>
+              <th>النهاية</th>
+              <th>الحالة</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if rows %}
+              {% for r in rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.name }}">{{ r.name }}</td>
+                <td>{{ r.subject }}</td>
+                <td>{{ r.classroom }}</td>
+                <td>{{ r.teacher }}</td>
+                <td>{{ r.exam_date }}</td>
+                <td>{{ r.start_time }}</td>
+                <td>{{ r.end_time }}</td>
+                <td>{{ r.status }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="9" class="empty">لا توجد بيانات مطابقة للفلاتر الحالية</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="summary-data" type="application/json">{{ summary | tojson }}</script>
+  <script src="/static/reports/charts.js"></script>
+  <script>
+    (function(){
+      const summary = JSON.parse(document.getElementById('summary-data').textContent);
+      const counts = summary.status_counts || {};
+      const labels = Object.keys(counts);
+      const values = Object.values(counts);
+      const donutCtx = document.getElementById('donutChart');
+      if (donutCtx) {
+        new Chart(donutCtx, {
+          type: 'doughnut',
+          data: { labels: labels, datasets: [{ data: values, backgroundColor: ['#8f94fb','#43a047','#ffb300','#26c6da','#ef5350'] }] },
+          options: { responsive: true }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

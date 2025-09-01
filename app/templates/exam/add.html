@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إضافة جدول امتحان | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            direction: rtl;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            color: #4e54c8;
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .form-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .form-title {
+            color: #4e54c8;
+            font-size: 1.5em;
+            margin-bottom: 25px;
+            font-weight: 600;
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: 10px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .required {
+            color: #e74c3c;
+        }
+
+        .form-control {
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+            font-family: 'Cairo', Arial, sans-serif;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #4e54c8;
+            box-shadow: 0 0 0 3px rgba(78, 84, 200, 0.1);
+        }
+
+        textarea.form-control {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #e9ecef;
+        }
+
+        .alert {
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .time-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .duration-display {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+            color: #495057;
+            margin-top: 10px;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .conflict-warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .time-inputs {
+                grid-template-columns: 1fr;
+            }
+
+            .form-actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-plus-circle"></i> إضافة جدول امتحان جديد</h1>
+            <div class="header-actions">
+                <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary">
+                    <i class="fas fa-list"></i> قائمة الجداول
+                </a>
+                <a href="{{ url_for('exam.index') }}" class="btn btn-secondary">
+                    <i class="fas fa-home"></i> الرئيسية
+                </a>
+            </div>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'success' if category == 'success' else 'error' }}">
+                        <i class="fas fa-{{ 'check-circle' if category == 'success' else 'exclamation-triangle' }}"></i>
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Form -->
+        <div class="form-section">
+            <h2 class="form-title">معلومات الامتحان</h2>
+            
+            <form method="POST" action="{{ url_for('exam.add_exam') }}" id="examForm">
+                <!-- Basic Information -->
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="name">اسم الجدول <span class="required">*</span></label>
+                        <input type="text" id="name" name="name" class="form-control" 
+                               placeholder="مثال: امتحان الرياضيات - الفصل الأول" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="subject_id">المادة <span class="required">*</span></label>
+                        <select id="subject_id" name="subject_id" class="form-control" required>
+                            <option value="">اختر المادة</option>
+                            {% for subject in subjects %}
+                            <option value="{{ subject.id }}">{{ subject.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="classroom_id">الفصل <span class="required">*</span></label>
+                        <select id="classroom_id" name="classroom_id" class="form-control" required>
+                            <option value="">اختر الفصل</option>
+                            {% for classroom in classrooms %}
+                            <option value="{{ classroom.id }}">{{ classroom.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="teacher_id">المدرس المراقب <span class="required">*</span></label>
+                        <select id="teacher_id" name="teacher_id" class="form-control" required>
+                            <option value="">اختر المدرس</option>
+                            {% for teacher in teachers %}
+                            <option value="{{ teacher.id }}">{{ teacher.full_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="exam_date">تاريخ الامتحان <span class="required">*</span></label>
+                        <input type="date" id="exam_date" name="exam_date" class="form-control" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>وقت الامتحان <span class="required">*</span></label>
+                        <div class="time-inputs">
+                            <div>
+                                <label for="start_time">وقت البداية</label>
+                                <input type="time" id="start_time" name="start_time" class="form-control" required>
+                            </div>
+                            <div>
+                                <label for="end_time">وقت النهاية</label>
+                                <input type="time" id="end_time" name="end_time" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="duration-display" id="durationDisplay">
+                            المدة: غير محددة
+                        </div>
+                        <div class="conflict-warning" id="conflictWarning">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <span id="conflictMessage"></span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="exam_room">قاعة الامتحان <span class="required">*</span></label>
+                        <input type="text" id="exam_room" name="exam_room" class="form-control" 
+                               placeholder="مثال: قاعة A1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="exam_type">نوع الامتحان</label>
+                        <select id="exam_type" name="exam_type" class="form-control">
+                            <option value="تجريبي">تجريبي</option>
+                            <option value="اختبار">اختبار</option>
+                            <option value="امتحان الفترة الأولى">امتحان الفترة الأولى</option>
+                            <option value="امتحان الفترة الثانية">امتحان الفترة الثانية</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="syllabus">المنهج المطلوب</label>
+                        <textarea id="syllabus" name="syllabus" class="form-control" 
+                                  placeholder="اذكر أجزاء المنهج المطلوبة للامتحان..."></textarea>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="allowed_materials">الأدوات المسموحة</label>
+                        <textarea id="allowed_materials" name="allowed_materials" class="form-control" 
+                                  placeholder="مثال: آلة حاسبة، أقلام، مسطرة..."></textarea>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="notes">ملاحظات خاصة</label>
+                        <textarea id="notes" name="notes" class="form-control" 
+                                  placeholder="أي ملاحظات إضافية حول الامتحان..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save"></i> حفظ الجدول
+                    </button>
+                    <button type="reset" class="btn btn-secondary">
+                        <i class="fas fa-undo"></i> إعادة تعيين
+                    </button>
+                    <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> إلغاء
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // حساب مدة الامتحان تلقائياً مع التحقق من صحة الأوقات
+        function calculateDuration() {
+            const startTime = document.getElementById('start_time').value;
+            const endTime = document.getElementById('end_time').value;
+            const durationDisplay = document.getElementById('durationDisplay');
+            const startTimeInput = document.getElementById('start_time');
+            const endTimeInput = document.getElementById('end_time');
+
+            if (startTime && endTime) {
+                const start = new Date(`2000-01-01T${startTime}`);
+                const end = new Date(`2000-01-01T${endTime}`);
+                
+                if (end > start) {
+                    const diffMs = end - start;
+                    const diffMins = Math.floor(diffMs / 60000);
+                    const hours = Math.floor(diffMins / 60);
+                    const minutes = diffMins % 60;
+                    
+                    let durationText = '';
+                    if (hours > 0) {
+                        durationText += `${hours} ساعة `;
+                    }
+                    if (minutes > 0) {
+                        durationText += `${minutes} دقيقة`;
+                    }
+                    
+                    durationDisplay.textContent = `المدة: ${durationText}`;
+                    durationDisplay.style.color = '#28a745';
+                    durationDisplay.style.background = '#d4edda';
+                    
+                    // إزالة أي تنسيق خطأ سابق
+                    startTimeInput.style.borderColor = '#e9ecef';
+                    endTimeInput.style.borderColor = '#e9ecef';
+                } else if (end.getTime() === start.getTime()) {
+                    durationDisplay.textContent = 'خطأ: وقت البداية والنهاية لا يمكن أن يكونا متساويين';
+                    durationDisplay.style.color = '#dc3545';
+                    durationDisplay.style.background = '#f8d7da';
+                    
+                    // تمييز الحقول باللون الأحمر
+                    startTimeInput.style.borderColor = '#dc3545';
+                    endTimeInput.style.borderColor = '#dc3545';
+                } else {
+                    durationDisplay.textContent = 'خطأ: وقت البداية يجب أن يكون أقل من وقت النهاية';
+                    durationDisplay.style.color = '#dc3545';
+                    durationDisplay.style.background = '#f8d7da';
+                    
+                    // تمييز الحقول باللون الأحمر
+                    startTimeInput.style.borderColor = '#dc3545';
+                    endTimeInput.style.borderColor = '#dc3545';
+                }
+            } else {
+                durationDisplay.textContent = 'المدة: يرجى إدخال وقت البداية والنهاية';
+                durationDisplay.style.color = '#6c757d';
+                durationDisplay.style.background = '#f8f9fa';
+                
+                // إزالة أي تنسيق خطأ سابق
+                startTimeInput.style.borderColor = '#e9ecef';
+                endTimeInput.style.borderColor = '#e9ecef';
+            }
+        }
+
+        // التحقق من التعارضات
+        function checkConflicts() {
+            const classroomId = document.getElementById('classroom_id').value;
+            const teacherId = document.getElementById('teacher_id').value;
+            const examDate = document.getElementById('exam_date').value;
+            const startTime = document.getElementById('start_time').value;
+            const endTime = document.getElementById('end_time').value;
+
+            if (classroomId && teacherId && examDate && startTime && endTime) {
+                // هنا يمكن إضافة استدعاء AJAX للتحقق من التعارضات
+                // لكن لبساطة المثال، سنتركه للخادم
+            }
+        }
+
+        // ربط الأحداث
+        document.getElementById('start_time').addEventListener('change', calculateDuration);
+        document.getElementById('end_time').addEventListener('change', calculateDuration);
+        
+        document.getElementById('classroom_id').addEventListener('change', checkConflicts);
+        document.getElementById('teacher_id').addEventListener('change', checkConflicts);
+        document.getElementById('exam_date').addEventListener('change', checkConflicts);
+        document.getElementById('start_time').addEventListener('change', checkConflicts);
+        document.getElementById('end_time').addEventListener('change', checkConflicts);
+
+        // تعيين الحد الأدنى لتاريخ الامتحان (اليوم)
+        document.getElementById('exam_date').min = new Date().toISOString().split('T')[0];
+
+        // التحقق من صحة النموذج قبل الإرسال مع رسائل خطأ واضحة
+        document.getElementById('examForm').addEventListener('submit', function(e) {
+            const startTime = document.getElementById('start_time').value;
+            const endTime = document.getElementById('end_time').value;
+            const examName = document.getElementById('name').value.trim();
+            const subjectId = document.getElementById('subject_id').value;
+            const classroomId = document.getElementById('classroom_id').value;
+            const teacherId = document.getElementById('teacher_id').value;
+            const examDate = document.getElementById('exam_date').value;
+            const examRoom = document.getElementById('exam_room').value.trim();
+
+            // التحقق من الحقول المطلوبة
+            if (!examName) {
+                e.preventDefault();
+                alert('يرجى إدخال اسم جدول الامتحان');
+                document.getElementById('name').focus();
+                return false;
+            }
+            
+            if (!subjectId) {
+                e.preventDefault();
+                alert('يرجى اختيار المادة');
+                document.getElementById('subject_id').focus();
+                return false;
+            }
+            
+            if (!classroomId) {
+                e.preventDefault();
+                alert('يرجى اختيار الفصل');
+                document.getElementById('classroom_id').focus();
+                return false;
+            }
+            
+            if (!teacherId) {
+                e.preventDefault();
+                alert('يرجى اختيار المدرس المراقب');
+                document.getElementById('teacher_id').focus();
+                return false;
+            }
+            
+            if (!examDate) {
+                e.preventDefault();
+                alert('يرجى إدخال تاريخ الامتحان');
+                document.getElementById('exam_date').focus();
+                return false;
+            }
+            
+            if (!examRoom) {
+                e.preventDefault();
+                alert('يرجى إدخال قاعة الامتحان');
+                document.getElementById('exam_room').focus();
+                return false;
+            }
+
+            // التحقق من صحة الأوقات
+            if (!startTime) {
+                e.preventDefault();
+                alert('يرجى إدخال وقت بداية الامتحان');
+                document.getElementById('start_time').focus();
+                return false;
+            }
+            
+            if (!endTime) {
+                e.preventDefault();
+                alert('يرجى إدخال وقت نهاية الامتحان');
+                document.getElementById('end_time').focus();
+                return false;
+            }
+
+            if (startTime && endTime) {
+                const start = new Date(`2000-01-01T${startTime}`);
+                const end = new Date(`2000-01-01T${endTime}`);
+                
+                if (end.getTime() === start.getTime()) {
+                    e.preventDefault();
+                    alert('خطأ: وقت البداية والنهاية لا يمكن أن يكونا متساويين\nيرجى تغيير أحد الأوقات');
+                    document.getElementById('end_time').focus();
+                    return false;
+                } else if (end < start) {
+                    e.preventDefault();
+                    alert('خطأ: وقت البداية يجب أن يكون أقل من وقت النهاية\nمثال: بداية 08:00 ونهاية 10:00');
+                    document.getElementById('start_time').focus();
+                    return false;
+                }
+                
+                // التحقق من أن مدة الامتحان معقولة (على الأقل 15 دقيقة)
+                const diffMs = end - start;
+                const diffMins = Math.floor(diffMs / 60000);
+                
+                if (diffMins < 15) {
+                    e.preventDefault();
+                    alert('خطأ: مدة الامتحان يجب أن تكون 15 دقيقة على الأقل\nالمدة الحالية: ' + diffMins + ' دقيقة');
+                    document.getElementById('end_time').focus();
+                    return false;
+                }
+            }
+            
+            // إذا وصلنا هنا فكل شيء صحيح
+            return true;
+        });
+    </script>
+</body>
+</html>

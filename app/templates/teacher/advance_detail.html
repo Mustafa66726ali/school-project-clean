@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}تفاصيل السلفة{% endblock %}
+{% block header %}تفاصيل السلفة{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <style>
+    .adv-detail { --pri:#4e54c8; --pri2:#6c72ff; --card-bg:#fff; --card-br:#e5e7eb; --soft:#f8fafc; }
+    .adv-detail .wrap { display:flex; flex-direction:column; gap:12px; }
+    .adv-detail .topbar { display:flex; align-items:center; gap:8px; background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; padding:12px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .adv-detail .icon { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; border:1px solid var(--card-br); background:#fff; color:var(--pri); text-decoration:none; }
+    .adv-detail .title { margin:0; font-weight:800; color:var(--pri); }
+
+    .adv-detail .card { background:var(--card-bg); border:1px solid var(--card-br); border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .adv-detail .card-h { padding:12px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; }
+    .adv-detail .card-b { padding:14px; }
+
+    .adv-detail .grid { display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; }
+    @media (max-width: 640px){ .adv-detail .grid { grid-template-columns: 1fr; } }
+    .adv-detail .item { background:var(--soft); border:1px solid var(--card-br); border-radius:10px; padding:10px; }
+    .adv-detail .label { font-size:12px; color:#374151; }
+    .adv-detail .value { font-weight:800; color:#111827; }
+
+    .adv-detail .badge { display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; font-weight:800; }
+    .adv-detail .badge.paid { background:#ecfdf5; color:#059669; }
+    .adv-detail .badge.unpaid { background:#fff1f2; color:#e11d48; }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="adv-detail">
+  <div class="wrap">
+    <div class="topbar">
+      <a class="icon" href="{{ url_for('teacher_portal.advances') }}" title="رجوع إلى السلفيات"><i class="fas fa-arrow-right"></i></a>
+      <a class="icon" href="{{ url_for('teacher_portal.accounting') }}" title="رجوع إلى المحاسبة"><i class="fas fa-wallet"></i></a>
+      <a class="icon" href="{{ url_for('teacher_portal.dashboard') }}" title="لوحة المدرّس"><i class="fas fa-home"></i></a>
+      <h3 class="title">تفاصيل السلفة رقم #{{ advance.id }}</h3>
+    </div>
+
+    <section class="card">
+      <div class="card-h">
+        <strong>معلومات أساسية</strong>
+        <span class="badge {{ 'paid' if advance.is_fully_deducted else 'unpaid' }}">{{ status_label }}</span>
+      </div>
+      <div class="card-b">
+        <div class="grid">
+          <div class="item">
+            <div class="label">المبلغ</div>
+            <div class="value">{{ '%.0f'|format(advance.amount or 0) }}</div>
+          </div>
+          <div class="item">
+            <div class="label">المتبقي</div>
+            <div class="value">{{ '%.0f'|format(advance.remaining_amount or 0) }}</div>
+          </div>
+          <div class="item">
+            <div class="label">المخصوم</div>
+            <div class="value">{{ '%.0f'|format(deducted or 0) }}</div>
+          </div>
+          <div class="item">
+            <div class="label">تاريخ السلفة</div>
+            <div class="value">{{ advance.advance_date.strftime('%Y-%m-%d %H:%M') if advance.advance_date else '-' }}</div>
+          </div>
+          <div class="item">
+            <div class="label">الحالة</div>
+            <div class="value">{{ status_label }}</div>
+          </div>
+          <div class="item">
+            <div class="label">أنشئت بواسطة</div>
+            <div class="value">{{ advance.created_by_user.username if advance.created_by_user else '-' }}</div>
+          </div>
+        </div>
+        <div class="item" style="margin-top:12px;">
+          <div class="label">ملاحظات</div>
+          <div class="value">{{ advance.notes or 'لا توجد ملاحظات' }}</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

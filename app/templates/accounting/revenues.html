@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الإيرادات - نظام إدارة المدرسة</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { 
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 50%, #dee2e6 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .container-fluid { padding: 20px; }
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+        .search-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+        }
+        .table-container {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+        }
+        .table th {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 15px;
+            text-align: center;
+        }
+        .table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+        }
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            border: 1px solid #f0f0f0;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .chart-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(0,0,0,0.15);
+        }
+        .chart-container h6 {
+            color: #2c3e50;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .table-container {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .table-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #3498db;
+            border-radius: 10px;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 12px 15px;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #3498db;
+            box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            border: none;
+            border-radius: 10px;
+            padding: 12px 25px;
+        }
+        .page-header {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        .page-title {
+            color: white;
+            text-align: right;
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+        .nav-icons {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .nav-icon {
+            color: #7f8c8d;
+            padding: 16px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .nav-icon.dashboard {
+            color: #e74c3c;
+        }
+        .nav-icon.dashboard:hover {
+            color: #c0392b;
+            transform: translateY(-2px) scale(1.1);
+        }
+        .nav-icon.accounting {
+            color: #27ae60;
+        }
+        .nav-icon.accounting:hover {
+            color: #229954;
+            transform: translateY(-2px) scale(1.1);
+        }
+        .nav-icon i {
+            font-size: 36px;
+        }
+        
+        /* تصميم متجاوب للأجهزة المحمولة */
+        @media (max-width: 768px) {
+            .container-fluid {
+                padding: 10px;
+            }
+            
+            .page-header {
+                padding: 15px;
+                margin-bottom: 20px;
+            }
+            
+            .page-title {
+                font-size: 18px;
+                text-align: center;
+                margin-bottom: 15px;
+            }
+            
+            .nav-icons {
+                justify-content: center !important;
+                margin-top: 10px;
+            }
+            
+            .nav-icon {
+                padding: 10px;
+                margin: 0 5px;
+            }
+            
+            .nav-icon i {
+                font-size: 16px;
+            }
+            
+            .search-section {
+                padding: 15px;
+                margin-bottom: 15px;
+            }
+            
+            .search-section .row > div {
+                margin-bottom: 15px;
+            }
+            
+            .table-container {
+                margin-bottom: 20px;
+            }
+            
+            .table-responsive {
+                font-size: 14px;
+            }
+            
+            .table th, .table td {
+                padding: 8px 6px;
+                font-size: 13px;
+            }
+            
+            .chart-container {
+                padding: 15px;
+                margin-bottom: 15px;
+            }
+            
+            .chart-container h6 {
+                font-size: 13px;
+                margin-bottom: 15px;
+            }
+            
+            .row.mt-5 {
+                margin-top: 2rem !important;
+            }
+        }
+        
+        /* تصميم للأجهزة اللوحية */
+        @media (min-width: 769px) and (max-width: 992px) {
+            .container-fluid {
+                padding: 15px;
+            }
+            
+            .page-title {
+                font-size: 20px;
+            }
+            
+            .search-section {
+                padding: 20px;
+            }
+            
+            .chart-container {
+                padding: 18px;
+            }
+            
+            .table th, .table td {
+                padding: 10px 8px;
+                font-size: 14px;
+            }
+        }
+        
+        /* تصميم للشاشات الصغيرة جداً */
+        @media (max-width: 576px) {
+            .page-header .row {
+                flex-direction: column;
+            }
+            
+            .page-title {
+                font-size: 16px;
+                text-align: center;
+                margin-bottom: 10px;
+            }
+            
+            .nav-icons {
+                justify-content: center !important;
+                gap: 10px;
+            }
+            
+            .search-section .col-md-4,
+            .search-section .col-md-3,
+            .search-section .col-md-2 {
+                width: 100%;
+                margin-bottom: 10px;
+            }
+            
+            .btn {
+                width: 100%;
+                margin-top: 10px;
+            }
+            
+            .table-responsive {
+                font-size: 12px;
+            }
+            
+            .table th, .table td {
+                padding: 6px 4px;
+                font-size: 11px;
+            }
+            
+            .badge {
+                font-size: 10px;
+            }
+            
+            .chart-container {
+                padding: 12px;
+            }
+            
+            .chart-container h6 {
+                font-size: 12px;
+            }
+        }
+        
+        /* تحسينات إضافية للتجاوب */
+        .table-responsive {
+            border-radius: 15px;
+        }
+        
+        @media (max-width: 768px) {
+            .col-md-4:not(.chart-col) {
+                margin-bottom: 20px;
+            }
+        }
+        
+        /* بحث ذكي وتمييز النص */
+        .highlight {
+            background: linear-gradient(135deg, #ffeb3b, #fff176);
+            color: #333;
+            padding: 1px 3px;
+            border-radius: 3px;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(255, 235, 59, 0.6);
+        }
+        
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #3498db;
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .search-result-item {
+            padding: 12px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #ecf0f1;
+            transition: all 0.2s ease;
+        }
+        
+        .search-result-item:hover {
+            background: #ecf0f1;
+        }
+        
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        
+        .search-input-container {
+            position: relative;
+        }
+        
+        .no-results {
+            padding: 15px;
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+        
+        .table-row-hidden {
+            display: none !important;
+        }
+        
+        .table-row-highlight {
+            background-color: rgba(52, 152, 219, 0.1) !important;
+            transition: background-color 0.3s ease;
+        }
+        
+        /* تمييز النص المطابق في البحث */
+        .highlight {
+            background-color: #ffeb3b;
+            color: #333;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(255, 235, 59, 0.5);
+        }
+        
+        /* تصميم مودال الإشعار */
+        #receiptModal .modal-content {
+            border: none;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+        
+        #receipt-area {
+            max-width: 100%;
+            margin: 0;
+            background: #e3f2fd;
+            border-radius: 16px;
+            box-shadow: 0 4px 18px #bfc9d1a8;
+            border: 1.5px solid #e0e0e0;
+            font-family: 'Cairo', Arial, sans-serif;
+            direction: rtl;
+            color: #222;
+        }
+        
+        .receipt-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 26px 20px 10px 20px;
+            width: 100%;
+            text-align: center;
+            background: linear-gradient(90deg, #f8fafc 60%, #e3e8ef 100%);
+            border-bottom: 1.5px solid #e0e0e0;
+        }
+        
+        .school-logo {
+            width: 66px;
+            height: 66px;
+            margin-left: 18px;
+            border-radius: 50%;
+            border: 1.5px solid #d1d5db;
+            background: #fff;
+            object-fit: cover;
+            box-shadow: 0 2px 6px #cfd8dc88;
+        }
+        
+        .school-info {
+            text-align: right;
+        }
+        
+        .school-name {
+            font-size: 1.25em;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 2px;
+        }
+        
+        .receipt-title {
+            font-size: 1.08em;
+            color: #4666b0;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        
+        .receipt-divider {
+            border-bottom: 1.5px dashed #b3b3b3;
+            margin: 0 28px 0 28px;
+        }
+        
+        .receipt-body {
+            margin-top: 20px;
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            text-align: center;
+        }
+        
+        .receipt-row {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-end;
+            justify-content: center;
+            margin-bottom: 14px;
+            padding: 0 8px;
+            font-size: 1.08em;
+            position: relative;
+            width: 100%;
+            text-align: center;
+        }
+        
+        .receipt-key {
+            font-weight: bold;
+            color: #1565c0;
+            min-width: 180px;
+            text-align: right;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            position: relative;
+            z-index: 2;
+            background: #e3f2fd;
+            padding-left: 4px;
+        }
+        
+        .receipt-dot-leader {
+            flex: 1;
+            border-bottom: 1.5px dotted #b0bec5;
+            margin: 0 8px 3px 8px;
+            height: 1.1em;
+            position: relative;
+            top: 4px;
+            z-index: 1;
+        }
+        
+        .receipt-value {
+            color: #333;
+            font-family: 'Cairo', Arial, sans-serif;
+            text-align: left;
+            min-width: 100px;
+            font-weight: 600;
+            position: relative;
+            z-index: 2;
+            background: #e3f2fd;
+            padding-right: 4px;
+            direction: ltr;
+        }
+        
+        .receipt-footer {
+            padding: 12px 28px 0 28px;
+            text-align: center;
+        }
+        
+        .stamp-signature {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .school-stamp {
+            width: 80px;
+            opacity: 0.75;
+            margin-bottom: 4px;
+        }
+        
+        .signature {
+            font-size: 1.07em;
+            color: #374151;
+            font-weight: 600;
+        }
+        
+        .thanks {
+            margin: 10px 0 4px 0;
+            color: #4e73df;
+            font-size: 1.02em;
+            font-weight: 500;
+            letter-spacing: 0.2px;
+        }
+        
+        .receipt-actions {
+            margin-top: 8px;
+        }
+        
+        .receipt-actions .btn {
+            padding: 7px 22px;
+            font-size: 1em;
+            border-radius: 7px;
+            border: none;
+            margin: 0 7px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.2s, color 0.2s;
+        }
+        
+        .receipt-actions .btn-primary {
+            background: #4666b0;
+            color: #fff;
+            font-weight: 600;
+        }
+        
+        .receipt-actions .btn-primary:hover {
+            background: #36508a;
+        }
+        
+        .receipt-actions .btn-secondary {
+            background: #e0e0e0;
+            color: #222;
+        }
+        
+        .receipt-actions .btn-secondary:hover {
+            background: #bfc9d1;
+        }
+        
+        /* جعل صفوف الجدول قابلة للضغط */
+        .table tbody tr {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .table tbody tr:hover {
+            background-color: rgba(52, 152, 219, 0.05) !important;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- رأس الصفحة مع أيقونات التنقل -->
+        <div class="page-header">
+            <div class="row align-items-center">
+                <div class="col-lg-8 col-md-12">
+                    <h1 class="page-title">
+                        <i class="fas fa-chart-line me-3"></i>
+                        إيرادات المدرسة (رسوم الطلاب المدفوعة)
+                    </h1>
+                </div>
+                <div class="col-lg-4 col-md-12">
+                    <div class="nav-icons justify-content-end">
+                        <a href="{{ url_for('accounting.dashboard') }}" class="nav-icon dashboard" title="لوحة التحكم">
+                            <i class="fas fa-tachometer-alt"></i>
+                        </a>
+                        <a href="{{ url_for('accounting.dashboard') }}" class="nav-icon accounting" title="المحاسبة">
+                            <i class="fas fa-calculator"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- شريط البحث والفلترة -->
+        <div class="search-section">
+            <div class="row">
+                <div class="col-lg-4 col-md-6 col-sm-12">
+                    <label class="form-label">البحث الذكي باسم الطالب:</label>
+                    <input type="text" class="form-control" id="studentSearch" placeholder="ادخل اسم الطالب..." autocomplete="off">
+                </div>
+                <div class="col-lg-3 col-md-6 col-sm-12">
+                    <label class="form-label">الفصل:</label>
+                    <select class="form-select" id="classroomFilter">
+                        <option value="">جميع الفصول</option>
+                        {% for classroom in classes %}
+                        <option value="{{ classroom.name }}">{{ classroom.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-lg-3 col-md-6 col-sm-12">
+                    <label class="form-label">تاريخ الدفع:</label>
+                    <input type="date" class="form-control" id="dateFilter">
+                </div>
+                <div class="col-lg-2 col-md-6 col-sm-12 d-flex align-items-end">
+                    <button class="btn btn-primary w-100" onclick="filterRevenues()">
+                        <i class="fas fa-search"></i> بحث
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول الإيرادات -->
+        <div class="table-container mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>قائمة الإيرادات</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>الرقم</th>
+                            <th>اسم الطالب</th>
+                            <th>المبلغ (ألف جنيه)</th>
+                            <th>تاريخ الدفع</th>
+                            <th>الفصل</th>
+                        </tr>
+                    </thead>
+                    <tbody id="revenuesTable">
+                        {% for revenue in revenues %}
+                        <tr data-student-id="{{ revenue.student_id }}" 
+                            data-classroom-fee="{{ revenue.classroom_fee }}" 
+                            data-remaining="{{ revenue.remaining_amount }}" 
+                            data-payment-status="{{ revenue.payment_status }}"
+                            data-payment-status-color="{{ revenue.payment_status_color }}">
+                            <td>{{ loop.index }}</td>
+                            <td>{{ revenue.student_name }}</td>
+                            <td><strong class="text-success">{{ "{:,.0f}".format(revenue.amount / 1000) }} ألف جنيه</strong></td>
+                            <td>{{ revenue.payment_date.strftime('%Y-%m-%d') if revenue.payment_date else 'غير محدد' }}</td>
+                            <td><span class="badge bg-primary">{{ revenue.classroom_name }}</span></td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4">لا توجد إيرادات</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- الرسوم البيانية -->
+        <div class="row mt-5">
+            <!-- إيرادات الأسبوع -->
+            <div class="col-lg-4 col-md-6 col-sm-12 chart-col">
+                <div class="chart-container">
+                    <h6 class="text-center mb-3"><i class="fas fa-calendar-week me-2"></i>إيرادات الأسبوع</h6>
+                    <canvas id="weeklyChart" height="200"></canvas>
+                </div>
+            </div>
+            
+            <!-- إيرادات الشهور -->
+            <div class="col-lg-4 col-md-6 col-sm-12 chart-col">
+                <div class="chart-container">
+                    <h6 class="text-center mb-3"><i class="fas fa-calendar-alt me-2"></i>إيرادات الشهور</h6>
+                    <canvas id="monthlyChart" height="200"></canvas>
+                </div>
+            </div>
+            
+            <!-- إيرادات حسب الفصل -->
+            <div class="col-lg-4 col-md-12 col-sm-12 chart-col">
+                <div class="chart-container">
+                    <h6 class="text-center mb-3"><i class="fas fa-school me-2"></i>إيرادات حسب الفصل</h6>
+                    <canvas id="classroomChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال إشعار الدفع -->
+    <div class="modal fade" id="receiptModal" tabindex="-1" aria-labelledby="receiptModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border: none; border-radius: 20px;">
+                <div class="modal-body p-0">
+                    <div id="receipt-area" style="text-align:center; padding: 36px 36px 24px 36px;">
+                        <div class="receipt-header">
+                            <img src="{{ url_for('static', filename='img/school_logo.png') }}" alt="شعار المدرسة" class="school-logo" onerror="this.style.display='none';">
+                            <div class="school-info">
+                                <div class="school-name">مدرسة النور الأهلية</div>
+                                <div class="receipt-title">إيصال دفع رسوم مدرسية</div>
+                            </div>
+                        </div>
+                        <div class="receipt-divider"></div>
+                        <div class="receipt-body">
+                            <div class="receipt-row">
+                                <span class="receipt-key">رقم الإيصال:</span>
+                                <span class="receipt-dot-leader"></span>
+                                <span class="receipt-value" id="modal-receipt-number"></span>
+                            </div>
+                            <div class="receipt-row">
+                                <span class="receipt-key">تاريخ الدفع:</span>
+                                <span class="receipt-dot-leader"></span>
+                                <span class="receipt-value" id="modal-payment-date"></span>
+                            </div>
+                            <div class="receipt-row">
+                                <span class="receipt-key">اسم الطالب:</span>
+                                <span class="receipt-dot-leader"></span>
+                                <span class="receipt-value" id="modal-student-name"></span>
+                            </div>
+                            <div class="receipt-row">
+                                <span class="receipt-key">الفصل الدراسي:</span>
+                                <span class="receipt-dot-leader"></span>
+                                <span class="receipt-value" id="modal-classroom-name"></span>
+                            </div>
+                            <div class="receipt-row">
+                                <span class="receipt-key">المبلغ المدفوع:</span>
+                                <span class="receipt-dot-leader"></span>
+                                <span class="receipt-value" style="color:#27ae60; font-weight:bold;" id="modal-amount"></span>
+                            </div>
+                            <div class="receipt-row">
+                                <span class="receipt-key">المتبقي:</span>
+                                <span class="receipt-dot-leader"></span>
+                                <span class="receipt-value" style="color:#e67e22; font-weight:bold;" id="modal-remaining">0 ألف جنيه</span>
+                            </div>
+                            <div class="receipt-row">
+                                <span class="receipt-key">حالة السداد:</span>
+                                <span class="receipt-dot-leader"></span>
+                                <span class="receipt-value" id="modal-payment-status">مسدد</span>
+                            </div>
+                        </div>
+                        <div class="receipt-divider"></div>
+                        <div class="receipt-footer">
+                            <div class="stamp-signature">
+                                <img src="{{ url_for('static', filename='img/stamp.png') }}" alt="ختم المدرسة" class="school-stamp" onerror="this.style.display='none';">
+                                <div class="signature">توقيع الإدارة:</div>
+                                <div style="width: 130px; margin: 7px 0; display: block;">
+                                    <svg viewBox="0 0 220 70" width="120" height="38" style="display:block; margin:auto;">
+                                        <path d="M38,60 Q15,20 50,18 Q90,22 52,60 Q30,50 40,37 Q58,15 80,38" stroke="#111" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+                                        <path d="M82,38 Q95,50 110,40 Q125,30 135,40 Q145,50 155,35 Q160,30 170,40" stroke="#111" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+                                        <path d="M175,47 L195,65" stroke="#111" stroke-width="2" fill="none"/>
+                                        <path d="M195,47 L175,65" stroke="#111" stroke-width="2" fill="none"/>
+                                        <circle cx="210" cy="53" r="1.2" fill="#111" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="thanks">شكرًا لاختياركم مدرستنا ونتمنى لكم التوفيق والنجاح!</div>
+                            <div class="receipt-actions">
+                                <button onclick="printReceipt()" class="btn btn-primary">طباعة الإيصال</button>
+                                <button onclick="closeReceiptModal()" class="btn btn-secondary">إغلاق</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // تحميل الرسوم البيانية عند تحميل الصفحة
+        document.addEventListener('DOMContentLoaded', function() {
+            loadWeeklyChart();
+            loadMonthlyChart();
+            loadClassroomChart();
+            setupFilters();
+            
+            // اختبار وجود بيانات في الجدول
+            const tableBody = document.getElementById('revenuesTable');
+            if (tableBody) {
+                console.log('تم العثور على جدول الإيرادات');
+                console.log('محتوى الجدول:', tableBody.innerHTML);
+            } else {
+                console.error('لم يتم العثور على جدول الإيرادات');
+            }
+        });
+        
+        // وظيفة اختبار المودال
+        function testReceiptModal() {
+            console.log('اختبار المودال...');
+            showReceiptModal('أحمد محمد علي', '2500 جنيه', '2024-01-15', 'الصف الأول أ');
+        }
+
+        // إعداد الفلاتر والبحث الذكي
+        function setupFilters() {
+            const searchInput = document.getElementById('studentSearch');
+            
+            // بحث ذكي فوري (بدون قائمة منسدلة)
+            searchInput.addEventListener('input', function(e) {
+                filterRevenues();
+            });
+            
+            // فلاتر أخرى
+            document.getElementById('classroomFilter').addEventListener('change', filterRevenues);
+            document.getElementById('dateFilter').addEventListener('change', filterRevenues);
+            
+            // إضافة مستمع الضغط على صفوف الجدول
+            setupTableClickHandlers();
+        }
+        
+        // إعداد مستمعات الضغط على صفوف الجدول
+        function setupTableClickHandlers() {
+            // إزالة المستمعات القديمة أولاً
+            const existingRows = document.querySelectorAll('#revenuesTable tr');
+            existingRows.forEach(row => {
+                row.replaceWith(row.cloneNode(true));
+            });
+            
+            // إضافة مستمعات جديدة
+            const tableRows = document.querySelectorAll('#revenuesTable tr');
+            console.log('عدد الصفوف الموجودة:', tableRows.length);
+            
+            tableRows.forEach((row, index) => {
+                // تجاهل صف "لا توجد إيرادات" والصفوف الفارغة
+                if (row.cells.length >= 5 && !row.textContent.includes('لا توجد إيرادات')) {
+                    row.style.cursor = 'pointer';
+                    row.title = 'اضغط لعرض إشعار الدفع';
+                    
+                    row.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        console.log('تم الضغط على الصف:', index);
+                        
+                        const studentName = this.cells[1].textContent.trim();
+                        const amount = this.cells[2].textContent.trim();
+                        const paymentDate = this.cells[3].textContent.trim();
+                        const classroom = this.cells[4].textContent.trim();
+                        
+                        console.log('بيانات الطالب:', { studentName, amount, paymentDate, classroom });
+                        
+                        // تنظيف البيانات من العلامات والتنسيق
+                        const cleanAmount = amount.replace(/[^\d\u0660-\u0669]/g, '') + ' ألف جنيه';
+                        const cleanClassroom = classroom.replace(/[^\u0621-\u064A\u0660-\u06690-9\s]/g, '');
+                        
+                        showReceiptModal(studentName, cleanAmount, paymentDate, cleanClassroom);
+                    });
+                    
+                    console.log('تم إضافة مستمع للصف:', index, 'بيانات الصف:', row.cells[1]?.textContent);
+                }
+            });
+        }
+        
+        // عرض مودال الإشعار
+        function showReceiptModal(studentName, amount, paymentDate, classroom) {
+            console.log('تم استدعاء showReceiptModal مع البيانات:', { studentName, amount, paymentDate, classroom });
+            
+            // تعبئة بيانات الإشعار
+            const receiptNumber = 'REC-' + Date.now().toString().slice(-6);
+            document.getElementById('modal-receipt-number').textContent = receiptNumber;
+            document.getElementById('modal-payment-date').textContent = paymentDate;
+            document.getElementById('modal-student-name').textContent = studentName;
+            document.getElementById('modal-classroom-name').textContent = classroom;
+            document.getElementById('modal-amount').textContent = amount;
+            
+            console.log('تم تعبئة بيانات المودال');
+            
+            // عرض المودال
+            const modalElement = document.getElementById('receiptModal');
+            if (modalElement) {
+                const modal = new bootstrap.Modal(modalElement);
+                modal.show();
+                console.log('تم عرض المودال');
+            } else {
+                console.error('لم يتم العثور على عنصر المودال');
+            }
+        }
+        
+        // طباعة الإشعار
+        function printReceipt() {
+            const receiptArea = document.getElementById('receipt-area');
+            const originalContent = document.body.innerHTML;
+            
+            // إخفاء الأزرار أثناء الطباعة
+            const actions = document.querySelector('.receipt-actions');
+            actions.style.display = 'none';
+            
+            // طباعة المحتوى
+            document.body.innerHTML = receiptArea.outerHTML;
+            window.print();
+            
+            // استعادة المحتوى الأصلي
+            document.body.innerHTML = originalContent;
+            
+            // إعادة تحميل الصفحة لاستعادة الوظائف
+            location.reload();
+        }
+        
+        // إغلاق مودال الإشعار
+        function closeReceiptModal() {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('receiptModal'));
+            if (modal) {
+                modal.hide();
+            }
+        }
+
+        // تمييز النص المطابق
+        function highlightText(text, query) {
+            if (!query) return text;
+            const regex = new RegExp(`(${query})`, 'gi');
+            return text.replace(regex, '<span class="highlight">$1</span>');
+        }
+        
+        // فلترة الإيرادات مع تمييز النص
+        function filterRevenues() {
+            const studentName = document.getElementById('studentSearch').value.toLowerCase();
+            const classroom = document.getElementById('classroomFilter').value;
+            const date = document.getElementById('dateFilter').value;
+            
+            const rows = document.querySelectorAll('#revenuesTable tr');
+            
+            rows.forEach(row => {
+                const studentCell = row.cells[1];
+                const classroomCell = row.cells[4]?.textContent || '';
+                const dateCell = row.cells[3]?.textContent || '';
+                
+                if (studentCell) {
+                    const originalText = studentCell.getAttribute('data-original') || studentCell.textContent;
+                    studentCell.setAttribute('data-original', originalText);
+                    
+                    const matchesStudent = !studentName || originalText.toLowerCase().includes(studentName);
+                    const matchesClassroom = !classroom || classroomCell.includes(classroom);
+                    const matchesDate = !date || dateCell.includes(date);
+                    
+                    if (matchesStudent && matchesClassroom && matchesDate) {
+                        row.style.display = '';
+                        row.classList.remove('table-row-hidden');
+                        
+                        // تمييز النص المطابق
+                        if (studentName && matchesStudent) {
+                            studentCell.innerHTML = highlightText(originalText, studentName);
+                            row.classList.add('table-row-highlight');
+                        } else {
+                            studentCell.innerHTML = originalText;
+                            row.classList.remove('table-row-highlight');
+                        }
+                    } else {
+                        row.style.display = 'none';
+                        row.classList.add('table-row-hidden');
+                    }
+                }
+            });
+            
+            // إعادة إعداد مستمعات الضغط بعد الفلترة
+            setupTableClickHandlers();
+        }
+
+        // رسم بياني للأسبوع
+        function loadWeeklyChart() {
+            fetch('/accounting/api/revenues/weekly')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('weeklyChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'الإيرادات',
+                                data: data.data,
+                                backgroundColor: 'rgba(52, 152, 219, 0.8)',
+                                borderColor: 'rgba(52, 152, 219, 1)',
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true } }
+                        }
+                    });
+                })
+                .catch(error => console.error('Error loading weekly chart:', error));
+        }
+
+        // رسم بياني للشهور
+        function loadMonthlyChart() {
+            fetch('/accounting/api/revenues/monthly')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('monthlyChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'الإيرادات',
+                                data: data.data,
+                                backgroundColor: 'rgba(46, 204, 113, 0.2)',
+                                borderColor: 'rgba(46, 204, 113, 1)',
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true } }
+                        }
+                    });
+                })
+                .catch(error => console.error('Error loading monthly chart:', error));
+        }
+
+        // رسم بياني للفصول (أعمدة بيانية)
+        function loadClassroomChart() {
+            fetch('/accounting/api/revenues/by-classroom')
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('classroomChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'الإيرادات',
+                                data: data.data,
+                                backgroundColor: data.labels.map((_, index) => {
+                                    const colors = [
+                                        'rgba(52, 152, 219, 0.8)',   // أزرق
+                                        'rgba(231, 76, 60, 0.8)',    // أحمر
+                                        'rgba(46, 204, 113, 0.8)',   // أخضر
+                                        'rgba(243, 156, 18, 0.8)',   // برتقالي
+                                        'rgba(155, 89, 182, 0.8)',   // بنفسجي
+                                        'rgba(26, 188, 156, 0.8)',   // أزرق مخضر
+                                        'rgba(52, 73, 94, 0.8)',     // رمادي
+                                        'rgba(230, 126, 34, 0.8)',   // برتقالي غامق
+                                        'rgba(241, 196, 15, 0.8)',   // أصفر
+                                        'rgba(192, 57, 43, 0.8)',    // أحمر غامق
+                                        'rgba(142, 68, 173, 0.8)',   // بنفسجي غامق
+                                        'rgba(39, 174, 96, 0.8)',    // أخضر غامق
+                                        'rgba(41, 128, 185, 0.8)',   // أزرق غامق
+                                        'rgba(211, 84, 0, 0.8)',     // برتقالي محمر
+                                        'rgba(125, 60, 152, 0.8)'    // بنفسجي محمر
+                                    ];
+                                    return colors[index % colors.length];
+                                }),
+                                borderColor: data.labels.map((_, index) => {
+                                    const colors = [
+                                        'rgba(52, 152, 219, 1)',   // أزرق
+                                        'rgba(231, 76, 60, 1)',    // أحمر
+                                        'rgba(46, 204, 113, 1)',   // أخضر
+                                        'rgba(243, 156, 18, 1)',   // برتقالي
+                                        'rgba(155, 89, 182, 1)',   // بنفسجي
+                                        'rgba(26, 188, 156, 1)',   // أزرق مخضر
+                                        'rgba(52, 73, 94, 1)',     // رمادي
+                                        'rgba(230, 126, 34, 1)',   // برتقالي غامق
+                                        'rgba(241, 196, 15, 1)',   // أصفر
+                                        'rgba(192, 57, 43, 1)',    // أحمر غامق
+                                        'rgba(142, 68, 173, 1)',   // بنفسجي غامق
+                                        'rgba(39, 174, 96, 1)',    // أخضر غامق
+                                        'rgba(41, 128, 185, 1)',   // أزرق غامق
+                                        'rgba(211, 84, 0, 1)',     // برتقالي محمر
+                                        'rgba(125, 60, 152, 1)'    // بنفسجي محمر
+                                    ];
+                                    return colors[index % colors.length];
+                                }),
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: { display: false }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        callback: function(value) {
+                                            return value + ' جنيه';
+                                        }
+                                    }
+                                },
+                                x: {
+                                    ticks: {
+                                        maxRotation: 45,
+                                        minRotation: 0
+                                    }
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => console.error('Error loading classroom chart:', error));
+        }
+
+        // تمييز النص المطابق
+        function highlightText(text, query) {
+            if (!query) return text;
+            const regex = new RegExp(`(${query})`, 'gi');
+            return text.replace(regex, '<span class="highlight">$1</span>');
+        }
+
+        // فلترة الإيرادات مع تمييز النص
+        function filterRevenues() {
+            const studentName = document.getElementById('studentSearch').value.toLowerCase();
+            const classroom = document.getElementById('classroomFilter').value;
+            const date = document.getElementById('dateFilter').value;
+            
+            const rows = document.querySelectorAll('#revenuesTable tr');
+            
+            rows.forEach(row => {
+                const studentCell = row.cells[1];
+                const classroomCell = row.cells[4]?.textContent || '';
+                const dateCell = row.cells[3]?.textContent || '';
+                
+                if (studentCell) {
+                    const originalText = studentCell.getAttribute('data-original-text') || studentCell.textContent;
+                    if (!studentCell.getAttribute('data-original-text')) {
+                        studentCell.setAttribute('data-original-text', originalText);
+                    }
+                    
+                    const matchesStudent = !studentName || originalText.toLowerCase().includes(studentName);
+                    const matchesClassroom = !classroom || classroomCell.includes(classroom);
+                    const matchesDate = !date || dateCell.includes(date);
+                    
+                    if (matchesStudent && matchesClassroom && matchesDate) {
+                        row.style.display = '';
+                        row.classList.remove('table-row-hidden');
+                        
+                        if (studentName && matchesStudent) {
+                            studentCell.innerHTML = highlightText(originalText, studentName);
+                            row.classList.add('table-row-highlight');
+                        } else {
+                            studentCell.innerHTML = originalText;
+                            row.classList.remove('table-row-highlight');
+                        }
+                    } else {
+                        row.style.display = 'none';
+                        row.classList.add('table-row-hidden');
+                    }
+                }
+            });
+            
+            // إعادة إعداد مستمعات الضغط بعد الفلترة
+            setupTableClickHandlers();
+        }
+
+        // إعداد مستمعات الضغط على صفوف الجدول
+        function setupTableClickHandlers() {
+            // إزالة المستمعات القديمة أولاً
+            const existingRows = document.querySelectorAll('#revenuesTable tr');
+            existingRows.forEach(row => {
+                row.replaceWith(row.cloneNode(true));
+            });
+            
+            // إضافة مستمعات جديدة
+            const tableRows = document.querySelectorAll('#revenuesTable tr');
+            console.log('عدد الصفوف الموجودة:', tableRows.length);
+            
+            tableRows.forEach((row, index) => {
+                if (row.cells.length >= 5 && !row.textContent.includes('لا توجد إيرادات')) {
+                    row.style.cursor = 'pointer';
+                    row.title = 'اضغط لعرض إشعار الدفع';
+                    
+                    row.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        
+                        // جلب البيانات من الخلايا
+                        const studentName = this.cells[1].textContent.trim();
+                        const amount = this.cells[2].textContent.trim();
+                        const paymentDate = this.cells[3].textContent.trim();
+                        const classroom = this.cells[4].textContent.trim();
+                        
+                        // جلب البيانات الإضافية من data attributes
+                        const remainingAmount = this.getAttribute('data-remaining') || '0';
+                        const paymentStatus = this.getAttribute('data-payment-status') || 'جزئي';
+                        const paymentStatusColor = this.getAttribute('data-payment-status-color') || 'warning';
+                        const classroomFee = this.getAttribute('data-classroom-fee') || '0';
+                        
+                        // تنظيف البيانات من العلامات والتنسيق
+                        const cleanAmount = amount.replace(/[^\d\u0660-\u0669]/g, '') + ' جنيه';
+                        const cleanClassroom = classroom.replace(/[^\u0621-\u064A\u0660-\u06690-9\s]/g, '');
+                        const cleanRemaining = remainingAmount + ' جنيه';
+                        
+                        console.log('بيانات الصف المضغوط:', {
+                            studentName,
+                            cleanAmount,
+                            paymentDate,
+                            cleanClassroom,
+                            cleanRemaining,
+                            paymentStatus,
+                            paymentStatusColor,
+                            classroomFee
+                        });
+                        
+                        showReceiptModal(studentName, cleanAmount, paymentDate, cleanClassroom, cleanRemaining, paymentStatus, paymentStatusColor);
+                    });
+                    
+                    console.log('تم إضافة مستمع للصف:', index, 'بيانات الصف:', row.cells[1]?.textContent);
+                }
+            });
+        }
+
+        // عرض مودال الإشعار مع البيانات المحدثة
+        function showReceiptModal(studentName, amount, paymentDate, classroom, remainingAmount, paymentStatus, paymentStatusColor) {
+            console.log('تم استدعاء showReceiptModal مع البيانات:', { 
+                studentName, amount, paymentDate, classroom, remainingAmount, paymentStatus, paymentStatusColor 
+            });
+            
+            // تعبئة بيانات الإشعار
+            const receiptNumber = 'REC-' + Date.now().toString().slice(-6);
+            document.getElementById('modal-receipt-number').textContent = receiptNumber;
+            document.getElementById('modal-payment-date').textContent = paymentDate;
+            document.getElementById('modal-student-name').textContent = studentName;
+            document.getElementById('modal-classroom-name').textContent = classroom;
+            document.getElementById('modal-amount').textContent = amount;
+            
+            // تحديث المتبقي وحالة السداد
+            const remainingElement = document.getElementById('modal-remaining');
+            const statusElement = document.getElementById('modal-payment-status');
+            
+            if (remainingElement) {
+                remainingElement.textContent = remainingAmount;
+                remainingElement.style.color = remainingAmount === '0 جنيه' ? '#27ae60' : '#e67e22';
+            }
+            
+            if (statusElement) {
+                statusElement.textContent = paymentStatus;
+                statusElement.className = `badge bg-${paymentStatusColor}`;
+                statusElement.style.fontSize = '0.9em';
+                statusElement.style.padding = '4px 8px';
+            }
+            
+            console.log('تم تعبئة بيانات المودال مع المتبقي:', remainingAmount, 'وحالة السداد:', paymentStatus);
+            
+            // عرض المودال
+            const modalElement = document.getElementById('receiptModal');
+            if (modalElement) {
+                const modal = new bootstrap.Modal(modalElement);
+                modal.show();
+                console.log('تم عرض المودال');
+            } else {
+                console.error('لم يتم العثور على عنصر المودال');
+            }
+        }
+
+        // طباعة الإشعار
+        function printReceipt() {
+            const receiptArea = document.getElementById('receipt-area');
+            const originalContent = document.body.innerHTML;
+            
+            // إخفاء الأزرار أثناء الطباعة
+            const actions = document.querySelector('.receipt-actions');
+            actions.style.display = 'none';
+            
+            // طباعة المحتوى
+            document.body.innerHTML = receiptArea.outerHTML;
+            window.print();
+            
+            // استعادة المحتوى الأصلي
+            document.body.innerHTML = originalContent;
+            
+            // إعادة تحميل الصفحة لاستعادة الوظائف
+            location.reload();
+        }
+
+        // إعداد الفلاتر والبحث الذكي
+        function setupFilters() {
+            const searchInput = document.getElementById('studentSearch');
+            
+            // بحث ذكي فوري (بدون قائمة منسدلة)
+            searchInput.addEventListener('input', function(e) {
+                filterRevenues();
+            });
+            
+            // فلاتر أخرى
+            document.getElementById('classroomFilter').addEventListener('change', filterRevenues);
+            document.getElementById('dateFilter').addEventListener('change', filterRevenues);
+            
+            // إضافة مستمع الضغط على صفوف الجدول
+            setupTableClickHandlers();
+        }
+
+        // تحميل الرسوم البيانية عند تحميل الصفحة
+        document.addEventListener('DOMContentLoaded', function() {
+            loadWeeklyChart();
+            loadMonthlyChart();
+            loadClassroomChart();
+            setupFilters();
+            
+            // اختبار وجود بيانات في الجدول
+            const tableBody = document.getElementById('revenuesTable');
+            if (tableBody) {
+                console.log('تم العثور على جدول الإيرادات');
+                console.log('عدد الصفوف:', tableBody.querySelectorAll('tr').length);
+            } else {
+                console.error('لم يتم العثور على جدول الإيرادات');
+            }
+        });
+    </script>
+</body>
+</html>

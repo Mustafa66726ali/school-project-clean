@@ -1,0 +1,56 @@
+{% extends 'teachers/base.html' %}
+{% block teacher_content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-user"></i> تفاصيل العامل
+        </h6>
+    </div>
+    <div class="card-body">
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <strong>رقم العامل:</strong> {{ worker.worker_number }}
+            </div>
+            <div class="col-md-6">
+                <strong>الاسم الكامل:</strong> {{ worker.full_name }}
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <strong>المسمى الوظيفي:</strong> {{ worker.job_title }}
+            </div>
+            <div class="col-md-4">
+                <strong>نوع العقد:</strong> {{ worker.contract_type }}
+            </div>
+            <div class="col-md-4">
+                <strong>المرتب الشهري:</strong> {{ '{:,.0f}'.format(worker.monthly_salary) if worker.monthly_salary else '-' }}
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <strong>رقم الجوال:</strong> {{ worker.phone or '-' }}
+            </div>
+            <div class="col-md-4">
+                <strong>البريد الإلكتروني:</strong> {{ worker.email or '-' }}
+            </div>
+            <div class="col-md-4">
+                <strong>تاريخ التعيين:</strong> {{ worker.hire_date.strftime('%Y-%m-%d') if worker.hire_date else '-' }}
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-md-2">
+                <strong>الحالة:</strong>
+                {% if worker.is_active %}
+                    <span class="badge bg-success">نشط</span>
+                {% else %}
+                    <span class="badge bg-danger">غير نشط</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="mt-3">
+            <a href="{{ url_for('workers.edit', id=worker.id) }}" class="btn btn-primary"><i class="fas fa-edit"></i> تعديل</a>
+            <a href="{{ url_for('workers.index') }}" class="btn btn-secondary">العودة للقائمة</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

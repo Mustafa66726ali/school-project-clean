@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}لوحة الإدارة{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            background: linear-gradient(135deg, #f0f2ff 0%, #e7eaff 100%);
+            margin: 0;
+            padding: 0;
+            color: #222;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 16px;
+        }
+        header {
+            background: #4e54c8;
+            color: #fff;
+            padding: 18px 0 12px 0;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+        .messages {
+            margin: 10px 0 20px 0;
+            padding: 10px;
+            border-radius: 7px;
+            background: #fffbe9;
+            color: #c0392b;
+            font-size: 1.1em;
+        }
+        .navbar {
+            background: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .navbar-brand {
+            font-weight: bold;
+            color: #4e54c8 !important;
+        }
+        .nav-link {
+            color: #555 !important;
+            padding: 10px 15px !important;
+            transition: all 0.3s;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #4e54c8 !important;
+            background: #f8f9fa;
+        }
+        .nav-link i {
+            margin-left: 5px;
+        }
+        a { color: #4e54c8; text-decoration: none; }
+        a:hover { text-decoration: none; }
+        /* تحسين لوحة إشعارات الأدمن */
+        .notif-panel-header{
+            display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #eee;background:#f9fafb;position:sticky;top:0;z-index:1
+        }
+        .notif-title{font-weight:700;color:#333;margin:0}
+        .notif-markall{border:none;background:#4e54c8;color:#fff;padding:6px 10px;border-radius:6px;font-size:12px}
+        .notif-markall:hover{background:#3f44b3}
+        .notif-item{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid #f1f3f5}
+        .notif-item:hover{background:#f8f9ff}
+        .notif-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eef1ff;color:#4e54c8;flex:0 0 36px}
+        .notif-content{flex:1}
+        .notif-title-text{font-weight:700;color:#222}
+        .notif-body{color:#6b7280;white-space:pre-wrap}
+        .notif-meta{font-size:12px;color:#9aa0a6;margin-top:2px}
+        .notif-badge-new{height:20px}
+        .notif-empty{padding:24px;text-align:center;color:#8592a3}
+        .notif-empty i{font-size:28px;color:#c3c9d4;margin-bottom:6px}
+        /* حركات عصرية للشارة والجرس والقائمة */
+        @keyframes pulseBadge{0%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.1)}100%{transform:translate(-50%,-50%) scale(1)}}
+        .badge.pulse{animation:pulseBadge 1.2s ease-in-out infinite}
+        @keyframes bellShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg)}40%{transform:rotate(8deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
+        .shake{animation:bellShake 0.8s ease}
+        @keyframes dropdownIn{from{opacity:0;transform:translateY(-6px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+        .anim-open{animation:dropdownIn .18s ease forwards}
+        @keyframes dropdownOut{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-6px) scale(0.98)}}
+        .anim-close{animation:dropdownOut .16s ease forwards}
+        @keyframes badgeBump{0%{transform:translate(-50%,-50%) scale(1)}30%{transform:translate(-50%,-50%) scale(1.15)}60%{transform:translate(-50%,-50%) scale(0.95)}100%{transform:translate(-50%,-50%) scale(1)}}
+        .badge.bump{animation:badgeBump .35s ease}
+        /* تحسين شريط التمرير */
+        [data-admin-panel]::-webkit-scrollbar{width:8px}
+        [data-admin-panel]::-webkit-scrollbar-thumb{background:#c9cfee;border-radius:8px}
+        [data-admin-panel]::-webkit-scrollbar-track{background:transparent}
+        /* احترام تفضيل تقليل الحركة */
+        @media (prefers-reduced-motion: reduce){
+          .anim-open,.anim-close,.shake{animation:none !important}
+          .badge.pulse,.badge.bump{animation:none !important}
+          *{scroll-behavior:auto}
+        }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% if not (request.endpoint and request.endpoint.startswith('teacher_portal.')) %}
+    <header>
+        <h1>{% block header %}مدرستي الذكية - لوحة الإدارة{% endblock %}</h1>
+    </header>
+    {% endif %}
+    
+    {% if not (request.endpoint and request.endpoint.startswith('teacher_portal.')) %}
+    <!-- شريط التنقل -->
+    <nav class="navbar navbar-expand-lg navbar-light">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('main.home') }}">
+                <i class="fas fa-school"></i> مدرستي الذكية
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'workers.index' %}active{% endif %}"
+                           href="{{ url_for('workers.index') }}">
+                            <i class="fas fa-users-cog"></i> العمال
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'main.home' %}active{% endif %}" 
+                           href="{{ url_for('main.home') }}">
+                            <i class="fas fa-home"></i> الرئيسية
+                        </a>
+                    </li>
+                    {% if current_user.is_authenticated and current_user.role == 'teacher' %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and request.endpoint.startswith('teacher_portal.') %}active{% endif %}"
+                           href="{{ url_for('teacher_portal.dashboard') }}">
+                            <i class="fas fa-chalkboard"></i> لوحة المدرّس
+                        </a>
+                    </li>
+                    {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'teacher.index' %}active{% endif %}" 
+                           href="{{ url_for('teacher.index') }}">
+                            <i class="fas fa-chalkboard-teacher"></i> المدرسون
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">
+                            <i class="fas fa-user-graduate"></i> الطلاب
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">
+                            <i class="fas fa-book"></i> المواد
+                        </a>
+                    </li>
+                    <li class="nav-item">
+    <a class="nav-link {% if request.endpoint == 'admin.classes_list' %}active{% endif %}"
+       href="{{ url_for('admin.classes_list') }}">
+        <i class="fas fa-door-open"></i> الفصول الدراسية
+    </a>
+</li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and request.endpoint.startswith('accounting.') %}active{% endif %}"
+                           href="{{ url_for('accounting.dashboard') }}">
+                            <i class="fas fa-wallet"></i> المحاسبة
+                        </a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.messages') %}active{% endif %} position-relative" href="{{ url_for('admin.messages_inbox') }}" title="الرسائل">
+                            <i class="fas fa-envelope"></i>
+                            {% if unread_messages_count and unread_messages_count > 0 %}
+                              <span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-danger">{{ unread_messages_count }}</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                    <li class="nav-item dropdown" id="adminNotifBell" style="position:relative">
+                        <a class="nav-link position-relative" href="#" title="الإشعارات">
+                            <i class="fas fa-bell"></i>
+                            <span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-danger d-none" data-admin-badge></span>
+                        </a>
+                        <div class="dropdown-menu show" data-admin-panel style="display:none; position:absolute; min-width:280px; max-width:360px; max-height:60vh; overflow-y:auto; inset-inline-end: 0; top: calc(100% + 8px);"></div>
+                    </li>
+                    {% endif %}
+                    <li class="nav-item">
+                        <span class="nav-link">
+                            <i class="far fa-user"></i> {{ current_user.username }}
+                        </span>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('auth.logout') }}">
+                            <i class="fas fa-sign-out-alt"></i> تسجيل الخروج
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+    
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="messages">
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </div>
+    <footer class="text-center py-3 mt-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6 text-md-start">
+                    <small>جميع الحقوق محفوظة &copy; {{ now.year }} مدرستي الذكية</small>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <small id="currentDateTime"></small>
+                </div>
+            </div>
+        </div>
+    </footer>
+    
+    <!-- JavaScript Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // تحديث التاريخ والوقت الحالي
+        function updateDateTime() {
+            const now = new Date();
+            const options = { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            };
+            const dateTimeStr = now.toLocaleDateString('ar-EG', options);
+            document.getElementById('currentDateTime').textContent = dateTimeStr;
+        }
+        
+        // تحديث التاريخ والوقت كل دقيقة
+        updateDateTime();
+        setInterval(updateDateTime, 60000);
+    </script>
+    {% if current_user.is_authenticated and current_user.role == 'teacher' %}
+    <script>
+      // استطلاع شارة رسائل المدرّس
+      async function pollTeacherUnread(){
+        try{
+          const res = await fetch(`{{ url_for('teacher_portal.api_unread_count') }}`);
+          if(!res.ok) return;
+          const data = await res.json();
+          const n = (data && typeof data.unread_count === 'number') ? data.unread_count : 0;
+          document.querySelectorAll('[data-teacher-unread]').forEach(el => {
+            const badge = el.querySelector('[data-badge]');
+            if(!badge) return;
+            if(n > 0){ badge.textContent = n; badge.classList.remove('d-none'); }
+            else { badge.textContent = ''; badge.classList.add('d-none'); }
+          });
+        }catch(e){ /* تجاهل مؤقت */ }
+      }
+      pollTeacherUnread();
+      setInterval(pollTeacherUnread, 5000);
+
+      // ===== إشعارات المدرّس (جرس أعلى لوحة المدرس) =====
+      const notifState = { open: false, anchor: null, panel: null };
+
+      function ensureBellUI(){
+        if (notifState.anchor && notifState.panel) return;
+        const bell = document.querySelector('.icon.bell');
+        if(!bell) return;
+        notifState.anchor = bell;
+        bell.classList.add('position-relative');
+        // شارة
+        if(!bell.querySelector('.notif-badge')){
+          const b = document.createElement('span');
+          b.className = 'position-absolute top-0 start-0 translate-middle badge rounded-pill bg-danger notif-badge d-none';
+          b.style.zIndex = '1';
+          bell.appendChild(b);
+        }
+        // لوحة القائمة
+        const panel = document.createElement('div');
+        panel.className = 'dropdown-menu show';
+        panel.style.display = 'none';
+        panel.style.position = 'absolute';
+        panel.style.minWidth = '280px';
+        panel.style.maxWidth = '360px';
+        panel.style.maxHeight = '60vh';
+        panel.style.overflowY = 'auto';
+        panel.style.boxShadow = '0 6px 16px rgba(0,0,0,0.15)';
+        panel.style.insetInlineStart = 'auto';
+        panel.style.insetInlineEnd = '0';
+        panel.style.top = 'calc(100% + 8px)';
+        bell.style.position = 'relative';
+        bell.parentElement.style.position = 'relative';
+        bell.parentElement.appendChild(panel);
+        notifState.panel = panel;
+      }
+
+      let teacherPrevUnread = null;
+      async function pollNotifUnread(){
+        try{
+          ensureBellUI();
+          if(!notifState.anchor) return;
+          const res = await fetch(`{{ url_for('teacher_portal.api_notifications_unread_count') }}`);
+          if(!res.ok) return;
+          const data = await res.json();
+          const n = (data && typeof data.unread === 'number') ? data.unread : 0;
+          const badge = notifState.anchor.querySelector('.notif-badge');
+          if(!badge) return;
+          if(n > 0){
+            const increased = (teacherPrevUnread !== null) && (n > teacherPrevUnread);
+            badge.textContent = n; badge.classList.remove('d-none'); badge.classList.add('pulse');
+            if(increased){ badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); setTimeout(()=>badge.classList.remove('bump'), 400); }
+          }
+          else { badge.textContent = ''; badge.classList.add('d-none'); badge.classList.remove('pulse'); }
+          teacherPrevUnread = n;
+        }catch(e){ /* تجاهل */ }
+      }
+      pollNotifUnread();
+      setInterval(pollNotifUnread, 5000);
+
+      async function fetchLatestNotifications(){
+        const res = await fetch(`{{ url_for('teacher_portal.api_notifications_list') }}?limit=10`);
+        if(!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data.notifications) ? data.notifications : [];
+      }
+
+      function formatDate(iso){
+        try{ return new Date(iso).toLocaleString('ar-EG'); }catch{ return ''; }
+      }
+
+      async function toggleNotifPanel(){
+        ensureBellUI();
+        if(!notifState.panel) return;
+        if(notifState.open){
+          notifState.panel.classList.remove('anim-open');
+          notifState.panel.classList.add('anim-close');
+          setTimeout(()=>{ if(notifState && notifState.panel){ notifState.panel.style.display = 'none'; notifState.panel.classList.remove('anim-close'); } }, 170);
+          notifState.open = false;
+          return;
+        }
+        // تحميل العناصر
+        notifState.panel.innerHTML = '<div class="dropdown-item text-muted">جارِ التحميل...</div>';
+        notifState.panel.style.display = 'block';
+        requestAnimationFrame(()=>{ notifState.panel.classList.remove('anim-open'); void notifState.panel.offsetWidth; notifState.panel.classList.add('anim-open'); });
+        notifState.open = true;
+        // ربط إغلاق بالسحب على الموبايل
+        try{
+          let startY = null, dragging = false;
+          const onTS = (e)=>{ startY = e.touches && e.touches[0] ? e.touches[0].clientY : null; dragging=false; };
+          const onTM = (e)=>{ if(startY==null) return; const y = e.touches[0].clientY; const dy = y - startY; if(dy > 20){ dragging = true; notifState.panel.style.transform = `translateY(${Math.min(dy,60)}px)`; notifState.panel.style.opacity = String(Math.max(0.5, 1 - dy/200)); } };
+          const onTE = ()=>{ if(dragging){ notifState.panel.style.display='none'; notifState.panel.style.transform=''; notifState.panel.style.opacity=''; notifState.open=false; } else { notifState.panel.style.transform=''; notifState.panel.style.opacity=''; } startY=null; dragging=false; };
+          notifState.panel.addEventListener('touchstart', onTS, {passive:true});
+          notifState.panel.addEventListener('touchmove', onTM, {passive:true});
+          notifState.panel.addEventListener('touchend', onTE, {passive:true});
+        }catch{}
+        try{
+          const items = await fetchLatestNotifications();
+          if(items.length === 0){
+            notifState.panel.innerHTML = '<div class="dropdown-item text-muted">لا إشعارات</div>';
+          }else{
+            notifState.panel.innerHTML = '';
+            items.forEach(n => {
+              const a = document.createElement('a');
+              a.href = n.url || '#';
+              a.className = 'dropdown-item';
+              a.innerHTML = `<div style="display:flex;gap:8px;align-items:flex-start">
+                <div style="flex:1">
+                  <div style="font-weight:700">${n.title || 'إشعار'}</div>
+                  ${n.body ? `<div class="text-muted" style="white-space:pre-wrap">${n.body}</div>` : ''}
+                  <div class="text-muted" style="font-size:12px">${formatDate(n.created_at)}</div>
+                </div>
+                ${n.is_read ? '' : '<span class="badge bg-primary">جديد</span>'}
+              </div>`;
+              a.addEventListener('click', async (ev) => {
+                // علّم كمقروء ثم انتقل
+                try{
+                  await fetch(`{{ url_for('teacher_portal.api_notifications_mark_read', nid=0) }}`.replace('0', n.id), {method:'POST'});
+                  // حدّث العداد سريعاً
+                  pollNotifUnread();
+                }catch{}
+              }, { once: true });
+              notifState.panel.appendChild(a);
+            });
+          }
+        }catch(e){
+          notifState.panel.innerHTML = '<div class="dropdown-item text-danger">تعذّر تحميل الإشعارات</div>';
+        }
+      }
+
+      // ربط الحدث
+      document.addEventListener('click', (ev) => {
+        const bell = document.querySelector('.icon.bell');
+        if(bell && bell.contains(ev.target)){
+          ev.preventDefault();
+          toggleNotifPanel();
+        }else{
+          if(notifState.open && notifState.panel){
+            notifState.panel.style.display = 'none';
+            notifState.open = false;
+          }
+        }
+      });
+    </script>
+    {% endif %}
+
+    {% if current_user.is_authenticated and current_user.role == 'admin' %}
+    <script>
+      // ===== إشعارات الأدمن =====
+      const adminBell = document.getElementById('adminNotifBell');
+      const adminBadge = adminBell ? adminBell.querySelector('[data-admin-badge]') : null;
+      const adminPanel = adminBell ? adminBell.querySelector('[data-admin-panel]') : null;
+      let adminPanelOpen = false;
+
+      let adminPrevUnread = null;
+      async function pollAdminUnread(){
+        try{
+          const res = await fetch(`{{ url_for('admin.api_admin_notifications_unread_count') }}`);
+          if(!res.ok) return;
+          const data = await res.json();
+          const n = (data && typeof data.unread === 'number') ? data.unread : 0;
+          if(adminBadge){
+            if(n > 0){
+              const increased = (adminPrevUnread !== null) && (n > adminPrevUnread);
+              adminBadge.textContent = n; adminBadge.classList.remove('d-none'); adminBadge.classList.add('pulse');
+              if(increased){ adminBadge.classList.remove('bump'); void adminBadge.offsetWidth; adminBadge.classList.add('bump'); setTimeout(()=>adminBadge.classList.remove('bump'), 400); }
+            }
+            else { adminBadge.textContent = ''; adminBadge.classList.add('d-none'); adminBadge.classList.remove('pulse'); }
+          }
+          adminPrevUnread = n;
+        }catch(e){ /* تجاهل مؤقت */ }
+      }
+      pollAdminUnread();
+      setInterval(pollAdminUnread, 5000);
+
+      async function fetchAdminNotifications(){
+        const res = await fetch(`{{ url_for('admin.api_admin_notifications_list') }}?limit=10`);
+        if(!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data.notifications) ? data.notifications : [];
+      }
+
+      function fmt(iso){ try{ return new Date(iso).toLocaleString('ar-EG'); }catch{ return ''; } }
+
+      async function toggleAdminPanel(){
+        if(!adminPanel) return;
+        if(adminPanelOpen){
+          adminPanel.classList.remove('anim-open');
+          adminPanel.classList.add('anim-close');
+          setTimeout(()=>{ adminPanel.style.display = 'none'; adminPanel.classList.remove('anim-close'); }, 170);
+          adminPanelOpen = false;
+          return;
+        }
+        adminPanel.style.display = 'block';
+        requestAnimationFrame(()=>{ adminPanel.classList.remove('anim-open'); void adminPanel.offsetWidth; adminPanel.classList.add('anim-open'); });
+        adminPanelOpen = true;
+        adminPanel.innerHTML = '<div class="dropdown-item text-muted">جارِ التحميل...</div>';
+        // ربط إغلاق بالسحب على الموبايل
+        try{
+          let aStartY = null, aDragging = false;
+          const aTS = (e)=>{ aStartY = e.touches && e.touches[0] ? e.touches[0].clientY : null; aDragging=false; };
+          const aTM = (e)=>{ if(aStartY==null) return; const y = e.touches[0].clientY; const dy = y - aStartY; if(dy > 20){ aDragging = true; adminPanel.style.transform = `translateY(${Math.min(dy,60)}px)`; adminPanel.style.opacity = String(Math.max(0.5, 1 - dy/200)); } };
+          const aTE = ()=>{ if(aDragging){ adminPanel.style.display='none'; adminPanel.style.transform=''; adminPanel.style.opacity=''; adminPanelOpen=false; } else { adminPanel.style.transform=''; adminPanel.style.opacity=''; } aStartY=null; aDragging=false; };
+          adminPanel.addEventListener('touchstart', aTS, {passive:true});
+          adminPanel.addEventListener('touchmove', aTM, {passive:true});
+          adminPanel.addEventListener('touchend', aTE, {passive:true});
+        }catch{}
+        try{
+          const items = await fetchAdminNotifications();
+          // ترويسة مع زر تحديد الكل كمقروء
+          const header = document.createElement('div');
+          header.className = 'notif-panel-header';
+          header.innerHTML = `
+            <h6 class="notif-title m-0">الإشعارات</h6>
+            <button class="notif-markall" type="button"><i class="fa fa-check-double"></i> تحديد الكل كمقروء</button>
+          `;
+          adminPanel.innerHTML = '';
+          adminPanel.appendChild(header);
+          const listWrap = document.createElement('div');
+          adminPanel.appendChild(listWrap);
+          if(items.length === 0){
+            listWrap.innerHTML = '<div class="notif-empty"><i class="fa fa-bell-slash"></i><div>لا توجد إشعارات حالياً</div></div>';
+          }else{
+            items.forEach(n => {
+              const a = document.createElement('a');
+              a.href = n.url || '#';
+              a.className = 'dropdown-item notif-item';
+              a.innerHTML = `
+                <div class="notif-icon"><i class="fa fa-bell"></i></div>
+                <div class="notif-content">
+                  <div class="d-flex align-items-start justify-content-between">
+                    <div class="notif-title-text">${n.title || 'إشعار'}</div>
+                    ${n.is_read ? '' : '<span class="badge bg-primary notif-badge-new">جديد</span>'}
+                  </div>
+                  ${n.body ? `<div class="notif-body">${n.body}</div>` : ''}
+                  <div class="notif-meta">${fmt(n.created_at)}</div>
+                </div>
+              `;
+              a.addEventListener('click', async (ev) => {
+                // علّم كمقروء وحدّث العداد
+                try{
+                  await fetch(`{{ url_for('admin.api_admin_notifications_mark_read', nid=0) }}`.replace('0', n.id), {method:'POST'});
+                  pollAdminUnread();
+                }catch{}
+              }, { once: true });
+              listWrap.appendChild(a);
+            });
+          }
+          // ربط زر تحديد الكل
+          const btn = header.querySelector('.notif-markall');
+          if(btn){
+            btn.addEventListener('click', async (e) => {
+              e.preventDefault();
+              try{
+                const resp = await fetch('/admin/api/notifications/mark_all_read', { method:'POST' });
+                if(resp.ok){
+                  // صفّر العداد وحدّث الشارات
+                  if(adminBadge){ adminBadge.textContent=''; adminBadge.classList.add('d-none'); }
+                  // حدّث محتوى اللوحة لتظهر حالة فارغة
+                  listWrap.innerHTML = '<div class="notif-empty"><i class="fa fa-bell-slash"></i><div>لا توجد إشعارات حالياً</div></div>';
+                }
+              }catch{}
+            });
+          }
+        }catch(e){
+          adminPanel.innerHTML = '<div class="dropdown-item text-danger">تعذّر تحميل الإشعارات</div>';
+        }
+      }
+
+      document.addEventListener('click', (ev) => {
+        if(adminBell && adminBell.contains(ev.target)){
+          ev.preventDefault();
+          toggleAdminPanel();
+        }else if(adminPanelOpen){
+          adminPanel.style.display = 'none';
+          adminPanelOpen = false;
+        }
+      });
+    </script>
+    {% endif %}
+    
+    {% block scripts %}{% endblock %}
+    {% if current_user.is_authenticated %}
+    <script>
+      // أدوات توست بسيطة + صوت تنبيه
+      (function(){
+        const c = document.createElement('div');
+        c.id = 'toastContainer';
+        c.style.position = 'fixed';
+        c.style.insetInlineEnd = '16px';
+        c.style.insetBlockStart = '16px';
+        c.style.display = 'flex';
+        c.style.flexDirection = 'column';
+        c.style.gap = '8px';
+        c.style.zIndex = '2000';
+        document.body.appendChild(c);
+        // مُولّد صوت (ping) باستخدام Web Audio API لتفادي الاعتماد على ملفات خارجية
+        let audioCtx;
+        window.playPing = function(){
+          try{
+            audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            // نغمة قصيرة 880Hz مع تخميد سريع
+            const now = audioCtx.currentTime;
+            osc.frequency.setValueAtTime(880, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(0.25, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start();
+            osc.stop(now + 0.25);
+          }catch{}
+        }
+        window.showToast = function(title, body){
+          const t = document.createElement('div');
+          t.style.minWidth = '240px';
+          t.style.maxWidth = '360px';
+          t.style.background = '#ffffff';
+          t.style.border = '1px solid #e6e9f2';
+          t.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
+          t.style.borderRadius = '10px';
+          t.style.padding = '10px 12px';
+          t.style.direction = 'rtl';
+          t.innerHTML = `<div style="display:flex;gap:8px;align-items:flex-start">
+            <div class="notif-icon" style="flex:0 0 32px;width:32px;height:32px"><i class="fa fa-bell"></i></div>
+            <div style="flex:1">
+              <div style="font-weight:700;color:#222">${title || 'إشعار جديد'}</div>
+              ${body ? `<div style=\"color:#6b7280;white-space:pre-wrap\">${body}</div>` : ''}
+            </div>
+          </div>`;
+          c.appendChild(t);
+          setTimeout(()=>{ t.style.transition='opacity .3s, transform .3s'; t.style.opacity='0'; t.style.transform='translateY(-6px)'; setTimeout(()=>t.remove(), 320); }, 3500);
+        }
+      })();
+      // اتصال SSE عام لكل المستخدمين لتحديث الإشعارات فورياً + تأثيرات
+      (function(){
+        try{
+          const es = new EventSource(`{{ url_for('realtime.stream') }}`);
+          es.onmessage = function(ev){
+            try{
+              const data = ev && ev.data ? JSON.parse(ev.data) : null;
+              if(!data || !data.kind) return;
+              // إشعار أدمن
+              if(data.kind === 'admin_notification'){
+                if(typeof window.pollAdminUnread === 'function') window.pollAdminUnread();
+                // اهتزاز جرس الأدمن وتوست بسيط
+                const adminIcon = document.querySelector('#adminNotifBell i.fa-bell');
+                if(adminIcon){ adminIcon.classList.remove('shake'); void adminIcon.offsetWidth; adminIcon.classList.add('shake'); }
+                if(typeof window.showToast === 'function') window.showToast('إشعار جديد للأدمن', data.title || 'وصول إشعار جديد');
+                if(typeof window.playPing === 'function') window.playPing();
+              }
+              // إشعار للمدرّس
+              if(data.kind === 'teacher_notification'){
+                if(typeof window.pollNotifUnread === 'function') window.pollNotifUnread();
+                const bell = document.querySelector('.icon.bell');
+                if(bell){ bell.classList.remove('shake'); void bell.offsetWidth; bell.classList.add('shake'); }
+                if(typeof window.showToast === 'function') window.showToast('إشعار جديد للمدرّس', data.title || 'وصول إشعار جديد');
+                if(typeof window.playPing === 'function') window.playPing();
+              }
+            }catch(e){ /* تجاهل */ }
+          };
+          es.onerror = function(){ /* قد ينقطع وسيُعاد تلقائياً بواسطة المتصفح */ };
+        }catch(e){ /* SSE غير مدعوم */ }
+      })();
+    </script>
+    {% endif %}
+  </body>
+ </html>

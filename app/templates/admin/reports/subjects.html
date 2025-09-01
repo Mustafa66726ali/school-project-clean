@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير المواد</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>تقرير المواد</h1>
+      <div class="actions">
+        <a class="btn" href="/admin/reports">العودة للتقارير</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.subjects_report_csv', q=q, min_classes=min_classes) }}">تنزيل CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.preview') }}?title={{ 'تقرير المواد'|urlencode }}&pdf={{ url_for('reports.subjects_report_pdf', q=q, min_classes=min_classes)|urlencode }}">معاينة/تنزيل PDF</a>
+      </div>
+    </div>
+
+    <form class="filters" method="get">
+      <div class="filter-item">
+        <label>بحث بالاسم</label>
+        <input type="text" name="q" value="{{ q or '' }}" placeholder="اكتب اسم المادة" />
+      </div>
+      <div class="filter-item">
+        <label>حد أدنى لعدد الفصول</label>
+        <input type="number" name="min_classes" value="{{ min_classes if min_classes is not none else '' }}" min="0" />
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">تطبيق الفلاتر</button>
+        <a class="btn btn-light" href="{{ url_for('reports.subjects_report') }}">إعادة الضبط</a>
+      </div>
+    </form>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-title">عدد المواد</div><div class="kpi-value">{{ summary.subjects_count }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي الفصول المرتبطة</div><div class="kpi-value">{{ summary.total_classes }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي المدرسين المرتبطين</div><div class="kpi-value">{{ summary.total_teachers }}</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <div class="header">
+          <h3>عدد الفصول لكل مادة</h3>
+          <select id="subBarType">
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+            <option value="radar">رادار</option>
+          </select>
+        </div>
+        <canvas id="barChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="header">
+          <h3>نسبة المدرسين إلى الفصول</h3>
+          <select id="subDonutType">
+            <option value="doughnut">دونات</option>
+            <option value="pie">باي</option>
+            <option value="polarArea">مناطق قطبية</option>
+            <option value="bar">أعمدة</option>
+            <option value="line">خطّي</option>
+          </select>
+        </div>
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h3>جدول المواد</h3>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>المادة</th>
+              <th>عدد الفصول</th>
+              <th>عدد المدرسين</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if rows %}
+              {% for r in rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.name }}">{{ r.name }}</td>
+                <td>{{ r.class_count }}</td>
+                <td>{{ r.teacher_count }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="4" class="empty">لا توجد بيانات مطابقة للفلاتر الحالية</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="rows-data" type="application/json">{{ rows | tojson }}</script>
+  <script src="/static/reports/charts.js"></script>
+  <script>
+    (function(){
+      const rows = JSON.parse(document.getElementById('rows-data').textContent);
+      const labels = rows.map(r => r.name);
+      const classCounts = rows.map(r => r.class_count);
+      const teacherCounts = rows.map(r => r.teacher_count);
+
+      // الرسم 1: عدد الفصول لكل مادة
+      ReportCharts.register('barChart','subBarType',(type)=>{
+        const colors = ['#4e54c8','#8f94fb','#26c6da','#ffb300','#66bb6a','#ef5350','#ab47bc','#5c6bc0'];
+        const bg = (type==='bar') ? classCounts.map((_,i)=> colors[i % colors.length]) : '#4e54c8';
+        const border = Array.isArray(bg) ? bg : '#4e54c8';
+        return {
+          type,
+          data: { labels: labels, datasets: [{ label:'عدد الفصول', data: classCounts, backgroundColor: bg, borderColor: border }] },
+          options: { responsive:true, plugins:{ legend:{ display: type!=='bar' } }, scales: (type==='radar')? undefined : { y:{ beginAtZero:true } } }
+        }
+      });
+
+      // الرسم 2: نسبة المدرسين إلى الفصول
+      ReportCharts.register('donutChart','subDonutType',(type)=>{
+        const sumTeachers = teacherCounts.reduce((a,b)=>a+b,0);
+        const sumClasses = classCounts.reduce((a,b)=>a+b,0);
+        if(['bar','line'].includes(type)){
+          return {
+            type,
+            data: { labels:['مدرسون','فصول'], datasets:[{ data:[sumTeachers,sumClasses], backgroundColor:['#8f94fb','#43a047'], borderColor:['#8f94fb','#43a047'] }] },
+            options: { responsive:true, scales:{ y:{ beginAtZero:true } } }
+          }
+        }
+        return {
+          type,
+          data: { labels:['مدرسون','فصول'], datasets:[{ data:[sumTeachers,sumClasses], backgroundColor:['#8f94fb','#43a047'] }] },
+          options: { responsive:true, plugins:{ legend:{ position:'bottom' } } }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة النتائج - لوحة التحكم</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --primary-light: #a5b4fc;
+            --success: #10b981;
+            --success-light: #6ee7b7;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #06b6d4;
+            --dark: #0f172a;
+            --gray: #1e293b;
+            --light-gray: #334155;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --bg: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --card-bg: rgba(30, 41, 59, 0.8);
+            --shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .glass-effect {
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* شريط علوي */
+        .top-bar {
+            background: var(--card-bg);
+            padding: 1.5rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .top-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
+            font-size: 1rem;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 8px 25px rgba(99, 102, 241, 0.3);
+            position: relative;
+            overflow: hidden;
+            min-width: 160px;
+            justify-content: center;
+        }
+
+        .action-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .action-btn:hover::before {
+            left: 100%;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 15px 35px rgba(99, 102, 241, 0.4);
+        }
+
+        .action-btn:active {
+            transform: translateY(-2px) scale(1.02);
+        }
+
+        .action-btn i {
+            font-size: 1.2rem;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        .action-btn.secondary {
+            background: linear-gradient(135deg, #10b981, #059669);
+            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
+        }
+
+        .action-btn.secondary:hover {
+            box-shadow: 0 15px 35px rgba(16, 185, 129, 0.4);
+        }
+
+        .action-btn.danger {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            box-shadow: 0 8px 25px rgba(245, 158, 11, 0.3);
+        }
+
+        .action-btn.danger:hover {
+            box-shadow: 0 15px 35px rgba(245, 158, 11, 0.4);
+        }
+
+        /* تأثيرات إضافية للأزرار */
+        .action-btn.pdf-btn {
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            box-shadow: 0 8px 25px rgba(220, 38, 38, 0.3);
+        }
+
+        .action-btn.pdf-btn:hover {
+            box-shadow: 0 15px 35px rgba(220, 38, 38, 0.4);
+        }
+
+        .action-btn.excel-btn {
+            background: linear-gradient(135deg, #059669, #047857);
+            box-shadow: 0 8px 25px rgba(5, 150, 105, 0.3);
+        }
+
+        .action-btn.excel-btn:hover {
+            box-shadow: 0 15px 35px rgba(5, 150, 105, 0.4);
+        }
+
+        .action-btn.calc-btn {
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            box-shadow: 0 8px 25px rgba(124, 58, 237, 0.3);
+        }
+
+        .action-btn.calc-btn:hover {
+            box-shadow: 0 15px 35px rgba(124, 58, 237, 0.4);
+        }
+
+        .back-btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            box-shadow: var(--shadow);
+        }
+
+        .back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .page-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-light), var(--text));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .demo-badge {
+            background: linear-gradient(135deg, var(--info), #67e8f9);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-right: 1rem;
+        }
+
+        /* فلاتر */
+        .filters-section {
+            background: var(--card-bg);
+            padding: 2rem;
+            margin: 2rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        .filters-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            align-items: end;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .filter-group label {
+            font-size: 0.95rem;
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .filter-group select,
+        .filter-group input {
+            padding: 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            background: rgba(30, 41, 59, 0.8);
+            color: #f1f5f9;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            font-weight: 500;
+        }
+
+        .filter-group select option {
+            background: #1e293b;
+            color: #f1f5f9;
+            padding: 0.5rem;
+        }
+
+        .filter-group select:focus,
+        .filter-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .search-btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            box-shadow: var(--shadow);
+        }
+
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* جدول النتائج */
+        .results-section {
+            margin: 0 2rem 2rem 2rem;
+            background: var(--card-bg);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        .section-header {
+            padding: 2rem;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(165, 180, 252, 0.05));
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: linear-gradient(135deg, var(--text), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .results-table th {
+            background: rgba(99, 102, 241, 0.1);
+            padding: 1.5rem 1rem;
+            text-align: center;
+            font-weight: 700;
+            color: var(--text);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+        }
+
+        .results-table td {
+            padding: 1.25rem 1rem;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .results-table tbody tr {
+            transition: all 0.3s ease;
+        }
+
+        .results-table tbody tr:hover {
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .grade-display {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            min-width: 60px;
+            display: inline-block;
+        }
+
+        .grade-display.excellent {
+            background: linear-gradient(135deg, var(--success), var(--success-light));
+            color: white;
+        }
+
+        .grade-display.good {
+            background: linear-gradient(135deg, var(--info), #67e8f9);
+            color: white;
+        }
+
+        .grade-display.average {
+            background: linear-gradient(135deg, var(--warning), #fcd34d);
+            color: white;
+        }
+
+        .grade-display.poor {
+            background: linear-gradient(135deg, var(--danger), #fca5a5);
+            color: white;
+        }
+
+        .grade-input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 0.5rem;
+            color: var(--text);
+            text-align: center;
+            width: 80px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .grade-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .grade-input.excellent {
+            border-color: var(--success);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .grade-input.good {
+            border-color: var(--info);
+            background: rgba(6, 182, 212, 0.1);
+        }
+
+        .grade-input.average {
+            border-color: var(--warning);
+            background: rgba(245, 158, 11, 0.1);
+        }
+
+        .grade-input.poor {
+            border-color: var(--danger);
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .loading i {
+            animation: spin 1s linear infinite;
+            margin-left: 0.5rem;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .success-message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, var(--success), var(--success-light));
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            z-index: 1000;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .success-message.show {
+            transform: translateX(0);
+        }
+
+        /* بطاقات الإحصائيات */
+        .stats-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--primary-light));
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-lg);
+            background: rgba(30, 41, 59, 0.9);
+        }
+
+        .stat-card .icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-card h3 {
+            color: var(--text-muted);
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            font-weight: 500;
+        }
+
+        .stat-card .value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-card .trend {
+            font-size: 0.9rem;
+            color: var(--success-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        /* الرسوم البيانية */
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 2rem;
+            padding: 2rem;
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+            transition: all 0.3s ease;
+        }
+
+        .chart-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .chart-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: linear-gradient(135deg, var(--text), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .chart-container {
+            height: 350px;
+            position: relative;
+        }
+
+        /* استجابة للشاشات الصغيرة */
+        @media (max-width: 768px) {
+            .top-bar {
+                flex-direction: column;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .top-bar-left {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+                width: 100%;
+            }
+
+            .page-title {
+                font-size: 1.2rem;
+            }
+
+            .action-buttons {
+                width: 100%;
+                justify-content: center;
+                gap: 0.5rem;
+            }
+
+            .action-btn {
+                padding: 0.8rem 1.2rem;
+                font-size: 0.9rem;
+                min-width: 120px;
+                flex: 1;
+                max-width: 150px;
+            }
+
+            .action-btn i {
+                font-size: 1rem;
+            }
+
+            .stats-cards {
+                grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                padding: 1rem;
+                gap: 1rem;
+            }
+
+            .stat-card {
+                padding: 1.5rem;
+            }
+
+            .stat-card .icon {
+                font-size: 2.5rem;
+            }
+
+            .stat-card .value {
+                font-size: 2rem;
+            }
+
+            .charts-section {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+                gap: 1rem;
+            }
+
+            .chart-card {
+                min-height: 300px;
+            }
+
+            .filters-section {
+                padding: 1rem;
+            }
+
+            .filters-row {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .filter-group {
+                margin-bottom: 0;
+            }
+
+            .results-section {
+                margin: 0 1rem 2rem 1rem;
+                padding: 1rem;
+            }
+
+            .results-table {
+                font-size: 0.85rem;
+            }
+
+            .results-table th,
+            .results-table td {
+                padding: 0.8rem 0.5rem;
+            }
+
+            .grade-input {
+                width: 60px;
+                padding: 0.4rem;
+                font-size: 0.85rem;
+            }
+
+            .grade-display {
+                padding: 0.4rem 0.8rem;
+                font-size: 0.8rem;
+                min-width: 50px;
+            }
+
+            .back-btn {
+                padding: 0.6rem 1rem;
+                font-size: 0.9rem;
+            }
+
+            .demo-badge {
+                font-size: 0.7rem;
+                padding: 0.2rem 0.5rem;
+            }
+        }
+
+        /* استجابة للشاشات الصغيرة جداً */
+        @media (max-width: 480px) {
+            .action-buttons {
+                flex-direction: column;
+                width: 100%;
+            }
+
+            .action-btn {
+                width: 100%;
+                max-width: none;
+                margin-bottom: 0.5rem;
+            }
+
+            .stats-cards {
+                grid-template-columns: 1fr;
+                padding: 0.5rem;
+            }
+
+            .stat-card {
+                padding: 1rem;
+                text-align: center;
+            }
+
+            .filters-row {
+                grid-template-columns: 1fr;
+            }
+
+            .results-table-container {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .results-table {
+                min-width: 800px;
+                font-size: 0.8rem;
+            }
+
+            .results-table th,
+            .results-table td {
+                padding: 0.6rem 0.3rem;
+                white-space: nowrap;
+            }
+
+            .grade-input {
+                width: 50px;
+                padding: 0.3rem;
+                font-size: 0.8rem;
+            }
+
+            .page-title {
+                font-size: 1.1rem;
+                text-align: center;
+            }
+
+            .back-btn {
+                width: 100%;
+                justify-content: center;
+                margin-bottom: 1rem;
+            }
+        }
+
+        /* تحسينات إضافية للتجاوب */
+        @media (max-width: 1024px) {
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .filters-section {
+                padding: 0.5rem;
+            }
+
+            .search-btn {
+                width: 100%;
+                margin-top: 1rem;
+            }
+        }
+    </style>
+</head>
+<body class="animate-fade-in">
+    <!-- شريط علوي -->
+    <div class="top-bar glass-effect">
+        <div class="top-bar-left">
+            <a href="/admin" class="back-btn">
+                <i class="fas fa-arrow-right"></i>
+                العودة للوحة التحكم
+            </a>
+            <div class="page-title">
+                إدارة النتائج
+            </div>
+        </div>
+        <div class="action-buttons">
+            <button class="action-btn pdf-btn" onclick="exportReportCards()">
+                <i class="fas fa-file-pdf"></i>
+                كشوف الدرجات
+            </button>
+            <button class="action-btn excel-btn" onclick="exportExcel()">
+                <i class="fas fa-file-excel"></i>
+                تصدير Excel
+            </button>
+            <button class="action-btn calc-btn" onclick="calculateAllGPA()">
+                <i class="fas fa-calculator"></i>
+                حساب المعدل
+            </button>
+        </div>
+    </div>
+
+    <!-- بطاقات الإحصائيات -->
+    <div class="stats-cards">
+        <div class="stat-card">
+            <div class="icon">📊</div>
+            <h3>متوسط الدرجات العام</h3>
+            <div class="value" id="overallAverage">85.4</div>
+            <div class="trend">
+                <i class="fas fa-arrow-up"></i>
+                +2.3% من الشهر الماضي
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">🏆</div>
+            <h3>الطلاب المتفوقون</h3>
+            <div class="value" id="excellentStudents">24</div>
+            <div class="trend">
+                <i class="fas fa-arrow-up"></i>
+                +15% هذا الفصل
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📈</div>
+            <h3>معدل النجاح</h3>
+            <div class="value" id="passRate">92%</div>
+            <div class="trend">
+                <i class="fas fa-arrow-up"></i>
+                +5% تحسن
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📚</div>
+            <h3>إجمالي الامتحانات</h3>
+            <div class="value" id="totalExams">156</div>
+            <div class="trend">
+                <i class="fas fa-check"></i>
+                مكتملة
+            </div>
+        </div>
+    </div>
+
+    <!-- فلاتر التصفية -->
+    <div class="filters-section">
+        <div class="filters-row">
+            <div class="filter-group">
+                <label for="classFilter">الفصل</label>
+                <select id="classFilter">
+                    <option value="">اختر الفصل</option>
+                    {% for classroom in classes %}
+                    <option value="{{ classroom.id }}">{{ classroom.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="subjectFilter">المادة</label>
+                <select id="subjectFilter">
+                    <option value="">جميع المواد</option>
+                    {% for subject in subjects %}
+                    <option value="{{ subject.id }}">{{ subject.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="searchInput">البحث بالاسم</label>
+                <input type="text" id="searchInput" placeholder="ابحث عن اسم الطالب...">
+            </div>
+            <div class="filter-group">
+                <label>&nbsp;</label>
+                <button class="search-btn" onclick="loadResultsData()">
+                    <i class="fas fa-search"></i>
+                    بحث
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- جدول النتائج -->
+    <div class="results-section">
+        <div class="section-header">
+            <h2>
+                نتائج الطلاب
+            </h2>
+        </div>
+        
+        <div id="loadingMessage" class="loading">
+            <i class="fas fa-spinner fa-spin"></i>
+            جاري تحميل البيانات...
+        </div>
+        
+        <div class="results-table-container">
+            <table class="results-table" id="resultsTable" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>اسم الطالب</th>
+                        <th>المعدل العام</th>
+                        <th>الرياضيات</th>
+                        <th>العلوم</th>
+                        <th>اللغة العربية</th>
+                        <th>اللغة الإنجليزية</th>
+                        <th>التاريخ</th>
+                        <th>الجغرافيا</th>
+                        <th>التربية الإسلامية</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsTableBody">
+                    <tr data-student-id="1">
+                        <td>2024001</td>
+                        <td style="text-align: right; font-weight: 600;">أحمد محمد علي</td>
+                        <td><span class="grade-display excellent">87.5</span></td>
+                        <td><input type="number" class="grade-input excellent" value="95" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="88" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="92" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="85" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="82" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="90" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="80" min="0" max="100"></td>
+                    </tr>
+                    <tr data-student-id="2">
+                        <td>2024002</td>
+                        <td style="text-align: right; font-weight: 600;">فاطمة أحمد حسن</td>
+                        <td><span class="grade-display excellent">89.2</span></td>
+                        <td><input type="number" class="grade-input good" value="87" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="93" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="95" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="90" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="85" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="88" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="86" min="0" max="100"></td>
+                    </tr>
+                    <tr data-student-id="3">
+                        <td>2024003</td>
+                        <td style="text-align: right; font-weight: 600;">محمد عبد الله</td>
+                        <td><span class="grade-display good">83.7</span></td>
+                        <td><input type="number" class="grade-input good" value="80" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="85" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="88" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="82" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="81" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="84" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="86" min="0" max="100"></td>
+                    </tr>
+                    <tr data-student-id="4">
+                        <td>2024004</td>
+                        <td style="text-align: right; font-weight: 600;">عائشة محمود</td>
+                        <td><span class="grade-display excellent">91.3</span></td>
+                        <td><input type="number" class="grade-input excellent" value="94" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="89" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="93" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="91" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="90" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input excellent" value="92" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="90" min="0" max="100"></td>
+                    </tr>
+                    <tr data-student-id="5">
+                        <td>2024005</td>
+                        <td style="text-align: right; font-weight: 600;">عمر خالد</td>
+                        <td><span class="grade-display good">78.4</span></td>
+                        <td><input type="number" class="grade-input average" value="75" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="82" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="80" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input average" value="76" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input average" value="78" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="81" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input average" value="77" min="0" max="100"></td>
+                    </tr>
+                    <tr data-student-id="6">
+                        <td>2024006</td>
+                        <td style="text-align: right; font-weight: 600;">زينب حسام</td>
+                        <td><span class="grade-display good">85.8</span></td>
+                        <td><input type="number" class="grade-input good" value="88" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="84" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="87" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="86" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="83" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="85" min="0" max="100"></td>
+                        <td><input type="number" class="grade-input good" value="87" min="0" max="100"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- الرسوم البيانية -->
+    <div class="charts-section">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <i class="fas fa-chart-pie"></i>
+                    توزيع التقديرات
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="gradesChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-card">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <i class="fas fa-chart-bar"></i>
+                    متوسط الدرجات حسب المادة
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="subjectsChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- رسالة النجاح -->
+    <div id="successMessage" class="success-message">
+        <i class="fas fa-check-circle"></i>
+        <span id="successText">تم بنجاح</span>
+    </div>
+
+    <script>
+        // البيانات الوهمية الأساسية
+        const mockResultsData = {
+            students: [
+                { id: 1, name: "أحمد محمد علي", number: "2024001", class: "الصف الخامس أ" },
+                { id: 2, name: "فاطمة أحمد حسن", number: "2024002", class: "الصف الخامس أ" },
+                { id: 3, name: "محمد عبد الله", number: "2024003", class: "الصف الخامس أ" },
+                { id: 4, name: "عائشة محمود", number: "2024004", class: "الصف الخامس ب" },
+                { id: 5, name: "عمر خالد", number: "2024005", class: "الصف الخامس ب" },
+                { id: 6, name: "زينب حسام", number: "2024006", class: "الصف الخامس ب" },
+                { id: 7, name: "يوسف أحمد", number: "2024007", class: "الصف السادس أ" },
+                { id: 8, name: "مريم عبدالرحمن", number: "2024008", class: "الصف السادس أ" },
+                { id: 9, name: "خالد سعد", number: "2024009", class: "الصف السادس أ" },
+                { id: 10, name: "نور الهدى", number: "2024010", class: "الصف السادس ب" },
+                { id: 11, name: "حسام الدين", number: "2024011", class: "الصف السادس ب" },
+                { id: 12, name: "سارة محمد", number: "2024012", class: "الصف السادس ب" }
+            ],
+            subjects: [
+                { id: 1, name: "الرياضيات" },
+                { id: 2, name: "العلوم" },
+                { id: 3, name: "اللغة العربية" },
+                { id: 4, name: "اللغة الإنجليزية" },
+                { id: 5, name: "التاريخ" },
+                { id: 6, name: "الجغرافيا" },
+                { id: 7, name: "التربية الإسلامية" }
+            ],
+            grades: {}
+        };
+
+        // إنشاء درجات عشوائية واقعية
+        function generateMockGrades() {
+            mockResultsData.students.forEach(student => {
+                mockResultsData.grades[student.id] = {};
+                mockResultsData.subjects.forEach(subject => {
+                    // توليد درجات عشوائية واقعية (65-98)
+                    const grade = Math.floor(Math.random() * 33) + 65;
+                    mockResultsData.grades[student.id][subject.id] = grade;
+                });
+            });
+            
+            // إضافة بعض الدرجات المميزة للتنويع
+            mockResultsData.grades[1][1] = 95; // أحمد - رياضيات
+            mockResultsData.grades[1][2] = 88; // أحمد - علوم
+            mockResultsData.grades[2][3] = 92; // فاطمة - عربي
+            mockResultsData.grades[3][4] = 85; // محمد - إنجليزي
+            mockResultsData.grades[7][1] = 97; // يوسف - رياضيات
+            mockResultsData.grades[8][2] = 90; // مريم - علوم
+            
+            console.log('تم إنشاء البيانات الوهمية:', mockResultsData);
+        }
+
+
+        // تحميل البيانات عند بدء التشغيل
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM loaded, initializing interactive features...');
+            
+            // تهيئة البيانات الوهمية للوظائف التفاعلية
+            generateMockGrades();
+            updateStatistics();
+            
+            // تأخير قصير للرسوم البيانية لضمان تحميل Chart.js
+            setTimeout(() => {
+                initializeCharts();
+            }, 500);
+            
+            console.log('Interactive features initialized');
+        });
+
+        function loadMockResults() {
+            console.log('Loading mock results...');
+            const tableBody = document.getElementById('resultsTableBody');
+            const table = document.querySelector('.results-table thead tr');
+            
+            if (!tableBody) {
+                console.error('Table body not found!');
+                return;
+            }
+            
+            // إنشاء رؤوس المواد
+            table.innerHTML = '<th>رقم الطالب</th><th>اسم الطالب</th><th>المعدل العام</th>';
+            mockResultsData.subjects.forEach(subject => {
+                table.innerHTML += `<th>${subject.name}</th>`;
+            });
+            
+            console.log('Table headers created');
+            
+            // إنشاء صفوف الطلاب
+            let tableHTML = '';
+            mockResultsData.students.forEach(student => {
+                const gpa = calculateStudentGPA(student.id);
+                const gradeClass = getGradeClass(gpa);
+                
+                tableHTML += `
+                    <tr data-student-id="${student.id}">
+                        <td>${student.number}</td>
+                        <td style="text-align: right; font-weight: 600;">${student.name}</td>
+                        <td>
+                            <span class="grade-display ${gradeClass}">${gpa.toFixed(1)}</span>
+                        </td>`;
+                
+                mockResultsData.subjects.forEach(subject => {
+                    const grade = mockResultsData.grades[student.id][subject.id];
+                    const subjectGradeClass = getGradeClass(grade);
+                    tableHTML += `
+                        <td>
+                            <input type="number" 
+                                   class="grade-input ${subjectGradeClass}" 
+                                   value="${grade}" 
+                                   min="0" 
+                                   max="100"
+                                   data-student-id="${student.id}"
+                                   data-subject-id="${subject.id}"
+                                   onchange="updateGrade(this)"
+                                   onfocus="this.select()">
+                        </td>`;
+                });
+                
+                tableHTML += '</tr>';
+            });
+            
+            tableBody.innerHTML = tableHTML;
+            
+            console.log(`Loaded ${mockResultsData.students.length} students with grades`);
+            console.log('Table HTML generated:', tableHTML.substring(0, 200) + '...');
+            
+            // رسالة نجاح
+            showSuccessMessage('تم تحميل النتائج بنجاح');
+        }
+
+        function calculateStudentGPA(studentId) {
+            const grades = mockResultsData.grades[studentId];
+            let total = 0;
+            let count = 0;
+            
+            Object.values(grades).forEach(grade => {
+                total += grade;
+                count++;
+            });
+            
+            return count > 0 ? total / count : 0;
+        }
+
+        function getGradeClass(grade) {
+            if (grade >= 90) return 'excellent';
+            if (grade >= 80) return 'good';
+            if (grade >= 70) return 'average';
+            return 'poor';
+        }
+
+        function loadResultsData() {
+            const classFilter = document.getElementById('classFilter').value;
+            const subjectFilter = document.getElementById('subjectFilter').value;
+            const searchInput = document.getElementById('searchInput').value.toLowerCase();
+            
+            showSuccessMessage('جاري تحميل البيانات المفلترة...');
+            
+            // محاكاة تحميل البيانات
+            setTimeout(() => {
+                loadMockResults();
+                showSuccessMessage('تم تحميل البيانات بنجاح');
+            }, 1000);
+        }
+
+        function updateGrade(input) {
+            const studentId = input.dataset.studentId;
+            const subjectId = input.dataset.subjectId;
+            const newGrade = parseInt(input.value);
+            
+            // التحقق من صحة الدرجة
+            if (newGrade < 0 || newGrade > 100) {
+                input.value = mockResultsData.grades[studentId][subjectId];
+                showSuccessMessage('يجب أن تكون الدرجة بين 0 و 100');
+                return;
+            }
+            
+            // تحديث البيانات
+            mockResultsData.grades[studentId][subjectId] = newGrade;
+            
+            // تحديث لون الحقل
+            const gradeClass = getGradeClass(newGrade);
+            input.className = `grade-input ${gradeClass}`;
+            
+            // تحديث المعدل
+            const gpa = calculateStudentGPA(studentId);
+            const row = input.closest('tr');
+            const gpaCell = row.querySelector('.grade-display');
+            gpaCell.textContent = gpa.toFixed(1);
+            gpaCell.className = `grade-display ${getGradeClass(gpa)}`;
+            
+            // تحديث الإحصائيات والرسوم البيانية
+            updateStatistics();
+            updateAllCharts();
+            
+            // إظهار رسالة التحديث
+            showSuccessMessage('تم تحديث الدرجة بنجاح');
+        }
+
+        function updateStatistics() {
+            // حساب متوسط الدرجات العام
+            let totalGrades = 0;
+            let gradeCount = 0;
+            let excellentCount = 0;
+            let passCount = 0;
+            
+            mockResultsData.students.forEach(student => {
+                const grades = mockResultsData.grades[student.id];
+                Object.values(grades).forEach(grade => {
+                    totalGrades += grade;
+                    gradeCount++;
+                    if (grade >= 90) excellentCount++;
+                    if (grade >= 60) passCount++;
+                });
+            });
+            
+            const overallAverage = gradeCount > 0 ? (totalGrades / gradeCount).toFixed(1) : 0;
+            const passRate = gradeCount > 0 ? Math.round((passCount / gradeCount) * 100) : 0;
+            const excellentStudents = Math.round(excellentCount / mockResultsData.subjects.length);
+            
+            // تحديث البطاقات مع تأثير العد
+            animateCounter('overallAverage', overallAverage);
+            animateCounter('excellentStudents', excellentStudents);
+            animateCounter('passRate', passRate, '%');
+            animateCounter('totalExams', gradeCount);
+        }
+
+        function animateCounter(elementId, targetValue, suffix = '') {
+            const element = document.getElementById(elementId);
+            const startValue = parseFloat(element.textContent.replace(/[^\d.]/g, '')) || 0;
+            const duration = 1000;
+            const startTime = performance.now();
+            
+            function updateCounter(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const currentValue = startValue + (targetValue - startValue) * progress;
+                
+                if (suffix === '%') {
+                    element.textContent = Math.floor(currentValue) + suffix;
+                } else {
+                    element.textContent = currentValue.toFixed(1) + suffix;
+                }
+                
+                if (progress < 1) {
+                    requestAnimationFrame(updateCounter);
+                }
+            }
+            
+            requestAnimationFrame(updateCounter);
+        }
+
+        function initializeCharts() {
+            createGradesChart();
+            createSubjectsChart();
+        }
+
+        function createGradesChart() {
+            const ctx = document.getElementById('gradesChart').getContext('2d');
+            
+            // حساب توزيع التقديرات
+            let excellent = 0, good = 0, average = 0, poor = 0;
+            
+            mockResultsData.students.forEach(student => {
+                Object.values(mockResultsData.grades[student.id]).forEach(grade => {
+                    if (grade >= 90) excellent++;
+                    else if (grade >= 80) good++;
+                    else if (grade >= 70) average++;
+                    else poor++;
+                });
+            });
+
+            charts.gradesChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['ممتاز (90-100)', 'جيد (80-89)', 'متوسط (70-79)', 'ضعيف (أقل من 70)'],
+                    datasets: [{
+                        data: [excellent, good, average, poor],
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(6, 182, 212, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(239, 68, 68, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(6, 182, 212, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(239, 68, 68, 1)'
+                        ],
+                        borderWidth: 2,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#f1f5f9',
+                                padding: 20,
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.9)',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: 'rgba(99, 102, 241, 0.5)',
+                            borderWidth: 1,
+                            cornerRadius: 12
+                        }
+                    }
+                }
+            });
+        }
+
+        function createSubjectsChart() {
+            const ctx = document.getElementById('subjectsChart').getContext('2d');
+            const subjectAverages = mockResultsData.subjects.map(subject => {
+                let total = 0;
+                let count = 0;
+                mockResultsData.students.forEach(student => {
+                    total += mockResultsData.grades[student.id][subject.id];
+                    count++;
+                });
+                return count > 0 ? total / count : 0;
+            });
+
+            charts.subjectsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: mockResultsData.subjects.map(s => s.name),
+                    datasets: [{
+                        label: 'متوسط الدرجات',
+                        data: subjectAverages,
+                        backgroundColor: [
+                            'rgba(99, 102, 241, 0.8)',
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(239, 68, 68, 0.8)',
+                            'rgba(6, 182, 212, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(99, 102, 241, 1)',
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(239, 68, 68, 1)',
+                            'rgba(6, 182, 212, 1)'
+                        ],
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.9)',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: 'rgba(99, 102, 241, 0.5)',
+                            borderWidth: 1,
+                            cornerRadius: 12
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: '#94a3b8' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateAllCharts() {
+            if (charts.gradesChart) {
+                charts.gradesChart.destroy();
+            }
+            if (charts.subjectsChart) {
+                charts.subjectsChart.destroy();
+            }
+            initializeCharts();
+        }
+
+        function showSuccessMessage(message) {
+            const messageEl = document.getElementById('successMessage');
+            const textEl = document.getElementById('successText');
+            
+            textEl.textContent = message;
+            messageEl.classList.add('show');
+            
+            setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, 3000);
+        }
+
+        function exportReportCards() {
+            showSuccessMessage('جاري إنشاء كشوف الدرجات...');
+            
+            // جمع البيانات من الجدول الحالي
+            const students = [];
+            const rows = document.querySelectorAll('#resultsTableBody tr');
+            
+            rows.forEach(row => {
+                const studentData = {
+                    id: row.dataset.studentId || Math.random().toString(36).substr(2, 9),
+                    number: row.cells[0].textContent,
+                    name: row.cells[1].textContent,
+                    gpa: parseFloat(row.cells[2].textContent) || 0,
+                    grades: []
+                };
+                
+                // جمع الدرجات من الحقول
+                const inputs = row.querySelectorAll('input[type="number"]');
+                inputs.forEach((input, index) => {
+                    studentData.grades.push({
+                        subject: ['الرياضيات', 'العلوم', 'اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'الجغرافيا', 'التربية الإسلامية'][index] || `المادة ${index + 1}`,
+                        grade: parseFloat(input.value) || 0
+                    });
+                });
+                
+                students.push(studentData);
+            });
+            
+            setTimeout(() => {
+                const printWindow = window.open('', '_blank');
+                
+                // إعداد الصفحة لإخفاء العناصر غير المرغوبة
+                printWindow.document.write(`
+                <html dir="rtl">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>كشوف الدرجات</title>
+                    <style>
+                        @media print {
+                            @page {
+                                margin: 0;
+                                size: A4;
+                            }
+                            body {
+                                margin: 0;
+                                padding: 0;
+                            }
+                            /* إخفاء رؤوس وتذييلات المتصفح */
+                            .no-print { display: none !important; }
+                        }
+                        body {
+                            font-family: 'Cairo', Arial, sans-serif;
+                            margin: 0;
+                            padding: 0;
+                            width: 100vw;
+                            height: 100vh;
+                        }
+                        .page-container {
+                            width: 210mm;
+                            height: 297mm;
+                            margin: 0;
+                            padding: 0;
+                            box-sizing: border-box;
+                        }
+                    </style>
+                </head>
+                <body>
+                `);
+                
+                students.forEach(student => {
+                    const percentage = student.gpa;
+                    const gradeLevel = student.gpa >= 90 ? 'ممتاز' : student.gpa >= 80 ? 'جيد جداً' : student.gpa >= 70 ? 'جيد' : student.gpa >= 60 ? 'مقبول' : 'راسب';
+                    
+                    printWindow.document.write(`
+                    <div class="page-container" style="page-break-after: always; margin: 0; padding: 15mm; border: none; font-family: 'Cairo', Arial, sans-serif; direction: rtl; font-size: 14px; position: relative; box-sizing: border-box; height: 297mm; width: 210mm;">
+                        <!-- ميدالية المدرسة في أقصى اليسار -->
+                        <div style="position: absolute; left: 20px; top: 15px; width: 90px; height: 110px;">
+                            <!-- الشريط المعلق -->
+                            <div style="width: 20px; height: 25px; background: linear-gradient(135deg, #8B0000 0%, #DC143C 100%); margin: 0 auto; border-radius: 3px 3px 0 0; position: relative;">
+                                <div style="position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 8px solid #8B0000;"></div>
+                            </div>
+                            
+                            <!-- الميدالية الدائرية -->
+                            <div style="width: 75px; height: 75px; background: linear-gradient(135deg, #FFD700 0%, #FFA500 30%, #FF8C00 70%, #DAA520 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 25px rgba(255, 215, 0, 0.5), inset 0 2px 8px rgba(255, 255, 255, 0.3); border: 4px solid #B8860B; margin: 5px auto 0; position: relative;">
+                                <!-- حلقة داخلية -->
+                                <div style="width: 60px; height: 60px; border: 2px solid #DAA520; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 70%);">
+                                    <div style="text-align: center; color: #8B4513; font-weight: bold;">
+                                        <div style="font-size: 16px; margin-bottom: 1px;">🏆</div>
+                                        <div style="font-size: 7px; line-height: 1; text-shadow: 1px 1px 1px rgba(0,0,0,0.3);">التميز</div>
+                                        <div style="font-size: 7px; line-height: 1; text-shadow: 1px 1px 1px rgba(0,0,0,0.3);">الأكاديمي</div>
+                                    </div>
+                                </div>
+                                
+                                <!-- نجوم صغيرة حول الحافة -->
+                                <div style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 8px; color: #DAA520;">⭐</div>
+                                <div style="position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 8px; color: #DAA520;">⭐</div>
+                                <div style="position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 8px; color: #DAA520;">⭐</div>
+                                <div style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 8px; color: #DAA520;">⭐</div>
+                            </div>
+                        </div>
+                        
+                        <div style="text-align: center; margin-bottom: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; margin-left: 100px;">
+                            <h1 style="font-size: 24px; margin: 8px 0; font-weight: bold; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); letter-spacing: 1px;">🏫 مدرسة النور الأهلية</h1>
+                            <h2 style="font-size: 18px; margin: 8px 0; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">كشف درجات الطالب</h2>
+                            <p style="font-size: 14px; margin: 5px 0; font-weight: 600; opacity: 0.9;">الفصل الدراسي الأول - العام الدراسي 2024-2025</p>
+                        </div>
+                        
+                        <div style="background: #f8f9ff; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; font-size: 14px;">
+                                <p style="margin: 4px 0;"><strong style="font-weight: bold; color: #333;">اسم الطالب:</strong> <span style="font-weight: 600;">${student.name}</span></p>
+                                <p style="margin: 4px 0;"><strong style="font-weight: bold; color: #333;">رقم الطالب:</strong> <span style="font-weight: 600;">${student.number}</span></p>
+                                <p style="margin: 4px 0;"><strong style="font-weight: bold; color: #333;">التاريخ:</strong> <span style="font-weight: 600;">${new Date().toLocaleDateString('ar-SA')}</span></p>
+                                <p style="margin: 4px 0;"><strong style="font-weight: bold; color: #333;">الفصل:</strong> <span style="font-weight: 600;">الصف الخامس أ</span></p>
+                            </div>
+                        </div>
+                        
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; border-radius: 8px; overflow: hidden; font-size: 12px;">
+                            <thead style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                                <tr>
+                                    <th style="padding: 10px; border: 1px solid #ddd; font-size: 13px; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">المادة الدراسية</th>
+                                    <th style="padding: 10px; border: 1px solid #ddd; font-size: 13px; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">الدرجة</th>
+                                    <th style="padding: 10px; border: 1px solid #ddd; font-size: 13px; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">التقدير</th>
+                                    <th style="padding: 10px; border: 1px solid #ddd; font-size: 13px; font-weight: bold; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>`);
+                
+                student.grades.forEach(gradeData => {
+                    const gradeText = gradeData.grade >= 90 ? 'ممتاز' : gradeData.grade >= 80 ? 'جيد جداً' : gradeData.grade >= 70 ? 'جيد' : gradeData.grade >= 60 ? 'مقبول' : 'راسب';
+                    const status = gradeData.grade >= 60 ? '✅ نجح' : '❌ راسب';
+                    const color = gradeData.grade >= 90 ? '#27ae60' : gradeData.grade >= 80 ? '#2980b9' : gradeData.grade >= 70 ? '#f39c12' : gradeData.grade >= 60 ? '#e67e22' : '#e74c3c';
+                    
+                    printWindow.document.write(`
+                        <tr style="background: ${gradeData.grade % 2 === 0 ? '#f8f9fa' : 'white'};">
+                            <td style="padding: 8px; border: 1px solid #ddd; text-align: right; font-weight: 600; font-size: 12px;">${gradeData.subject}</td>
+                            <td style="padding: 8px; border: 1px solid #ddd; text-align: center; font-size: 13px; color: ${color}; font-weight: bold;">${gradeData.grade}</td>
+                            <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: ${color}; font-weight: bold; font-size: 12px;">${gradeText}</td>
+                            <td style="padding: 8px; border: 1px solid #ddd; text-align: center; font-size: 12px;">${status}</td>
+                        </tr>`);
+                });
+                
+                printWindow.document.write(`
+                            </tbody>
+                        </table>
+                        
+                        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 10px; padding: 18px; text-align: center; margin-bottom: 15px;">
+                            <h3 style="margin-bottom: 12px; font-size: 14px;">📈 ملخص الأداء الأكاديمي</h3>
+                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+                                <div style="background: rgba(255,255,255,0.2); border-radius: 8px; padding: 12px;">
+                                    <div style="font-size: 11px; margin-bottom: 4px;">المعدل العام</div>
+                                    <div style="font-size: 16px; font-weight: bold;">${student.gpa.toFixed(2)}</div>
+                                </div>
+                                <div style="background: rgba(255,255,255,0.2); border-radius: 8px; padding: 12px;">
+                                    <div style="font-size: 11px; margin-bottom: 4px;">النسبة المئوية</div>
+                                    <div style="font-size: 16px; font-weight: bold;">${percentage.toFixed(1)}%</div>
+                                </div>
+                                <div style="background: rgba(255,255,255,0.2); border-radius: 8px; padding: 12px;">
+                                    <div style="font-size: 11px; margin-bottom: 4px;">التقدير العام</div>
+                                    <div style="font-size: 13px; font-weight: bold;">${gradeLevel}</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 20px; padding-top: 15px; border-top: 2px dashed #ddd;">
+                            <div style="text-align: center;">
+                                <div style="border-bottom: 2px solid #333; height: 35px; margin-bottom: 8px;"></div>
+                                <div style="font-weight: bold; font-size: 11px;">مدير المدرسة</div>
+                            </div>
+                            <div style="text-align: center;">
+                                <div style="border-bottom: 2px solid #333; height: 35px; margin-bottom: 8px;"></div>
+                                <div style="font-weight: bold; font-size: 11px;">المرشد الأكاديمي</div>
+                            </div>
+                            <div style="text-align: center;">
+                                <div style="border-bottom: 2px solid #333; height: 35px; margin-bottom: 8px;"></div>
+                                <div style="font-weight: bold; font-size: 11px;">ولي الأمر</div>
+                            </div>
+                        </div>
+                        
+                        <div style="background: #f8f9fa; padding: 12px; text-align: center; color: #6c757d; font-size: 10px; margin-top: auto; border-radius: 8px; position: absolute; bottom: 15mm; left: 15mm; right: 15mm;">
+                            <p style="margin: 3px 0;">هذا المستند صادر عن مدرسة النور الأهلية ويعتبر وثيقة رسمية</p>
+                            <p style="margin: 3px 0;">للاستفسارات: info@alnoor-school.edu.sa | 📞 011-234-5678</p>
+                        </div>
+                    </div>`);
+                });
+                
+                printWindow.document.write(`</body></html>`);
+                printWindow.document.close();
+                printWindow.focus();
+                
+                setTimeout(() => {
+                    printWindow.print();
+                    showSuccessMessage('تم إنشاء كشوف الدرجات بنجاح! 🎉');
+                }, 500);
+            }, 500);
+        }
+
+        function exportExcel() {
+            showSuccessMessage('جاري إنشاء ملف Excel...');
+            
+            // جمع البيانات من الجدول
+            const students = [];
+            const rows = document.querySelectorAll('#resultsTableBody tr');
+            
+            rows.forEach(row => {
+                const studentData = {
+                    number: row.cells[0].textContent,
+                    name: row.cells[1].textContent,
+                    gpa: parseFloat(row.cells[2].textContent) || 0,
+                    grades: []
+                };
+                
+                const inputs = row.querySelectorAll('input[type="number"]');
+                inputs.forEach(input => {
+                    studentData.grades.push(parseFloat(input.value) || 0);
+                });
+                
+                students.push(studentData);
+            });
+            
+            setTimeout(() => {
+                generateExcelFile(students);
+            }, 1000);
+        }
+
+        function generateExcelFile(students) {
+            // إنشاء بيانات CSV
+            let csvContent = "رقم الطالب,اسم الطالب,المعدل العام,الرياضيات,العلوم,اللغة العربية,اللغة الإنجليزية,التاريخ,الجغرافيا,التربية الإسلامية\n";
+            
+            students.forEach(student => {
+                csvContent += `${student.number},${student.name},${student.gpa.toFixed(2)},${student.grades.join(',')}\n`;
+            });
+            
+            // إنشاء ملف للتحميل
+            const BOM = '\uFEFF'; // UTF-8 BOM for Arabic support
+            const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `نتائج_الطلاب_${new Date().toISOString().slice(0, 10)}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showSuccessMessage('تم تصدير ملف Excel بنجاح');
+        }
+
+        function loadResultsData() {
+            showSuccessMessage('جاري تحميل البيانات المفلترة...');
+            
+            setTimeout(() => {
+                showSuccessMessage('تم تحميل البيانات بنجاح');
+            }, 1000);
+        }
+
+        function updateGrade(input) {
+            const newGrade = parseInt(input.value);
+            
+            // التحقق من صحة الدرجة
+            if (newGrade < 0 || newGrade > 100) {
+                input.value = 75; // قيمة افتراضية
+                showSuccessMessage('يجب أن تكون الدرجة بين 0 و 100');
+                return;
+            }
+            
+            // تحديث لون الحقل
+            input.className = 'grade-input ' + getGradeClass(newGrade);
+            
+            // إعادة حساب المعدل للطالب
+            const row = input.closest('tr');
+            const inputs = row.querySelectorAll('input[type="number"]');
+            let total = 0;
+            let count = 0;
+            
+            inputs.forEach(inp => {
+                const value = parseFloat(inp.value) || 0;
+                total += value;
+                count++;
+            });
+            
+            const gpa = count > 0 ? total / count : 0;
+            const gradeDisplay = row.querySelector('.grade-display');
+            if (gradeDisplay) {
+                gradeDisplay.textContent = gpa.toFixed(1);
+                gradeDisplay.className = 'grade-display ' + getGradeClass(gpa);
+            }
+            
+            // تحديث الإحصائيات
+            updateStatistics();
+            updateAllCharts();
+            
+            showSuccessMessage('تم تحديث الدرجة بنجاح');
+        }
+
+        function updateStatistics() {
+            // حساب الإحصائيات من البيانات الحالية في الجدول
+            const rows = document.querySelectorAll('#resultsTableBody tr');
+            let totalGrades = 0;
+            let studentCount = 0;
+            let excellentCount = 0;
+            let passCount = 0;
+            let totalExams = 0;
+            
+            rows.forEach(row => {
+                const gpaElement = row.querySelector('.grade-display');
+                if (gpaElement) {
+                    const gpa = parseFloat(gpaElement.textContent) || 0;
+                    totalGrades += gpa;
+                    studentCount++;
+                    
+                    if (gpa >= 90) excellentCount++;
+                    if (gpa >= 60) passCount++;
+                    
+                    // عد الامتحانات
+                    const inputs = row.querySelectorAll('input[type="number"]');
+                    totalExams += inputs.length;
+                }
+            });
+            
+            const averageGrade = studentCount > 0 ? totalGrades / studentCount : 0;
+            const passRate = studentCount > 0 ? (passCount / studentCount) * 100 : 0;
+            
+            // تحديث العناصر في الصفحة
+            const avgElement = document.getElementById('averageGrade');
+            const excellentElement = document.getElementById('excellentStudents');
+            const passRateElement = document.getElementById('passRate');
+            const totalExamsElement = document.getElementById('totalExams');
+            
+            if (avgElement) avgElement.textContent = averageGrade.toFixed(1);
+            if (excellentElement) excellentElement.textContent = excellentCount;
+            if (passRateElement) passRateElement.textContent = passRate.toFixed(0) + '%';
+            if (totalExamsElement) totalExamsElement.textContent = totalExams;
+        }
+
+        function updateAllCharts() {
+            if (typeof Chart !== 'undefined') {
+                // تدمير الرسوم البيانية الموجودة
+                Object.values(charts).forEach(chart => {
+                    if (chart) chart.destroy();
+                });
+                
+                // إعادة إنشاء الرسوم البيانية
+                setTimeout(() => {
+                    initializeCharts();
+                }, 100);
+            }
+        }
+
+        function initializeCharts() {
+            if (typeof Chart === 'undefined') {
+                console.log('Chart.js not loaded yet, retrying...');
+                setTimeout(initializeCharts, 1000);
+                return;
+            }
+            
+            createGradesChart();
+            createSubjectsChart();
+        }
+
+        function createGradesChart() {
+            const ctx = document.getElementById('gradesChart');
+            if (!ctx) return;
+            
+            // حساب توزيع التقديرات من الجدول الحالي
+            let excellent = 0, good = 0, average = 0, poor = 0;
+            
+            const inputs = document.querySelectorAll('#resultsTableBody input[type="number"]');
+            inputs.forEach(input => {
+                const grade = parseFloat(input.value) || 0;
+                if (grade >= 90) excellent++;
+                else if (grade >= 80) good++;
+                else if (grade >= 70) average++;
+                else poor++;
+            });
+
+            charts.gradesChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['ممتاز (90-100)', 'جيد (80-89)', 'متوسط (70-79)', 'ضعيف (أقل من 70)'],
+                    datasets: [{
+                        data: [excellent, good, average, poor],
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(6, 182, 212, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(239, 68, 68, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(6, 182, 212, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(239, 68, 68, 1)'
+                        ],
+                        borderWidth: 2,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#f1f5f9',
+                                padding: 20,
+                                usePointStyle: true
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createSubjectsChart() {
+            const ctx = document.getElementById('subjectsChart');
+            if (!ctx) return;
+            
+            // حساب متوسط الدرجات لكل مادة
+            const subjects = ['الرياضيات', 'العلوم', 'اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'الجغرافيا', 'التربية الإسلامية'];
+            const averages = [];
+            
+            for (let i = 0; i < subjects.length; i++) {
+                const inputs = document.querySelectorAll(`#resultsTableBody tr td:nth-child(${i + 4}) input`);
+                let total = 0;
+                let count = 0;
+                
+                inputs.forEach(input => {
+                    const value = parseFloat(input.value) || 0;
+                    total += value;
+                    count++;
+                });
+                
+                averages.push(count > 0 ? total / count : 0);
+            }
+
+            charts.subjectsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: subjects,
+                    datasets: [{
+                        label: 'متوسط الدرجات',
+                        data: averages,
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2,
+                        borderRadius: 8,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#f1f5f9'
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                color: '#f1f5f9'
+                            },
+                            grid: {
+                                color: 'rgba(241, 245, 249, 0.1)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#f1f5f9'
+                            },
+                            grid: {
+                                color: 'rgba(241, 245, 249, 0.1)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function getGradeClass(grade) {
+            if (grade >= 90) return 'excellent';
+            if (grade >= 80) return 'good';
+            if (grade >= 70) return 'average';
+            return 'poor';
+        }
+
+        function calculateGPA(studentId) {
+            // حساب المعدل من البيانات الوهمية (للتوافق مع الكود القديم)
+            if (mockResultsData.grades[studentId]) {
+                const grades = Object.values(mockResultsData.grades[studentId]);
+                return grades.reduce((sum, grade) => sum + grade, 0) / grades.length;
+            }
+            return 0;
+        }
+
+        function calculateStudentGPA(studentId) {
+            return calculateGPA(studentId);
+        }
+
+        function calculateAllGPA() {
+            const rows = document.querySelectorAll('#resultsTableBody tr');
+            
+            rows.forEach(row => {
+                const inputs = row.querySelectorAll('input[type="number"]');
+                let total = 0;
+                let count = 0;
+                
+                inputs.forEach(input => {
+                    const value = parseFloat(input.value) || 0;
+                    total += value;
+                    count++;
+                });
+                
+                const gpa = count > 0 ? total / count : 0;
+                const gradeDisplay = row.querySelector('.grade-display');
+                if (gradeDisplay) {
+                    gradeDisplay.textContent = gpa.toFixed(1);
+                    gradeDisplay.className = 'grade-display ' + getGradeClass(gpa);
+                }
+            });
+            
+            updateStatistics();
+            updateAllCharts();
+            showSuccessMessage('تم إعادة حساب جميع المعدلات بنجاح');
+        }
+
+        // تهيئة الصفحة عند التحميل
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Results page loaded');
+            
+            // تحديث الإحصائيات الأولية
+            setTimeout(() => {
+                updateStatistics();
+                initializeCharts();
+            }, 1000);
+        });
+
+        // متغيرات الرسوم البيانية
+        let charts = {
+            gradesChart: null,
+            subjectsChart: null
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إضافة فصل دراسي جديد</title>
+    <link rel="icon" href="/static/favicon.ico">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+        
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            width: 100%;
+            max-width: 500px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-sizing: border-box;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+        
+        .header-icon {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 24px;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .title {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #2d3748;
+            margin: 0;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .subtitle {
+            color: #718096;
+            font-size: 0.95em;
+            margin-top: 8px;
+            font-weight: 300;
+        }
+        
+        .form-group {
+            margin-bottom: 25px;
+            position: relative;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+        
+        .form-input, .form-select {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 1em;
+            font-family: 'Cairo', sans-serif;
+            background: #f7fafc;
+            transition: all 0.3s ease;
+            outline: none;
+            box-sizing: border-box;
+            min-height: 50px;
+        }
+        
+        .form-input:focus, .form-select:focus {
+            border-color: #667eea;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(-1px);
+        }
+        
+        .form-input[readonly] {
+            background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+            color: #64748b;
+            cursor: not-allowed;
+        }
+        
+        .form-select {
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+            background-position: left 12px center;
+            background-repeat: no-repeat;
+            background-size: 16px;
+            padding-left: 40px;
+        }
+        
+        .help-text {
+            color: #718096;
+            font-size: 0.85em;
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+        
+        .required-mark {
+            color: #e53e3e;
+            margin-right: 4px;
+        }
+        
+        .optional-mark {
+            color: #718096;
+            font-weight: 400;
+            font-size: 0.85em;
+        }
+        
+        .submit-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 16px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1em;
+            font-weight: 600;
+            font-family: 'Cairo', sans-serif;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+            position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
+            min-height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+        
+        .submit-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .submit-btn:hover::before {
+            left: 100%;
+        }
+        
+        .cancel-btn {
+            background: linear-gradient(135deg, #e53e3e, #c53030);
+            color: white;
+            padding: 16px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1em;
+            font-weight: 600;
+            font-family: 'Cairo', sans-serif;
+            cursor: pointer;
+            flex: 1;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(229, 62, 62, 0.3);
+            position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
+            min-height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .cancel-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 25px rgba(229, 62, 62, 0.4);
+        }
+        
+        .cancel-btn:active {
+            transform: translateY(0);
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+        }
+        
+        .form-row .submit-btn, .form-row .cancel-btn {
+            flex: 1;
+        }
+        
+        /* تصميم متجاوب للشاشات الصغيرة جداً */
+        @media (max-width: 480px) {
+            body { 
+                padding: 8px; 
+                min-height: 100vh;
+                align-items: flex-start;
+                padding-top: 15px;
+            }
+            .main-container { 
+                padding: 18px 12px; 
+                border-radius: 15px;
+                max-width: 100%;
+                margin: 0;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            }
+            .form-row { 
+                flex-direction: column; 
+                gap: 12px; 
+            }
+            .header {
+                margin-bottom: 25px;
+            }
+            .header-icon { 
+                width: 40px; 
+                height: 40px; 
+                font-size: 16px; 
+                margin-bottom: 15px;
+            }
+            .title { 
+                font-size: 1.3em; 
+                line-height: 1.3;
+                margin-bottom: 5px;
+            }
+            .subtitle {
+                font-size: 0.85em;
+                margin-top: 5px;
+            }
+            .form-group {
+                margin-bottom: 18px;
+            }
+            .form-label {
+                font-size: 0.9em;
+                margin-bottom: 6px;
+            }
+            .form-input, .form-select {
+                padding: 12px 14px;
+                font-size: 0.95em;
+                border-radius: 10px;
+                min-height: 46px;
+            }
+            .form-select {
+                padding-left: 35px;
+                background-size: 14px;
+                background-position: left 10px center;
+            }
+            .submit-btn, .cancel-btn {
+                padding: 12px 18px;
+                font-size: 0.95em;
+                border-radius: 10px;
+                min-height: 48px;
+            }
+            .help-text {
+                font-size: 0.78em;
+                margin-top: 4px;
+            }
+        }
+
+        /* تصميم متجاوب للشاشات الصغيرة */
+        @media (min-width: 481px) and (max-width: 768px) {
+            body { 
+                padding: 15px; 
+            }
+            .main-container { 
+                padding: 28px 22px; 
+                max-width: 95%;
+                border-radius: 18px;
+            }
+            .form-row { 
+                flex-direction: column; 
+                gap: 18px; 
+            }
+            .header {
+                margin-bottom: 30px;
+            }
+            .header-icon { 
+                width: 50px; 
+                height: 50px; 
+                font-size: 20px; 
+                margin-bottom: 18px;
+            }
+            .title { 
+                font-size: 1.5em; 
+                margin-bottom: 8px;
+            }
+            .subtitle {
+                font-size: 0.9em;
+            }
+            .form-group {
+                margin-bottom: 20px;
+            }
+            .form-input, .form-select {
+                padding: 13px 15px;
+                min-height: 48px;
+                border-radius: 11px;
+            }
+            .form-select {
+                padding-left: 38px;
+                background-size: 15px;
+                background-position: left 11px center;
+            }
+            .submit-btn, .cancel-btn {
+                padding: 14px 22px;
+                font-size: 1.05em;
+                min-height: 50px;
+                border-radius: 11px;
+            }
+        }
+
+        /* تصميم متجاوب للأجهزة اللوحية */
+        @media (min-width: 769px) and (max-width: 1024px) {
+            body {
+                padding: 20px;
+            }
+            .main-container { 
+                max-width: 580px;
+                padding: 38px 32px;
+                border-radius: 18px;
+            }
+            .form-row {
+                gap: 22px;
+            }
+            .header {
+                margin-bottom: 32px;
+            }
+            .header-icon {
+                width: 58px;
+                height: 58px;
+                font-size: 23px;
+            }
+            .title {
+                font-size: 1.7em;
+            }
+            .form-group {
+                margin-bottom: 22px;
+            }
+            .form-input, .form-select {
+                padding: 15px 17px;
+                min-height: 52px;
+            }
+            .submit-btn, .cancel-btn {
+                padding: 15px 23px;
+                font-size: 1.08em;
+                min-height: 52px;
+            }
+        }
+
+        /* تصميم للشاشات الكبيرة */
+        @media (min-width: 1025px) and (max-width: 1440px) {
+            body {
+                padding: 25px;
+            }
+            .main-container { 
+                max-width: 620px;
+                padding: 42px 38px;
+                border-radius: 20px;
+            }
+            .form-row {
+                gap: 28px;
+            }
+            .header {
+                margin-bottom: 38px;
+            }
+            .header-icon {
+                width: 65px;
+                height: 65px;
+                font-size: 26px;
+            }
+            .title {
+                font-size: 1.9em;
+            }
+            .form-group {
+                margin-bottom: 28px;
+            }
+            .form-input, .form-select {
+                padding: 17px 20px;
+                font-size: 1.05em;
+                min-height: 56px;
+            }
+            .form-select {
+                padding-left: 45px;
+                background-size: 18px;
+                background-position: left 15px center;
+            }
+            .submit-btn, .cancel-btn {
+                padding: 17px 26px;
+                font-size: 1.15em;
+                min-height: 56px;
+            }
+        }
+
+        /* تصميم للشاشات الكبيرة جداً */
+        @media (min-width: 1441px) {
+            body {
+                padding: 30px;
+            }
+            .main-container { 
+                max-width: 680px;
+                padding: 50px 45px;
+            }
+            .form-row {
+                gap: 30px;
+            }
+            .header {
+                margin-bottom: 45px;
+            }
+            .header-icon {
+                width: 70px;
+                height: 70px;
+                font-size: 28px;
+            }
+            .title {
+                font-size: 2em;
+            }
+            .subtitle {
+                font-size: 1em;
+            }
+            .form-group {
+                margin-bottom: 32px;
+            }
+            .form-label {
+                font-size: 1em;
+                margin-bottom: 10px;
+            }
+            .form-input, .form-select {
+                padding: 18px 22px;
+                font-size: 1.1em;
+                min-height: 60px;
+            }
+            .form-select {
+                padding-left: 50px;
+                background-size: 20px;
+                background-position: left 18px center;
+            }
+            .submit-btn, .cancel-btn {
+                padding: 18px 28px;
+                font-size: 1.2em;
+                min-height: 60px;
+            }
+            .help-text {
+                font-size: 0.9em;
+            }
+        }
+
+        /* تحسينات للشاشات العريضة في الوضع الأفقي */
+        @media (max-height: 600px) and (orientation: landscape) {
+            body {
+                align-items: flex-start;
+                padding-top: 10px;
+                padding-bottom: 10px;
+            }
+            .main-container {
+                margin: 10px auto;
+                max-height: 95vh;
+                overflow-y: auto;
+            }
+            .header {
+                margin-bottom: 20px;
+            }
+            .header-icon {
+                width: 45px;
+                height: 45px;
+                font-size: 18px;
+                margin-bottom: 12px;
+            }
+            .title {
+                font-size: 1.4em;
+                margin-bottom: 5px;
+            }
+            .subtitle {
+                font-size: 0.85em;
+                margin-top: 3px;
+            }
+            .form-group {
+                margin-bottom: 15px;
+            }
+            .form-input, .form-select {
+                padding: 12px 15px;
+                min-height: 44px;
+            }
+            .submit-btn, .cancel-btn {
+                padding: 12px 20px;
+                min-height: 44px;
+            }
+        }
+
+        /* تحسينات للشاشات الصغيرة في الوضع الأفقي */
+        @media (max-width: 768px) and (max-height: 500px) and (orientation: landscape) {
+            .main-container {
+                max-width: 85%;
+                padding: 15px 20px;
+            }
+            .form-row {
+                flex-direction: row;
+                gap: 15px;
+            }
+            .header {
+                margin-bottom: 15px;
+            }
+            .form-group {
+                margin-bottom: 12px;
+            }
+        }
+        
+        .fade-in { animation: fadeIn 0.6s ease-out; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container fade-in">
+        <div class="header">
+            <div class="header-icon">
+                <i class="fas fa-chalkboard-teacher"></i>
+            </div>
+            <h1 class="title">إضافة فصل دراسي جديد</h1>
+            <p class="subtitle">أدخل بيانات الفصل الجديد بعناية</p>
+        </div>
+        
+        <form method="POST" action="/admin/classes/add" id="classForm">
+            <div class="form-group">
+                <label class="form-label" for="name">
+                    <i class="fas fa-tag" style="margin-left: 8px; color: #667eea;"></i>
+                    اسم إضافي للفصل
+                    <span class="optional-mark">(اختياري)</span>
+                </label>
+                <input type="text" name="name" id="name" class="form-input" placeholder="مثال: فصل الموهوبين أو فصل المتفوقين">
+                <div class="help-text">سيظهر الاسم النهائي: الصف الدراسي + نوع الفصل + الاسم الإضافي</div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="type">
+                        <i class="fas fa-layer-group" style="margin-left: 8px; color: #667eea;"></i>
+                        نوع الفصل
+                        <span class="required-mark">*</span>
+                    </label>
+                    <select name="type" id="type" required class="form-select" onchange="updateGrades()">
+                        <option value="">اختر النوع</option>
+                        <option value="ابتدائي">ابتدائي</option>
+                        <option value="متوسط">متوسط</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="grade">
+                        <i class="fas fa-graduation-cap" style="margin-left: 8px; color: #667eea;"></i>
+                        الصف الدراسي
+                        <span class="required-mark">*</span>
+                    </label>
+                    <select name="grade" id="grade" required class="form-select">
+                        <option value="">اختر الصف</option>
+                        {% if existing_classes %}
+                            {% for class in existing_classes %}
+                                <option value="{{ class.grade }}">{{ class.grade }}</option>
+                            {% endfor %}
+                        {% endif %}
+                    </select>
+                    <div class="help-text">الفصول المتاحة من قاعدة البيانات</div>
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="fee">
+                        <i class="fas fa-money-bill-wave" style="margin-left: 8px; color: #667eea;"></i>
+                        رسوم الفصل
+                        <span class="required-mark">*</span>
+                    </label>
+                    <input type="number" name="fee" id="fee" min="1" required class="form-input" placeholder="2000">
+                    <div class="help-text">بالجنيه السوداني</div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="max_students">
+                        <i class="fas fa-users" style="margin-left: 8px; color: #667eea;"></i>
+                        عدد الطلاب
+                        <span class="required-mark">*</span>
+                    </label>
+                    <input type="number" name="max_students" id="max_students" min="1" required class="form-input" placeholder="40">
+                    <div class="help-text">الحد الأقصى المسموح</div>
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <button type="button" class="cancel-btn" onclick="window.location.href='/admin/classes'">
+                    <i class="fas fa-times" style="margin-left: 8px;"></i>
+                    إلغاء
+                </button>
+                <button type="submit" class="submit-btn">
+                    <i class="fas fa-plus-circle" style="margin-left: 8px;"></i>
+                    إضافة الفصل الدراسي
+                </button>
+            </div>
+        </form>
+    </div>
+    
+    <script>
+        function updateGrades() {
+            const type = document.getElementById('type').value;
+            const grade = document.getElementById('grade');
+            
+            grade.innerHTML = '<option value="">اختر الصف</option>';
+            
+            // إضافة الفصول حسب النوع
+            const gradeNames = {
+                '1': 'الأول',
+                '2': 'الثاني',
+                '3': 'الثالث',
+                '4': 'الرابع',
+                '5': 'الخامس',
+                '6': 'السادس',
+                '7': 'السابع',
+                '8': 'الثامن'
+            };
+            
+            if(type === 'ابتدائي') {
+                const primaryGrades = ['1', '2', '3', '4', '5', '6'];
+                primaryGrades.forEach(gradeLevel => {
+                    grade.innerHTML += `<option value="${gradeLevel}">${gradeNames[gradeLevel]}</option>`;
+                });
+            } else if(type === 'متوسط') {
+                const middleGrades = ['7', '8'];
+                middleGrades.forEach(gradeLevel => {
+                    grade.innerHTML += `<option value="${gradeLevel}">${gradeNames[gradeLevel]}</option>`;
+                });
+            }
+            
+            grade.style.transform = 'scale(1.02)';
+            setTimeout(() => { grade.style.transform = 'scale(1)'; }, 150);
+        }
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputs = document.querySelectorAll('.form-input, .form-select');
+            inputs.forEach(input => {
+                input.addEventListener('focus', function() {
+                    this.parentElement.style.transform = 'translateY(-2px)';
+                });
+                
+                input.addEventListener('blur', function() {
+                    this.parentElement.style.transform = 'translateY(0)';
+                });
+            });
+            
+            const form = document.getElementById('classForm');
+            form.addEventListener('submit', function(e) {
+                const fee = document.getElementById('fee').value;
+                const maxStudents = document.getElementById('max_students').value;
+                
+                if(fee < 1) {
+                    alert('يجب أن تكون رسوم الفصل أكبر من صفر');
+                    e.preventDefault();
+                    return;
+                }
+                
+                if(maxStudents < 1) {
+                    alert('يجب أن يكون عدد الطلاب أكبر من صفر');
+                    e.preventDefault();
+                    return;
+                }
+            });
+        });
+    </script>
+</body>
+</html>

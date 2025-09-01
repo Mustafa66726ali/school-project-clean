@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير الطلاب</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>تقرير الطلاب</h1>
+      <div class="actions">
+        <a class="btn" href="/admin/reports">العودة للتقارير</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.students_report_csv', q=q, fees_status=fees_status) }}">تنزيل CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.preview') }}?title={{ 'تقرير الطلاب'|urlencode }}&pdf={{ url_for('reports.students_report_pdf', q=q, fees_status=fees_status)|urlencode }}">معاينة/تنزيل PDF</a>
+      </div>
+    </div>
+
+    <form class="filters" method="get">
+      <div class="filter-item">
+        <label>بحث بالاسم</label>
+        <input type="text" name="q" value="{{ q or '' }}" placeholder="اكتب اسم الطالب" />
+      </div>
+      <div class="filter-item">
+        <label>حالة الرسوم</label>
+        <select name="fees_status">
+          <option value="all" {% if fees_status=='all' %}selected{% endif %}>الكل</option>
+          <option value="paid" {% if fees_status=='paid' %}selected{% endif %}>مدفوعة</option>
+          <option value="unpaid" {% if fees_status=='unpaid' %}selected{% endif %}>غير مدفوعة</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">تطبيق الفلاتر</button>
+        <a class="btn btn-light" href="{{ url_for('reports.students_report') }}">إعادة الضبط</a>
+      </div>
+    </form>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-title">عدد الطلاب</div><div class="kpi-value">{{ summary.students_count }}</div></div>
+      <div class="kpi"><div class="kpi-title">مدفوعي الرسوم</div><div class="kpi-value">{{ summary.paid_count }}</div></div>
+      <div class="kpi"><div class="kpi-title">غير مدفوعي الرسوم</div><div class="kpi-value">{{ summary.unpaid_count }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي الرسوم</div><div class="kpi-value">{{ '%.2f'|format(summary.total_fees) }}</div></div>
+      <div class="kpi"><div class="kpi-title">إجمالي المتبقي</div><div class="kpi-value">{{ '%.2f'|format(summary.total_remaining) }}</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h3>توزيع حالة الرسوم</h3>
+        <canvas id="donutChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>أعلى 10 طلاب من حيث المتبقي</h3>
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h3>جدول الطلاب</h3>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الاسم</th>
+              <th>الفصل</th>
+              <th>الرسوم مدفوعة</th>
+              <th>إجمالي الرسوم</th>
+              <th>المتبقي</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if rows %}
+              {% for r in rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.name }}">{{ r.name }}</td>
+                <td>{{ r.classroom_id }}</td>
+                <td>{{ 'نعم' if r.fees_paid else 'لا' }}</td>
+                <td>{{ '%.2f'|format(r.fees_amount) }}</td>
+                <td>{{ '%.2f'|format(r.remaining_fee) }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="empty">لا توجد بيانات مطابقة للفلاتر الحالية</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="rows-data" type="application/json">{{ rows | tojson }}</script>
+  <script src="/static/reports/charts.js"></script>
+  <script>
+    (function(){
+      const rows = JSON.parse(document.getElementById('rows-data').textContent);
+      const paid = rows.filter(r=>r.fees_paid).length;
+      const unpaid = rows.length - paid;
+      const topRemaining = [...rows].sort((a,b)=>b.remaining_fee-a.remaining_fee).slice(0,10);
+
+      const donutCtx = document.getElementById('donutChart');
+      if (donutCtx) {
+        new Chart(donutCtx, {
+          type: 'doughnut',
+          data: { labels: ['مدفوعة','غير مدفوعة'], datasets: [{ data: [paid, unpaid], backgroundColor: ['#43a047','#ef5350'] }] },
+          options: { responsive: true }
+        });
+      }
+
+      const barCtx = document.getElementById('barChart');
+      if (barCtx) {
+        new Chart(barCtx, {
+          type: 'bar',
+          data: { labels: topRemaining.map(r=>r.name), datasets: [{ label: 'المتبقي', data: topRemaining.map(r=>r.remaining_fee), backgroundColor: '#4e54c8' }] },
+          options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إضافة جدول دراسي | مدرستي الذكية</title>
+    <link rel="icon" href="/static/school-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: #f8f9fa;
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #4e54c8;
+            color: #fff;
+            padding: 18px 36px 14px 36px;
+            border-radius: 0 0 16px 16px;
+            box-shadow: 0 2px 10px rgba(31,38,135,0.08);
+        }
+        .topbar .dashboard-link {
+            display: flex;
+            align-items: center;
+            color: #fff;
+            background: #6c63ff;
+            border-radius: 7px;
+            padding: 7px 18px;
+            font-size: 1.1em;
+            font-weight: bold;
+            text-decoration: none;
+            transition: background 0.2s;
+            margin-left: 18px;
+        }
+        .topbar .dashboard-link:hover {
+            background: #5a54b8;
+        }
+        .topbar .clock {
+            font-size: 1.2em;
+            margin-left: 18px;
+        }
+        .topbar .date {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 40px auto;
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 4px 22px rgba(31,38,135,0.09);
+            padding: 36px 30px 40px 30px;
+        }
+        /* تمرير لجدول الحصص */
+        .grid-scroll { overflow:auto; -webkit-overflow-scrolling:touch; }
+        .class-select-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 34px;
+        }
+        .class-select-row label {
+            font-size: 1.1em;
+            color: #4e54c8;
+            font-weight: bold;
+        }
+        .class-select-row select {
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1.5px solid #ddd;
+            font-size: 1em;
+            font-family: 'Cairo', sans-serif;
+            outline: none;
+            transition: border 0.2s;
+            min-width: 200px;
+        }
+        .class-select-row select:focus {
+            border: 1.5px solid #4e54c8;
+        }
+        .timetable-grid {
+            display: grid;
+            grid-template-columns: 170px repeat(8, 1fr);
+            gap: 10px;
+            margin-top: 18px;
+            margin-bottom: 32px;
+            min-width: 900px;
+            position: relative;
+        }
+        .timetable-header {
+            background: #4e54c8;
+            color: #fff;
+            text-align: center;
+            font-weight: bold;
+            border-radius: 10px 10px 0 0;
+            padding: 10px 0;
+            font-size: 1.09em;
+            position: sticky;
+            top: 0;
+            z-index: 3;
+        }
+        .day-cell {
+            background: #f0f1fa;
+            border-radius: 10px 0 0 10px;
+            text-align: center;
+            font-weight: bold;
+            color: #4e54c8;
+            font-size: 1.07em;
+            padding: 20px 0 20px 0;
+            border-left: 3px solid #4e54c8;
+            position: sticky;
+            right: 0; /* RTL */
+            z-index: 2;
+        }
+        .period-cell {
+            background: #f8f9fa;
+            border-radius: 0 0 10px 10px;
+            text-align: center;
+            font-size: 1em;
+            color: #444;
+            padding: 13px 0;
+            cursor: pointer;
+            transition: background 0.2s, box-shadow 0.2s;
+            border: 1px solid #e3e6f0;
+        }
+        .period-time-cell {
+            background: #f8f9fa;
+            border-radius: 0 0 10px 10px;
+            text-align: center;
+            font-size: 1em;
+            color: #4e54c8;
+            padding: 13px 0 10px 0;
+            border: 1px solid #e3e6f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .period-time-cell label {
+            font-size: 0.97em;
+            color: #6c63ff;
+            margin-bottom: 2px;
+            margin-top: 0;
+            display: block;
+        }
+        .period-time-cell input[type="time"] {
+            width: 90%;
+            min-width: 70px;
+            font-size: 1em;
+            padding: 4px 2px;
+            border-radius: 6px;
+            border: 1px solid #d3d6e0;
+            background: #fff;
+            color: #4e54c8;
+            text-align: center;
+            margin-bottom: 2px;
+        }
+        .period-cell.filled {
+            background: #6c63ff !important;
+            color: #fff !important;
+            font-weight: bold;
+            box-shadow: 0 2px 12px rgba(108,99,255,0.13);
+        }
+        .period-cell.current-period {
+            background: #38c172 !important;
+            color: #fff !important;
+            font-weight: bold;
+            box-shadow: 0 2px 12px rgba(56,193,114,0.13);
+        }
+        .period-cell:hover {
+            background: #e3e6f0;
+            box-shadow: 0 2px 8px rgba(78,84,200,0.08);
+        }
+        .save-btn {
+            display: block;
+            margin: 30px auto 0 auto;
+            padding: 13px 46px;
+            background: #4e54c8;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.2em;
+            font-family: 'Cairo', sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .save-btn:hover {
+            background: #393e8e;
+        }
+        /* Popup styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 9999;
+            left: 0; top: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.18);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 4px 22px rgba(31,38,135,0.13);
+            padding: 28px 22px 22px 22px;
+            min-width: 320px;
+            max-width: 92vw;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .modal-content label {
+            font-weight: bold;
+            color: #4e54c8;
+            margin-bottom: 7px;
+        }
+        .modal-content select, .modal-content input[type="time"] {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1.5px solid #ddd;
+            font-size: 1em;
+            font-family: 'Cairo', sans-serif;
+            outline: none;
+            margin-bottom: 13px;
+        }
+        .modal-content .modal-actions {
+            display: flex;
+            gap: 18px;
+            justify-content: flex-end;
+        }
+        .modal-content .btn {
+            padding: 8px 26px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-family: 'Cairo', sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .modal-content .btn.save {
+            background: #4e54c8;
+            color: #fff;
+        }
+        .modal-content .btn.cancel {
+            background: #eee;
+            color: #4e54c8;
+        }
+        /* تجاوب للجوال */
+        @media (max-width: 700px) {
+            .container { padding: 20px 16px 26px 16px; margin: 20px auto; }
+            .class-select-row { flex-wrap: wrap; gap: 10px; }
+            .class-select-row select { min-width: 160px; }
+            .timetable-grid { min-width: 700px; }
+            .modal-content { min-width: 280px; max-width: 96vw; }
+            .modal-content .modal-actions { justify-content: stretch; }
+            .modal-content .btn { flex: 1 1 auto; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="{{ url_for('admin.dashboard') }}" class="dashboard-link">لوحة التحكم</a>
+        <div class="clock" id="clock"></div>
+        <div class="date" id="date"></div>
+    </div>
+    <div class="container">
+        <form method="POST" id="timetable-form">
+            <div class="class-select-row">
+                <label for="classroom">اختر الفصل:</label>
+                <select name="classroom" id="classroom" required>
+                    <option value="">-- اختر الفصل --</option>
+                    {% for class_ in classes %}
+                        <option value="{{ class_.id }}">{{ class_.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid-scroll">
+            <div class="timetable-grid" id="timetable-grid">
+                <!-- Header Row -->
+                <div class="timetable-header">اليوم / الحصة</div>
+                {% for period in range(1,9) %}
+                    <div class="timetable-header">الحصة {{ period }}</div>
+                {% endfor %}
+                {% set days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'] %}
+                {% for day in days %}
+                    <div class="day-cell">{{ day }}</div>
+                    {% for period in range(1,9) %}
+                        <div class="period-cell" data-day="{{ day }}" data-period="{{ period }}" onclick="openModal('{{ day }}', '{{ period }}')">
+                            <span id="cell-{{ day }}-{{ period }}">اختر مادة</span>
+                        </div>
+                    {% endfor %}
+                {% endfor %}
+                <!-- Row for period times -->
+                <div class="day-cell" style="background:#f2f2f7;color:#4e54c8;font-weight:bold;">زمن البدء والانتهاء</div>
+                {% for period in range(1,9) %}
+                    <div class="period-time-cell">
+                        <label for="period_start_{{ period }}">بداية</label>
+                        <input type="time" name="period_start_{{ period }}" id="period_start_{{ period }}" value="" placeholder="بداية" onchange="savePeriodTime({{ period }})">
+                        <label for="period_end_{{ period }}">نهاية</label>
+                        <input type="time" name="period_end_{{ period }}" id="period_end_{{ period }}" value="" placeholder="نهاية" onchange="savePeriodTime({{ period }})">
+                        <input type="hidden" name="period_times[{{ period }}]" id="period_times_{{ period }}">
+                    </div>
+                {% endfor %}
+            </div>
+            </div>
+            <button type="submit" class="save-btn">حفظ الجدول</button>
+        </form>
+    </div>
+    <!-- Popup Modal -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <label for="subject-select">اختر المادة:</label>
+            <select id="subject-select">
+                <option value="">-- اختر المادة --</option>
+                {% for subject in subjects %}
+                    <option value="{{ subject.id }}">{{ subject.name }}</option>
+                {% endfor %}
+            </select>
+            <div class="modal-actions">
+                <button class="btn save" id="modal-save-btn" onclick="saveModal()" type="button">حفظ</button>
+                <button class="btn cancel" onclick="closeModal()" type="button">إلغاء</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('date').textContent = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            highlightCurrentPeriod(now);
+        }
+        setInterval(updateClock, 1000); updateClock();
+
+        // Highlight current period
+        function highlightCurrentPeriod(now) {
+            // إزالة التمييز عن جميع الخانات
+            document.querySelectorAll('.period-cell.current-period').forEach(cell => cell.classList.remove('current-period'));
+            // راجع جميع الخانات المملوءة
+            document.querySelectorAll('.period-cell.filled').forEach(cell => {
+                const cellId = cell.querySelector('span').id;
+                // زمن الحصة من الصف السفلي
+                const period = cell.getAttribute('data-period');
+                const startInput = document.getElementById('period_start_' + period);
+                const endInput = document.getElementById('period_end_' + period);
+                if (startInput && endInput && startInput.value && endInput.value) {
+                    const startParts = startInput.value.split(':');
+                    const endParts = endInput.value.split(':');
+                    if (startParts.length === 2 && endParts.length === 2) {
+                        const startDate = new Date(now);
+                        startDate.setHours(parseInt(startParts[0],10), parseInt(startParts[1],10), 0, 0);
+                        const endDate = new Date(now);
+                        endDate.setHours(parseInt(endParts[0],10), parseInt(endParts[1],10), 59, 0);
+                        if (now >= startDate && now <= endDate) {
+                            cell.classList.add('current-period');
+                        }
+                    }
+                }
+            });
+        }
+
+        // Modal logic
+        let currentDay = '', currentPeriod = '';
+        function openModal(day, period) {
+            currentDay = day;
+            currentPeriod = period;
+            document.getElementById('modal').classList.add('active');
+        }
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+            document.getElementById('subject-select').value = '';
+        }
+        function saveModal() {
+            const subjectSelect = document.getElementById('subject-select');
+            const saveBtn = document.getElementById('modal-save-btn');
+            if (!subjectSelect.value) {
+                alert('يرجى اختيار المادة');
+                return;
+            }
+            // حفظ المادة في الخانة
+            const cellId = `cell-${currentDay}-${currentPeriod}`;
+            const subjectName = subjectSelect.options[subjectSelect.selectedIndex].text;
+            document.getElementById(cellId).textContent = `${subjectName}`;
+            // تمييز البطاقة بلونها البنفسجي
+            document.getElementById(cellId).parentElement.classList.add('filled');
+            // حفظ في حقل مخفي
+            let hiddenInput = document.getElementById(`input-${currentDay}-${currentPeriod}`);
+            if (!hiddenInput) {
+                hiddenInput = document.createElement('input');
+                hiddenInput.type = 'hidden';
+                hiddenInput.name = `schedule[${currentDay}][${currentPeriod}]`;
+                hiddenInput.id = `input-${currentDay}-${currentPeriod}`;
+                document.getElementById('timetable-form').appendChild(hiddenInput);
+            }
+            hiddenInput.value = JSON.stringify({
+                subject_id: subjectSelect.value
+            });
+            // تعطيل الزر للحظات لمنع التكرار
+            saveBtn.disabled = true;
+            setTimeout(()=>{saveBtn.disabled = false;}, 600);
+            closeModal();
+        }
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            if (event.target == document.getElementById('modal')) {
+                closeModal();
+            }
+        }
+
+        // حفظ أوقات الحصص تلقائياً في حقل مخفي
+        function savePeriodTime(period) {
+            const start = document.getElementById('period_start_' + period).value;
+            const end = document.getElementById('period_end_' + period).value;
+            const hidden = document.getElementById('period_times_' + period);
+            hidden.value = JSON.stringify({"start": start, "end": end});
+        }
+        // عند تحميل الصفحة: احفظ كل أوقات الحصص في الحقول المخفية
+        window.addEventListener('DOMContentLoaded', function() {
+            for (let period = 1; period <= 8; period++) {
+                savePeriodTime(period);
+            }
+        });
+        // عند الضغط على زر الحفظ: احفظ كل أوقات الحصص في الحقول المخفية قبل الإرسال
+        document.getElementById('timetable-form').addEventListener('submit', function() {
+            for (let period = 1; period <= 8; period++) {
+                savePeriodTime(period);
+            }
+        });
+    </script>
+</body>
+</html>

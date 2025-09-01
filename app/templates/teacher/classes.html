@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}فصولي{% endblock %}
+{% block header %}فصولي{% endblock %}
+{% block content %}
+<div class="row g-3">
+  {% if classes_list %}
+    {% for item in classes_list %}
+      <div class="col-12 col-md-6">
+        <div class="card h-100">
+          <div class="card-body">
+            <h5 class="card-title">{{ item.classroom.name }}</h5>
+            <div class="mb-2 text-muted">موادّي في هذا الفصل:</div>
+            <ul class="mb-3">
+              {% for s in item.subjects %}
+                <li>{{ s.name }}</li>
+              {% endfor %}
+            </ul>
+            <a class="btn btn-sm btn-outline-success me-2" href="{{ url_for('teacher_portal.attendance', classroom_id=item.classroom.id) }}">تسجيل الحضور</a>
+            <a class="btn btn-sm btn-outline-warning" href="{{ url_for('teacher_portal.grades', classroom_id=item.classroom.id) }}">إدخال الدرجات</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="col-12">
+      <div class="alert alert-info">لا توجد فصول مرتبطة بك حالياً.</div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

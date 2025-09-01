@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اختبار تقويم الامتحانات</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            direction: rtl;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        
+        .calendar {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        
+        .calendar th,
+        .calendar td {
+            border: 1px solid #ddd;
+            text-align: center;
+            vertical-align: top;
+            position: relative;
+        }
+        
+        .calendar th {
+            background: #4e54c8;
+            color: white;
+            padding: 15px 5px;
+            font-weight: 600;
+        }
+        
+        .calendar td {
+            height: 120px;
+            width: 14.28%;
+            padding: 5px;
+            background: #fff;
+        }
+        
+        .date-number {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 5px;
+        }
+        
+        /* ألوان الخلايا حسب حالة الامتحان */
+        .calendar td.exam-status-مجدول {
+            background: linear-gradient(135deg, #3498db 0%, #5dade2 100%);
+            color: white;
+            border: 2px solid #2980b9;
+        }
+        
+        .calendar td.exam-status-جاري {
+            background: linear-gradient(135deg, #f39c12 0%, #f7c52d 100%);
+            color: white;
+            border: 2px solid #e67e22;
+        }
+        
+        .calendar td.exam-status-منتهي {
+            background: linear-gradient(135deg, #27ae60 0%, #58d68d 100%);
+            color: white;
+            border: 2px solid #229954;
+        }
+        
+        .calendar td.exam-status-ملغي {
+            background: linear-gradient(135deg, #e74c3c 0%, #ec7063 100%);
+            color: white;
+            border: 2px solid #c0392b;
+        }
+        
+        .calendar td.exam-status-اليوم {
+            background: linear-gradient(135deg, #9b59b6 0%, #bb8fce 100%);
+            color: white;
+            border: 2px solid #8e44ad;
+            animation: pulse-today 2s infinite;
+        }
+        
+        @keyframes pulse-today {
+            0% { box-shadow: 0 0 0 0 rgba(155, 89, 182, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(155, 89, 182, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(155, 89, 182, 0); }
+        }
+        
+        /* تحسين عرض رقم التاريخ في الخلايا الملونة */
+        .calendar td.exam-status-مجدول .date-number,
+        .calendar td.exam-status-جاري .date-number,
+        .calendar td.exam-status-منتهي .date-number,
+        .calendar td.exam-status-ملغي .date-number,
+        .calendar td.exam-status-اليوم .date-number {
+            color: white;
+            font-weight: bold;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            width: 25px;
+            height: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 5px auto;
+        }
+        
+        .exam-item {
+            background: transparent;
+            color: white;
+            font-size: 0.75em;
+            padding: 3px 6px;
+            border-radius: 4px;
+            margin-bottom: 3px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 600;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .exam-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        
+        .debug-info {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>اختبار تقويم الامتحانات - أغسطس 2025</h1>
+        
+        <div class="debug-info">
+            <strong>معلومات التشخيص:</strong>
+            <div id="debug-output"></div>
+        </div>
+        
+        <table class="calendar">
+            <thead>
+                <tr>
+                    <th>السبت</th>
+                    <th>الأحد</th>
+                    <th>الاثنين</th>
+                    <th>الثلاثاء</th>
+                    <th>الأربعاء</th>
+                    <th>الخميس</th>
+                    <th>الجمعة</th>
+                </tr>
+            </thead>
+            <tbody id="calendar-body">
+            </tbody>
+        </table>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #3498db;"></div>
+                <span>مجدول</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #f39c12;"></div>
+                <span>جاري</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #27ae60;"></div>
+                <span>منتهي</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #e74c3c;"></div>
+                <span>ملغي</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #9b59b6;"></div>
+                <span>اليوم</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // بيانات امتحانات تجريبية
+        const testExams = [
+            {
+                id: 1,
+                subject: 'الرياضيات',
+                classroom: 'الصف الأول',
+                teacher: 'أحمد محمد',
+                exam_date: '2025-08-05',
+                start_time: '09:00',
+                end_time: '11:00',
+                exam_room: 'قاعة 101',
+                exam_type: 'اختبار',
+                status: 'مجدول'
+            },
+            {
+                id: 2,
+                subject: 'العلوم',
+                classroom: 'الصف الأول',
+                teacher: 'فاطمة علي',
+                exam_date: '2025-08-10',
+                start_time: '10:00',
+                end_time: '12:00',
+                exam_room: 'مختبر العلوم',
+                exam_type: 'تجريبي',
+                status: 'مجدول'
+            },
+            {
+                id: 3,
+                subject: 'اللغة العربية',
+                classroom: 'الصف الثاني',
+                teacher: 'محمد حسن',
+                exam_date: '2025-08-15',
+                start_time: '08:30',
+                end_time: '10:30',
+                exam_room: 'قاعة 203',
+                exam_type: 'امتحان الفترة الأولى',
+                status: 'جاري'
+            },
+            {
+                id: 4,
+                subject: 'التاريخ',
+                classroom: 'الصف الثالث',
+                teacher: 'علي أحمد',
+                exam_date: '2025-08-01',
+                start_time: '11:00',
+                end_time: '13:00',
+                exam_room: 'قاعة 301',
+                exam_type: 'امتحان نهائي',
+                status: 'اليوم'
+            }
+        ];
+
+        // عرض معلومات التشخيص
+        const debugOutput = document.getElementById('debug-output');
+        debugOutput.innerHTML = `
+            <div>عدد الامتحانات: ${testExams.length}</div>
+            <div>بيانات الامتحانات:</div>
+            ${testExams.map(exam => `<div>- ${exam.subject}: ${exam.exam_date} (${exam.status})</div>`).join('')}
+        `;
+
+        // إنشاء التقويم
+        function createCalendar() {
+            const calendarBody = document.getElementById('calendar-body');
+            const year = 2025;
+            const month = 8; // أغسطس
+            
+            // الحصول على أول يوم في الشهر وعدد الأيام
+            const firstDay = new Date(year, month - 1, 1);
+            const lastDay = new Date(year, month, 0);
+            const daysInMonth = lastDay.getDate();
+            const startDay = firstDay.getDay(); // 0 = الأحد، 1 = الاثنين، إلخ
+            
+            let date = 1;
+            
+            // إنشاء الصفوف
+            for (let week = 0; week < 6; week++) {
+                const row = document.createElement('tr');
+                
+                // إنشاء الخلايا لكل يوم في الأسبوع
+                for (let day = 0; day < 7; day++) {
+                    const cell = document.createElement('td');
+                    
+                    if ((week === 0 && day < startDay) || date > daysInMonth) {
+                        // خلية فارغة
+                        cell.classList.add('other-month');
+                    } else {
+                        // خلية تحتوي على تاريخ
+                        const dateDiv = document.createElement('div');
+                        dateDiv.className = 'date-number';
+                        dateDiv.textContent = date;
+                        cell.appendChild(dateDiv);
+                        
+                        // البحث عن امتحانات في هذا التاريخ
+                        const dayExams = getExamsForDate(year, month, date);
+                        if (dayExams.length > 0) {
+                            // تحديد الحالة الرئيسية لليوم (أولوية: اليوم > جاري > مجدول > منتهي > ملغي)
+                            const statusPriority = {'اليوم': 5, 'جاري': 4, 'مجدول': 3, 'منتهي': 2, 'ملغي': 1};
+                            let primaryStatus = dayExams.reduce((prev, current) => {
+                                return (statusPriority[current.status] || 0) > (statusPriority[prev.status] || 0) ? current : prev;
+                            }).status;
+                            
+                            // إضافة كلاس الحالة للخلية
+                            cell.classList.add(`exam-status-${primaryStatus}`);
+                            
+                            dayExams.forEach(exam => {
+                                const examDiv = document.createElement('div');
+                                examDiv.className = `exam-item status-${exam.status}`;
+                                examDiv.textContent = exam.subject;
+                                examDiv.onclick = () => showExamDetails(exam);
+                                cell.appendChild(examDiv);
+                            });
+                        }
+                        
+                        date++;
+                    }
+                    
+                    row.appendChild(cell);
+                }
+                
+                calendarBody.appendChild(row);
+                
+                if (date > daysInMonth) break;
+            }
+        }
+
+        function getExamsForDate(year, month, date) {
+            return testExams.filter(exam => {
+                const examDate = new Date(exam.exam_date);
+                return examDate.getFullYear() === year && 
+                       examDate.getMonth() + 1 === month && 
+                       examDate.getDate() === date;
+            });
+        }
+
+        function showExamDetails(exam) {
+            alert(`تفاصيل الامتحان:
+المادة: ${exam.subject}
+الفصل: ${exam.classroom}
+المدرس: ${exam.teacher}
+التاريخ: ${exam.exam_date}
+الوقت: ${exam.start_time} - ${exam.end_time}
+القاعة: ${exam.exam_room}
+النوع: ${exam.exam_type}
+الحالة: ${exam.status}`);
+        }
+
+        // إنشاء التقويم عند تحميل الصفحة
+        createCalendar();
+    </script>
+</body>
+</html>

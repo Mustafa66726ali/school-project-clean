@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقرير الجداول الدراسية</title>
+  <link rel="stylesheet" href="/static/reports/reports.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>تقرير الجداول الدراسية</h1>
+      <div class="actions">
+        <a class="btn" href="/admin/reports">العودة للتقارير</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.timetables_report_csv', q=q, classroom_id=classroom_id) }}">تنزيل CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('reports.preview') }}?title={{ 'تقرير الجداول الدراسية'|urlencode }}&pdf={{ url_for('reports.timetables_report_pdf', q=q, classroom_id=classroom_id)|urlencode }}">معاينة/تنزيل PDF</a>
+      </div>
+    </div>
+
+    <form class="filters" method="get">
+      <div class="filter-item">
+        <label>بحث بالاسم</label>
+        <input type="text" name="q" value="{{ q or '' }}" placeholder="اكتب اسم الجدول" />
+      </div>
+      <div class="filter-item">
+        <label>معرّف الفصل</label>
+        <input type="number" name="classroom_id" value="{{ classroom_id if classroom_id is not none else '' }}" placeholder="ID" />
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">تطبيق الفلاتر</button>
+        <a class="btn btn-light" href="{{ url_for('reports.timetables_report') }}">إعادة الضبط</a>
+      </div>
+    </form>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-title">عدد الجداول</div><div class="kpi-value">{{ summary.timetables_count }}</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h3>توزيع عدد الحصص عبر الجداول</h3>
+        <canvas id="histChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h3>جدول الجداول الدراسية</h3>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الاسم</th>
+              <th>الفصل</th>
+              <th>تاريخ الإنشاء</th>
+              <th>عدد الأيام</th>
+              <th>عدد الحصص</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if rows %}
+              {% for r in rows %}
+              <tr>
+                <td>{{ r.id }}</td>
+                <td class="truncate" title="{{ r.name }}">{{ r.name }}</td>
+                <td>{{ r.classroom_name }}</td>
+                <td>{{ r.created_at }}</td>
+                <td>{{ r.days_count }}</td>
+                <td>{{ r.periods_count }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="empty">لا توجد بيانات مطابقة للفلاتر الحالية</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="rows-data" type="application/json">{{ rows | tojson }}</script>
+  <script src="/static/reports/charts.js"></script>
+  <script>
+    (function(){
+      const rows = JSON.parse(document.getElementById('rows-data').textContent);
+      const buckets = {};
+      rows.forEach(r=>{ const k = r.periods_count || 0; buckets[k] = (buckets[k]||0)+1; });
+      const labels = Object.keys(buckets).sort((a,b)=>Number(a)-Number(b));
+      const values = labels.map(k=>buckets[k]);
+      const histCtx = document.getElementById('histChart');
+      if (histCtx) {
+        new Chart(histCtx, {
+          type: 'bar',
+          data: { labels, datasets: [{ label: 'عدد الجداول', data: values, backgroundColor: '#26c6da' }] },
+          options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
