@@ -20,3 +20,5 @@ from .admin_notification import AdminNotification
 from .notification_type import NotificationType
 from .notification import Notification
 from .notification_setting import NotificationSetting
+from .school_settings import SchoolSettings
+from .archive import ArchiveBatch, ArchiveSnapshot

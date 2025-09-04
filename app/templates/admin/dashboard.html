@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>لوحة تحكم المدير | مدرستي الذكية</title>
-    <link rel="icon" href="/static/school-icon.png">
+    <title>لوحة تحكم المدير | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+    <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
@@ -524,9 +524,9 @@
         <div class="sidebar-header">
             <div class="sidebar-logo">
                 <i class="fas fa-graduation-cap"></i>
-                مدرستي الذكية
+                {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}
             </div>
-            <div class="sidebar-subtitle">نظام الإدارة المدرسية</div>
+            <div class="sidebar-subtitle">{{ (school_settings.slogan if school_settings and school_settings.slogan else 'نظام الإدارة المدرسية') }}</div>
         </div>
         
         <div class="sidebar-menu">
@@ -589,6 +589,14 @@
             <a href="/admin/notifications" class="sidebar-link">
                 <i class="fas fa-bell"></i>
                 إدارة الإشعارات
+            </a>
+            <a href="/admin/archive" class="sidebar-link">
+                <i class="fas fa-archive"></i>
+                الأرشيف
+            </a>
+            <a href="/admin/settings" class="sidebar-link">
+                <i class="fas fa-cogs"></i>
+                الإعدادات
             </a>
             <div style="border-top: 1px solid rgba(102, 126, 234, 0.2); margin: 20px 15px; padding-top: 20px;">
                 <a href="/logout" class="sidebar-link" onclick="return confirm('هل أنت متأكد من تسجيل الخروج؟');">

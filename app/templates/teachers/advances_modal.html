@@ -1,0 +1,499 @@
+<!-- قائمة السلفيات الجميلة للمودال -->
+<div class="advances-modal-container">
+    {% if advances %}
+        <!-- Header with summary stats -->
+        <div class="advances-header mb-4">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <div class="stat-card total">
+                        <div class="stat-icon">
+                            <i class="fas fa-list-alt"></i>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ advances|length }}</div>
+                            <div class="stat-label">إجمالي السلفيات</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card paid">
+                        <div class="stat-icon">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ advances|selectattr('is_fully_deducted')|list|length }}</div>
+                            <div class="stat-label">مسددة</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card unpaid">
+                        <div class="stat-icon">
+                            <i class="fas fa-exclamation-circle"></i>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ advances|rejectattr('is_fully_deducted')|list|length }}</div>
+                            <div class="stat-label">غير مسددة</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card amount">
+                        <div class="stat-icon">
+                            <i class="fas fa-money-bill-wave"></i>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ "{:,.0f}".format(advances|sum(attribute='remaining_amount')|default(0)) }}</div>
+                            <div class="stat-label">المتبقي (ألف ج.س)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Advances List -->
+        <div class="advances-list">
+            {% for a in advances %}
+            <div class="advance-item {{ 'paid' if a.is_fully_deducted else 'unpaid' }}" data-advance-id="{{ a.id }}">
+                <div class="advance-header">
+                    <div class="advance-date">
+                        <i class="fas fa-calendar-alt"></i>
+                        {{ a.advance_date.strftime('%d/%m/%Y') if a.advance_date else 'غير محدد' }}
+                        <small class="time">{{ a.advance_date.strftime('%H:%M') if a.advance_date else '' }}</small>
+                    </div>
+                    <div class="advance-status">
+                        {% if a.is_fully_deducted %}
+                            <span class="status-badge paid">
+                                <i class="fas fa-check-circle"></i>
+                                مسددة
+                            </span>
+                        {% else %}
+                            <span class="status-badge unpaid">
+                                <i class="fas fa-exclamation-circle"></i>
+                                غير مسددة
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="advance-body">
+                    <div class="amount-section">
+                        <div class="amount-item">
+                            <div class="amount-label">المبلغ الأصلي</div>
+                            <div class="amount-value original">{{ "{:,.0f}".format(a.amount or 0) }} ألف ج.س</div>
+                        </div>
+                        <div class="amount-item">
+                            <div class="amount-label">المسدد</div>
+                            <div class="amount-value paid">{{ "{:,.0f}".format((a.amount or 0) - (a.remaining_amount or 0)) }} ألف ج.س</div>
+                        </div>
+                        <div class="amount-item">
+                            <div class="amount-label">المتبقي</div>
+                            <div class="amount-value remaining">{{ "{:,.0f}".format(a.remaining_amount or 0) }} ألف ج.س</div>
+                        </div>
+                    </div>
+                    
+                    {% if a.remaining_amount > 0 %}
+                    <div class="progress-section">
+                        <div class="progress-label">نسبة السداد</div>
+                        {% set paid_percentage = ((a.amount - a.remaining_amount) / a.amount * 100) if a.amount > 0 else 0 %}
+                        <div class="progress">
+                            <div class="progress-bar" data-width="{{ paid_percentage }}"></div>
+                        </div>
+                        <div class="progress-text">{{ "{:.1f}".format(paid_percentage) }}%</div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if a.notes %}
+                    <div class="notes-section">
+                        <div class="notes-label">
+                            <i class="fas fa-sticky-note"></i>
+                            الملاحظات
+                        </div>
+                        <div class="notes-content">{{ a.notes }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">
+                <i class="fas fa-money-bill-wave"></i>
+            </div>
+            <h4 class="empty-title">لا توجد سلفيات</h4>
+            <p class="empty-description">لم يتم إعطاء أي سلفيات لهذا المدرس بعد</p>
+        </div>
+    {% endif %}
+</div>
+
+<style>
+/* Container Styling */
+.advances-modal-container {
+    padding: 0;
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+/* Header Stats Cards */
+.advances-header .stat-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 15px;
+    padding: 1.5rem;
+    color: white;
+    text-align: center;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.advances-header .stat-card::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.advances-header .stat-card:hover::before {
+    opacity: 1;
+}
+
+.advances-header .stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+}
+
+.advances-header .stat-card.paid {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+}
+
+.advances-header .stat-card.unpaid {
+    background: linear-gradient(135deg, #fc466b 0%, #3f5efb 100%);
+}
+
+.advances-header .stat-card.amount {
+    background: linear-gradient(135deg, #fdbb2d 0%, #22c1c3 100%);
+}
+
+.advances-header .stat-icon {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+    opacity: 0.9;
+}
+
+.advances-header .stat-number {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+.advances-header .stat-label {
+    font-size: 0.9rem;
+    opacity: 0.9;
+    font-weight: 500;
+}
+
+/* Advances List */
+.advances-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.advance-item {
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+    overflow: hidden;
+    transition: all 0.3s ease;
+    border-left: 5px solid #e9ecef;
+}
+
+.advance-item.unpaid {
+    border-left-color: #dc3545;
+}
+
+.advance-item.paid {
+    border-left-color: #28a745;
+}
+
+.advance-item:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+}
+
+.advance-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    background: linear-gradient(90deg, #f8f9fa 0%, #e9ecef 100%);
+    border-bottom: 1px solid #dee2e6;
+}
+
+.advance-date {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: #495057;
+}
+
+.advance-date i {
+    color: #6c757d;
+}
+
+.advance-date .time {
+    color: #6c757d;
+    font-weight: 400;
+}
+
+.status-badge {
+    padding: 0.5rem 1rem;
+    border-radius: 25px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.status-badge.paid {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: white;
+}
+
+.status-badge.unpaid {
+    background: linear-gradient(135deg, #dc3545, #fd7e14);
+    color: white;
+}
+
+.advance-body {
+    padding: 1.5rem;
+}
+
+.amount-section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.amount-item {
+    text-align: center;
+    padding: 1rem;
+    background: #f8f9fa;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.amount-item:hover {
+    border-color: #667eea;
+    background: #fff;
+    box-shadow: 0 5px 15px rgba(102, 126, 234, 0.1);
+}
+
+.amount-label {
+    font-size: 0.8rem;
+    color: #6c757d;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.amount-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.amount-value.original {
+    color: #007bff;
+}
+
+.amount-value.paid {
+    color: #28a745;
+}
+
+.amount-value.remaining {
+    color: #dc3545;
+}
+
+.progress-section {
+    margin-bottom: 1.5rem;
+}
+
+.progress-label {
+    font-size: 0.9rem;
+    color: #495057;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+
+.progress {
+    height: 10px;
+    background: #e9ecef;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+}
+
+.progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #28a745, #20c997);
+    border-radius: 10px;
+    transition: width 0.6s ease;
+}
+
+.progress-text {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #6c757d;
+    font-weight: 600;
+}
+
+.notes-section {
+    background: #f8f9fa;
+    border-radius: 10px;
+    padding: 1rem;
+    border-left: 4px solid #007bff;
+}
+
+.notes-label {
+    font-size: 0.9rem;
+    color: #495057;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.notes-content {
+    color: #6c757d;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: #6c757d;
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1.5rem;
+    opacity: 0.5;
+}
+
+.empty-title {
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    color: #495057;
+}
+
+.empty-description {
+    font-size: 1rem;
+    opacity: 0.8;
+}
+
+/* Highlight Animation for New Advances */
+.advance-item.highlight-new {
+    animation: highlightPulse 2s ease-in-out;
+    border-left-color: #28a745 !important;
+}
+
+@keyframes highlightPulse {
+    0%, 100% { 
+        box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        background: white;
+    }
+    50% { 
+        box-shadow: 0 10px 30px rgba(40, 167, 69, 0.3);
+        background: #f8fff9;
+    }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .advances-header .stat-card {
+        padding: 1rem;
+    }
+    
+    .advances-header .stat-number {
+        font-size: 1.5rem;
+    }
+    
+    .amount-section {
+        grid-template-columns: 1fr;
+    }
+    
+    .advance-header {
+        flex-direction: column;
+        gap: 1rem;
+        text-align: center;
+    }
+}
+</style>
+
+<script>
+// تفعيل tooltips والتأثيرات التفاعلية
+document.addEventListener('DOMContentLoaded', function() {
+    // تفعيل tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+    
+    // تأثير hover للبطاقات الإحصائية
+    document.querySelectorAll('.stat-card').forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-5px) scale(1.02)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0) scale(1)';
+        });
+    });
+    
+    // تأثير النقر على عناصر السلفيات
+    document.querySelectorAll('.advance-item').forEach(item => {
+        item.addEventListener('click', function() {
+            // إضافة تأثير النقر
+            this.style.transform = 'scale(0.98)';
+            setTimeout(() => {
+                this.style.transform = '';
+            }, 150);
+        });
+    });
+    
+    // تحريك شريط التقدم
+    document.querySelectorAll('.progress-bar').forEach(bar => {
+        const targetWidth = bar.getAttribute('data-width') + '%';
+        bar.style.width = '0%';
+        setTimeout(() => {
+            bar.style.width = targetWidth;
+        }, 300);
+    });
+});
+
+// دالة لتمييز السلفة الجديدة
+function highlightNewAdvance(advanceId) {
+    const advanceElement = document.querySelector(`[data-advance-id="${advanceId}"]`);
+    if (advanceElement) {
+        advanceElement.classList.add('highlight-new');
+        setTimeout(() => {
+            advanceElement.classList.remove('highlight-new');
+        }, 3000);
+    }
+}
+</script>

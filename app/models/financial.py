@@ -149,35 +149,56 @@ class FinancialSummary:
         from app.models.salary_payment import SalaryPayment
         total = db.session.query(func.sum(SalaryPayment.amount)).scalar()
         return total or 0.0
+
+    @staticmethod
+    def get_total_added_salaries(employee_type: str = None):
+        """حساب إجمالي المرتبات المضافة (EmployeeSalary.net_salary).
+        إذا تم تمرير employee_type فيتم التصفية (teacher/worker)، وإلا فالمجموع الكلي."""
+        from app.models.employee_salary import EmployeeSalary
+        query = db.session.query(func.sum(EmployeeSalary.net_salary))
+        if employee_type:
+            query = query.filter(EmployeeSalary.employee_type == employee_type)
+        total = query.scalar() or 0.0
+        # المخزن في DB مضروب ×1000، نعيده بالجنيه
+        return float(total) / 1000.0
     
     @staticmethod
     def get_total_revenues():
-        """حساب إجمالي الإيرادات (رسوم الطلاب فقط)"""
-        # جمع كل قيود الإيراد المسجلة في جدول الإيرادات
-        total = db.session.query(func.sum(Revenue.amount)).scalar()
-        return float(total or 0.0)
+        """حساب إجمالي الإيرادات (رسوم الطلاب المدفوعة فعلياً)"""
+        # جمع رسوم الطلاب المدفوعة من جدول StudentFee
+        student_fees_total = db.session.query(func.sum(StudentFee.amount)).filter(
+            StudentFee.is_paid == True
+        ).scalar()
+        
+        # جمع الإيرادات الأخرى من جدول Revenue (إن وجدت)
+        other_revenues_total = db.session.query(func.sum(Revenue.amount)).scalar()
+        
+        total_student_fees = float(student_fees_total or 0.0)
+        total_other_revenues = float(other_revenues_total or 0.0)
+        
+        return total_student_fees + total_other_revenues
     
     @staticmethod
     def get_available_balance():
         """حساب الرصيد المتوفر (الإيرادات - المصروفات)"""
         revenues = FinancialSummary.get_total_revenues()
-        expenses = FinancialSummary.get_total_expenses()
-        teacher_salaries = FinancialSummary.get_teacher_salaries()
+        expenses = FinancialSummary.get_total_expenses()  # مصروفات غير المرتبات المضافة
+        # جميع المرتبات المضافة للمحافظ
+        # حسب الطلب الحالي: يتم خصمها بعد مضاعفتها ×1000
+        added_salaries = FinancialSummary.get_total_added_salaries() * 1000.0
         teacher_bonuses = FinancialSummary.get_teacher_bonuses()
-        
-        # وفق طلب المستخدم: الرصيد المتاح = الإيرادات - (المصروفات + المرتبات المصروفة + الحوافز المدفوعة)
-        total_deductions = float(expenses) + float(teacher_salaries) + float(teacher_bonuses)
+
+        # حسب المطلوب: نعتبر المرتبات المضافة التزاماً وتُخصم من الرصيد المتاح
+        total_deductions = float(expenses) + float(added_salaries) + float(teacher_bonuses)
         return float(revenues) - total_deductions
     
     @staticmethod
     def get_total_consumed_balance():
         """حساب إجمالي الرصيد المستهلك (جميع المصروفات)"""
         expenses = FinancialSummary.get_total_expenses()
-        teacher_salaries = FinancialSummary.get_teacher_salaries()
+        added_salaries = FinancialSummary.get_total_added_salaries()
         teacher_bonuses = FinancialSummary.get_teacher_bonuses()
-        worker_salaries = FinancialSummary.get_worker_salaries()
-        
-        return float(expenses) + float(teacher_salaries) + float(teacher_bonuses) + float(worker_salaries)
+        return float(expenses) + float(added_salaries) + float(teacher_bonuses)
     
     @staticmethod
     def get_financial_summary():

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>استكشاف الأرشيف #{{ batch.id }} | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+  <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Cairo', Arial, sans-serif; background:#f7f9fc; margin:0; }
+    .layout { display:flex; gap:16px; max-width: 1200px; margin: 24px auto; padding: 0 12px; }
+    .sidebar { width: 250px; background:#ffffff; border:1px solid #e6ecf8; border-radius: 14px; box-shadow: 0 8px 25px rgba(0,0,0,.05); padding: 14px; position: sticky; top: 16px; height: fit-content; }
+    .content { flex:1; }
+    .card { background:#fff; border:1px solid #e6ecf8; border-radius: 14px; box-shadow: 0 8px 25px rgba(0,0,0,.05); padding: 14px; }
+    .title { margin: 0 0 8px; font-size: 20px; }
+    .muted { color:#666; font-size: 13px; }
+    .btn { background:#2c7be5; color:#fff; border:none; padding:8px 12px; border-radius:10px; cursor:pointer; font-weight:600; text-decoration:none; display:inline-block; }
+    .btn.secondary { background:#6c757d; }
+    .btn.light { background:#eff3f9; color:#1f3b57; }
+    .list { list-style:none; margin:0; padding:0; }
+    .list a { display:block; padding:10px 12px; color:#1f3b57; text-decoration:none; border-radius:10px; font-weight:600; }
+    .list a.active { background:#e9f2ff; color:#2c7be5; }
+    .filters { display:flex; gap:10px; flex-wrap:wrap; margin: 8px 0; }
+    .filters input, .filters select { padding:8px; border:1px solid #d8e1ef; border-radius:10px; min-width: 160px; }
+    table { width:100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border:1px solid #e6ecf8; padding:8px; text-align:right; }
+    th { background:#f3f6fb; position: sticky; top: 0; z-index: 2; }
+    .toolbar { display:flex; gap:10px; justify-content: space-between; align-items:center; flex-wrap:wrap; }
+    .pagination { display:flex; gap:6px; align-items:center; }
+    .badge { display:inline-block; background:#f3f6fb; border:1px solid #e6ecf8; border-radius:8px; padding:3px 8px; font-size:12px; }
+    @media print {
+      .sidebar, .toolbar, .filters, .pagination { display:none !important; }
+      body { background:#fff; }
+      .layout { margin: 0; }
+      .card { box-shadow:none; border:none; }
+      th { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="card">
+        <div class="title">أقسام الأرشيف</div>
+        <ul class="list">
+          <li><a class="{{ 'active' if section=='students' else '' }}" href="{{ url_for('admin.archive_explore', batch_id=batch.id, section='students') }}">أرشيف الطلاب</a></li>
+          <li><a class="{{ 'active' if section=='accounting' else '' }}" href="{{ url_for('admin.archive_explore', batch_id=batch.id, section='accounting') }}">أرشيف المحاسبة</a></li>
+          <li><a class="{{ 'active' if section=='teachers' else '' }}" href="{{ url_for('admin.archive_explore', batch_id=batch.id, section='teachers') }}">أرشيف المدرسين</a></li>
+        </ul>
+        <hr style="border:none;border-top:1px solid #e6ecf8; margin:12px 0;"/>
+        <div class="muted">دفعة #{{ batch.id }} — عام: {{ batch.academic_year }}</div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <a class="btn light" href="{{ url_for('admin.archive_show', batch_id=batch.id) }}">ملخص الدفعة</a>
+          <a class="btn light" href="{{ url_for('admin.archive_export_xlsx', batch_id=batch.id) }}">تصدير Excel</a>
+          <a class="btn light" href="{{ url_for('admin.archive_export_pdf', batch_id=batch.id) }}">تصدير PDF</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <div class="title" style="margin-bottom:4px;">{{ 'أرشيف الطلاب' if section=='students' else ('أرشيف المحاسبة' if section=='accounting' else 'أرشيف المدرسين') }}</div>
+            <div class="muted">إجمالي السجلات: <span class="badge">{{ total }}</span> — صفحة {{ page }} / {{ total_pages }}</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <a class="btn secondary" href="{{ url_for('admin.archive_explore', batch_id=batch.id, **query.to_dict(flat=True)) }}">تحديث</a>
+            <button class="btn" onclick="window.print()">طباعة</button>
+          </div>
+        </div>
+
+        <form class="filters" method="get" action="{{ url_for('admin.archive_explore', batch_id=batch.id) }}">
+          <input type="hidden" name="section" value="{{ section }}"/>
+
+          {% if section == 'students' %}
+            <input name="name" value="{{ query.get('name','') }}" placeholder="اسم الطالب">
+            <input name="classroom_id" value="{{ query.get('classroom_id','') }}" placeholder="رقم الصف">
+            <select name="registration_method">
+              <option value="">طريقة التسجيل (الكل)</option>
+              <option value="online" {{ 'selected' if query.get('registration_method')=='online' else '' }}>إلكتروني</option>
+              <option value="manual" {{ 'selected' if query.get('registration_method')=='manual' else '' }}>يدوي</option>
+            </select>
+          {% elif section == 'accounting' %}
+            <select name="type">
+              <option value="">الكل (نوع السجل)</option>
+              <option value="revenue" {{ 'selected' if query.get('type')=='revenue' else '' }}>إيراد</option>
+              <option value="expense" {{ 'selected' if query.get('type')=='expense' else '' }}>مصروف</option>
+              <option value="receipt" {{ 'selected' if query.get('type')=='receipt' else '' }}>إيصال</option>
+              <option value="student_fee" {{ 'selected' if query.get('type')=='student_fee' else '' }}>رسوم طالب</option>
+            </select>
+            <input type="date" name="date_from" value="{{ query.get('date_from','') }}" placeholder="من تاريخ">
+            <input type="date" name="date_to" value="{{ query.get('date_to','') }}" placeholder="إلى تاريخ">
+            <input type="number" step="0.01" name="amount_min" value="{{ query.get('amount_min','') }}" placeholder="الحد الأدنى للمبلغ">
+            <input type="number" step="0.01" name="amount_max" value="{{ query.get('amount_max','') }}" placeholder="الحد الأقصى للمبلغ">
+          {% else %}
+            <input name="name" value="{{ query.get('name','') }}" placeholder="اسم المدرس">
+            <select name="is_active">
+              <option value="">الحالة (الكل)</option>
+              <option value="1" {{ 'selected' if query.get('is_active')=='1' else '' }}>نشط</option>
+              <option value="0" {{ 'selected' if query.get('is_active')=='0' else '' }}>غير نشط</option>
+            </select>
+            <select name="has_advances">
+              <option value="">سلفيات (الكل)</option>
+              <option value="1" {{ 'selected' if query.get('has_advances')=='1' else '' }}>لديه سلفيات</option>
+              <option value="0" {{ 'selected' if query.get('has_advances')=='0' else '' }}>بدون سلفيات</option>
+            </select>
+          {% endif %}
+
+          <input type="number" name="page" value="{{ page }}" min="1" style="width:100px" placeholder="صفحة">
+          <input type="number" name="per_page" value="{{ per_page }}" min="10" max="200" style="width:130px" placeholder="لكل صفحة">
+          <button class="btn" type="submit">تطبيق الفلترة</button>
+        </form>
+
+        {% set rows_list = rows or [] %}
+        {% set header_keys = [] %}
+        {% if rows_list %}
+          {% if rows_list[0] is mapping %}
+            {% set sample_keys = rows_list[0].keys() %}
+            {% set header_keys = sample_keys %}
+          {% endif %}
+        {% endif %}
+
+        <div class="card" style="padding:0; overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                {% if header_keys %}
+                  {% for k in header_keys %}
+                    <th>{{ k }}</th>
+                  {% endfor %}
+                {% else %}
+                  <th>السجل</th>
+                {% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in rows_list %}
+                <tr>
+                  {% if header_keys %}
+                    {% for k in header_keys %}
+                      <td>{{ r.get(k,'') }}</td>
+                    {% endfor %}
+                  {% else %}
+                    <td>{{ r }}</td>
+                  {% endif %}
+                </tr>
+              {% endfor %}
+              {% if not rows_list %}
+                <tr><td colspan="20" style="text-align:center; color:#777;">لا توجد نتائج مطابقة للفلاتر الحالية.</td></tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination" style="margin-top:10px;">
+          {% if page > 1 %}
+            <a class="btn light" href="{{ url_for('admin.archive_explore', batch_id=batch.id, page=page-1, per_page=per_page, **query.to_dict(flat=True)) }}">السابق</a>
+          {% endif %}
+          <span class="badge">صفحة {{ page }} من {{ total_pages }}</span>
+          {% if page < total_pages %}
+            <a class="btn light" href="{{ url_for('admin.archive_explore', batch_id=batch.id, page=page+1, per_page=per_page, **query.to_dict(flat=True)) }}">التالي</a>
+          {% endif %}
+        </div>
+
+      </div>
+    </main>
+  </div>
+</body>
+</html>

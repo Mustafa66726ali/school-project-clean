@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>دفعة أرشيف #{{ batch.id }} | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+  <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Cairo', Arial, sans-serif; background:#f7f9fc; margin:0; }
+    .container { max-width: 950px; margin: 30px auto; background: #fff; border-radius: 14px; box-shadow: 0 8px 25px rgba(0,0,0,.08); padding: 24px; }
+    h1 { margin: 0 0 10px; font-size: 22px; }
+    .meta { color:#666; margin-bottom: 12px; }
+    .card { background:#f9fbff; border:1px solid #e6ecf8; border-radius:12px; padding:16px; margin-top:14px; }
+    .btn { background:#2c7be5; color:#fff; border:none; padding:8px 14px; border-radius:10px; cursor:pointer; font-weight:600; text-decoration:none; display:inline-block; }
+    table { width:100%; border-collapse:collapse; margin-top:8px; }
+    th, td { border:1px solid #e6ecf8; padding:8px; text-align:right; }
+    th { background:#f3f6fb; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>دفعة الأرشيف #{{ batch.id }}</h1>
+    <div class="meta">
+      العام الدراسي: <strong>{{ batch.academic_year }}</strong> —
+      تاريخ الإنشاء: <strong>{{ batch.created_at }}</strong>
+    </div>
+    <div class="card">
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a class="btn" href="/admin/archive/{{ batch.id }}/explore?section=students">استكشاف الدفعة</a>
+        <a class="btn" href="/admin/archive/{{ batch.id }}/export/pdf">تصدير PDF</a>
+        <a class="btn" href="/admin/archive/{{ batch.id }}/export/xlsx">تصدير Excel</a>
+        <a class="btn" href="/admin/archive">عودة للأرشيف</a>
+        {% if can_rollback %}
+        <button class="btn danger" id="open-rollback">تراجع خلال 30 يوم</button>
+        <form id="rollback-form" action="/admin/archive/{{ batch.id }}/rollback" method="POST" style="display:none">
+          <input type="hidden" name="confirm" id="rb-confirm" value="">
+          <input type="hidden" name="force" id="rb-force" value="">
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px;">اللقطات المخزنة</h3>
+      {% if snaps and snaps|length > 0 %}
+      <table>
+        <thead>
+          <tr>
+            <th>المجال</th>
+            <th>عدد السجلات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in snaps %}
+          <tr>
+            <td>{{ s.domain }}</td>
+            <td>{{ s.item_count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p>لا توجد لقطات محفوظة ضمن هذه الدفعة.</p>
+      {% endif %}
+    </div>
+  </div>
+</body>
+<script>
+  (function(){
+    const btn = document.getElementById('open-rollback');
+    if (!btn) return;
+    btn.addEventListener('click', function(){
+      const msg = 'لتأكيد التراجع اكتب CONFIRM\n\nتحذير: التراجع سيحذف دفعة الأرشيف ويعيد فتح العام إذا كان آمناً.';
+      const input = prompt(msg, '');
+      if (!input) return;
+      if (input.trim() !== 'CONFIRM') {
+        alert('يجب كتابة CONFIRM بالحروف الكبيرة تماماً.');
+        return;
+      }
+      // خيار: اسأل إن كان يريد التراجع القسري
+      const force = confirm('هل تريد التراجع القسري (Force) في حال وجود نشاط بعد الإغلاق؟\nاختر موافق للتفعيل، إلغاء لتعطيله.');
+      document.getElementById('rb-confirm').value = 'CONFIRM';
+      if (force) {
+        document.getElementById('rb-force').value = 'on';
+      }
+      document.getElementById('rollback-form').submit();
+    });
+  })();
+</script>
+</html>

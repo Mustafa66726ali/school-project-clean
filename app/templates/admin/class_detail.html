@@ -620,6 +620,10 @@
                 <i class="fas fa-arrow-right"></i>
                 العودة لقائمة الفصول
             </a>
+            <a href="{{ url_for('admin.class_cards', class_id=class_.id) }}" target="_blank" class="btn btn-primary" title="طباعة بطاقات طلاب الفصل">
+                <i class="fas fa-id-card"></i>
+                طباعة بطاقات الفصل
+            </a>
             <a href="/admin/class/{{ class_.id }}/edit" class="btn btn-secondary">
                 <i class="fas fa-edit"></i>
                 تعديل الفصل

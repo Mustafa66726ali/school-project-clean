@@ -36,7 +36,7 @@
 {% block content %}
 <div class="receipt-wrap">
   <div class="receipt-h">
-    <div class="brand">مدرسة — نظام المرتبات</div>
+    <div class="brand">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'المدرسة') }} — نظام المرتبات</div>
     <div class="actions">
       <button class="btn secondary" onclick="window.history.back()"><i class="fas fa-arrow-right"></i> رجوع</button>
       <button class="btn" onclick="window.print()"><i class="fas fa-print"></i> طباعة/حفظ PDF</button>

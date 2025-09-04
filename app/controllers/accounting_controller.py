@@ -20,11 +20,15 @@ def dashboard():
         _total_income = float(FinancialSummary.get_total_revenues() or 0.0)
         _total_expenses = float(FinancialSummary.get_total_expenses() or 0.0)
         _available_balance = float(FinancialSummary.get_available_balance() or 0.0)
+        _added_salaries = float(FinancialSummary.get_total_added_salaries() or 0.0)
+        _teacher_bonuses = float(FinancialSummary.get_teacher_bonuses() or 0.0)
 
-        # تعديل عرض إجمالي الإيرادات: ضرب في 1000 حسب الطلب
-        total_income = _total_income * 1000.0
-        total_expenses = _total_expenses / 1000.0
-        available_balance = _available_balance / 1000.0
+        # نمرر كل القيم بالجنيه (لتعرض كـ "ألف جنيه" بدون منازل)
+        total_income = _total_income
+        total_expenses = _total_expenses
+        available_balance = _available_balance
+        added_salaries = _added_salaries
+        teacher_bonuses = _teacher_bonuses
         
     except Exception as e:
         print(f"Error calculating financial data: {e}")
@@ -32,11 +36,15 @@ def dashboard():
         total_income = 0.0
         total_expenses = 0.0
         available_balance = 0.0
+        added_salaries = 0.0
+        teacher_bonuses = 0.0
     
     return render_template('accounting/dashboard.html',
                          total_income=total_income,
                          total_expenses=total_expenses,
-                         available_balance=available_balance)
+                         available_balance=available_balance,
+                         added_salaries=added_salaries,
+                         teacher_bonuses=teacher_bonuses)
 
 @accounting_bp.route('/api/summary')
 @login_required
@@ -46,16 +54,24 @@ def api_summary():
         # احسب بالجنيه
         total_income = float(FinancialSummary.get_total_revenues() or 0.0)
         total_expenses = float(FinancialSummary.get_total_expenses() or 0.0)
-        teacher_salaries = float(FinancialSummary.get_teacher_salaries() or 0.0)
+        added_salaries = float(FinancialSummary.get_total_added_salaries() or 0.0)
         teacher_bonuses = float(FinancialSummary.get_teacher_bonuses() or 0.0)
         available_balance = float(FinancialSummary.get_available_balance() or 0.0)
 
-        # أعِد القيم بالألف جنيه
+        # أعِد القيم مع الحقول بالجنيه (pounds) وللتوافق نُبقي الحقول القديمة بالألف جنيه
         return jsonify({
             'success': True,
+            # الحقول بالجنيه
+            'total_income_pounds': total_income,
+            'total_expenses_pounds': total_expenses,
+            'added_salaries_pounds': added_salaries,
+            'teacher_bonuses_pounds': teacher_bonuses,
+            'available_balance_pounds': available_balance,
+            # الحقول القديمة بالألف جنيه (للتوافق مع الرسوم البيانية القديمة وغيرها)
             'total_income': total_income / 1000.0,
             'total_expenses': total_expenses / 1000.0,
-            'teacher_salaries': teacher_salaries / 1000.0,
+            'teacher_salaries': added_salaries / 1000.0,
+            'added_salaries': added_salaries / 1000.0,
             'teacher_bonuses': teacher_bonuses / 1000.0,
             'available_balance': available_balance / 1000.0
         })

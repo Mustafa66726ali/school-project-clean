@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بطاقة المدرس (وجهين) | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root { --accent:#1e3a8a; --accent2:#1d4ed8; --gold:#f59e0b; --border:#e5e7eb; --muted:#6b7280; --text:#111827; }
+    * { box-sizing: border-box; }
+    html, body { font-family: 'Cairo', sans-serif; background: #f5f6fa; color: var(--text); margin: 0; padding: 0; }
+
+    .wrap { padding: 18px; max-width: 1000px; margin: 0 auto; }
+    .actions { display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px; }
+    .btn { background: var(--accent2); color:#fff; border:none; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:700; }
+    .btn.secondary { background: #111827; }
+
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:18px; align-items:center; justify-items:center; }
+    .sheet { width: 86mm; height: 54mm; background:#fff; border: 1px solid var(--border); border-radius: 3mm; box-shadow: 0 6px 18px rgba(0,0,0,0.08); overflow:hidden; position:relative; }
+
+    /* Reuse styles from single card */
+    .id-card { width:100%; height:100%; display:grid; grid-template-rows: 20mm 1fr 8mm; }
+    .card-header { background: linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; display:grid; grid-template-columns:16mm 1fr; align-items:start; gap:8px; padding:4px 8px; }
+    .header-logo { width:14mm; height:14mm; border-radius:50%; overflow:hidden; background: rgba(255,255,255,0.18); border:2px solid rgba(255,255,255,0.35); display:flex; align-items:center; justify-content:center; }
+    .header-logo img { width:100%; height:100%; object-fit:cover; }
+    .school-title { font-weight:800; font-size:13px; line-height:1.2; }
+    .school-sub { font-size:9px; opacity:0.95; display:flex; align-items:center; gap:6px; }
+    .stars { color: var(--gold); display:inline-flex; gap:3px; margin-inline-start:6px; }
+
+    .photo-stack { position:absolute; top:4mm; left:4mm; display:grid; grid-auto-rows:max-content; gap:3mm; z-index:2; }
+    .photo { width:16mm; height:16mm; border-radius:2mm; overflow:hidden; border:2px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.25); display:flex; align-items:center; justify-content:center; }
+    .photo img { width:100%; height:100%; object-fit:cover; }
+    .qr-box { width:16mm; text-align:center; }
+    .qr-img { width:16mm; height:16mm; display:block; }
+
+    .card-body { display:grid; grid-template-columns:1fr; padding:6px 8px; }
+    .info-list { list-style:none; margin:0; padding:0; display:grid; row-gap:2mm; }
+    .info-item { display:flex; align-items:baseline; column-gap:1.5mm; white-space:nowrap; font-size:10.5px; }
+    .info-item .label { color: var(--muted); min-width: 64px; }
+    .info-item .value { font-weight:700; color: var(--text); }
+
+    .footer { border-top:1px dashed #ecf0f1; padding:2px 8px 0 8px; font-size:9px; color:var(--muted); }
+
+    .back-face { width:100%; height:100%; display:grid; grid-template-rows: 1fr 8mm; }
+
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      @page { size: A4 portrait; margin: 10mm; }
+      .actions { display: none !important; }
+      .wrap { padding:0; max-width:none; }
+      .grid { gap:10mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="actions">
+      <button class="btn" onclick="window.print()"><i class="fas fa-print"></i> طباعة</button>
+      <a class="btn secondary" href="{{ url_for('admin.teacher_card', teacher_id=teacher.id) }}"><i class="fas fa-id-card"></i> عرض صفحة مفردة</a>
+    </div>
+
+    <div class="grid">
+      <div class="sheet">
+        {% include 'admin/_teacher_card_front_partial.html' %}
+      </div>
+      <div class="sheet">
+        {% include 'admin/_teacher_card_back_partial.html' %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

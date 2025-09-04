@@ -13,6 +13,8 @@ class Worker(db.Model):
     email = db.Column(db.String(120), nullable=True)
     hire_date = db.Column(db.Date, nullable=True)
     is_active = db.Column(db.Boolean, default=True)
+    # مسار صورة العامل النسبية داخل static/ (مثال: uploads/workers/abc.jpg)
+    photo_filename = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

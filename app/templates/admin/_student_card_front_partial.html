@@ -1,0 +1,35 @@
+{# محتوى بطاقة الطالب - الواجهة (جزء داخلي فقط بدون head/body) #}
+<div class="id-card">
+  <div class="card-header">
+    <div class="header-logo">
+      <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="شعار المدرسة">
+    </div>
+    <div>
+      <div class="school-title">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</div>
+      <div class="school-sub">{{ (school_settings.slogan if school_settings and school_settings.slogan else 'بطاقة الطالب') }}</div>
+    </div>
+  </div>
+  <!-- صورة + QR مثبتين بإزاحة 2mm من أعلى ويسار البطاقة -->
+  <div class="photo-stack" style="position: absolute; top: 4mm; left: 4mm;">
+    <div class="photo" style="width:16mm; text-align:center;">
+      <img src="{{ url_for('admin.student_photo', student_id=student.id) }}" alt="صورة الطالب" style="width:16mm; height:16mm; object-fit:cover; display:block;">
+    </div>
+    <div class="qr-box" style="width:16mm; text-align:center;">
+      <img class="qr-img" src="{{ url_for('admin.student_qr', student_id=student.id) }}" alt="QR للتحقق من هوية الطالب" style="width:16mm; height:16mm; display:block;" />
+      <div style="font-size:8px; margin-top:2px; color:#6b7280;">{{ '%05d' % student.id }}</div>
+    </div>
+  </div>
+  <div class="card-body">
+    
+    <div class="left-column" style="display:grid; gap:6px;">
+      <ul class="info-list" style="font-size:10px; line-height:1.25; margin:0; padding:0; display:grid; row-gap:2mm;">
+        <li class="info-item" style="display:flex; flex-wrap:nowrap; align-items:baseline; column-gap:1.5mm; white-space:nowrap;"><span class="label">الاسم:</span><span class="value">{{ student.name }}</span></li>
+        <li class="info-item" style="display:flex; flex-wrap:nowrap; align-items:baseline; column-gap:1.5mm; white-space:nowrap;"><span class="label">الفصل:</span><span class="value">{{ student.classroom.name if student.classroom else 'غير محدد' }}</span></li>
+        <li class="info-item" style="display:flex; flex-wrap:nowrap; align-items:baseline; column-gap:1.5mm; white-space:nowrap;"><span class="label">هاتف ولي الأمر:</span><span class="value">{{ student.guardian_phone or '-' }}</span></li>
+        <li class="info-item" style="display:flex; flex-wrap:nowrap; align-items:baseline; column-gap:1.5mm; white-space:nowrap;"><span class="label">تاريخ الإصدار:</span><span class="value issue-date"></span></li>
+        <li class="info-item" style="display:flex; flex-wrap:nowrap; align-items:baseline; column-gap:1.5mm; white-space:nowrap;"><span class="label">صلاحية البطاقة:</span><span class="value">سنة واحدة</span></li>
+      </ul>
+    </div>
+    
+  </div>
+</div>

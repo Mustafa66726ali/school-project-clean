@@ -70,7 +70,7 @@ def create_app():
     from app.controllers.main_controller import main_bp
     from app.controllers.auth_controller import auth_bp
     from app.controllers.admin_controller import admin_bp
-    from app.controllers.teacher_controller import teacher_bp
+    from app.controllers.teacher_controller import teacher_bp, api_bp
     from app.controllers.exam_controller import exam_bp
     # أضف هنا أي Blueprints أخرى جديدة عندك
 
@@ -78,6 +78,7 @@ def create_app():
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(teacher_bp)
+    app.register_blueprint(api_bp)
     app.register_blueprint(exam_bp)
 
     # إنشاء الجداول عند التشغيل إذا لم تكن موجودة
@@ -89,6 +90,43 @@ def create_app():
         
     # تسجيل بلوبرينت إدارة المدرسين (مُسجل أعلاه)
     
+    # فحص تسجيل مسار بطاقة الطالب (Debug)
+    try:
+        with app.app_context():
+            from flask import url_for
+            has_endpoint = 'admin.student_card' in app.view_functions
+            print('[DEBUG] admin.student_card registered =', has_endpoint)
+            if has_endpoint:
+                try:
+                    sample = url_for('admin.student_card', student_id=1)
+                    print('[DEBUG] admin.student_card sample URL =', sample)
+                except Exception as e:
+                    print('[DEBUG] admin.student_card url_for error:', e)
+            # Fallback route registration if missing
+            if not has_endpoint:
+                print('[DEBUG] Registering fallback route for /admin/student/<id>/card')
+                @app.route('/admin/student/<int:student_id>/card', endpoint='admin.student_card')
+                def _student_card_fallback(student_id):
+                    from flask import redirect, url_for, flash, render_template
+                    from flask_login import current_user
+                    # Admin access check (mirror admin_required)
+                    if not current_user.is_authenticated or getattr(current_user, 'role', None) != 'admin':
+                        flash('يجب تسجيل الدخول كمدير للوصول لهذه الصفحة', 'danger')
+                        return redirect(url_for('auth.login'))
+                    # Render card like controller
+                    try:
+                        from app.models import Student
+                        student = Student.query.get(student_id)
+                        if not student:
+                            flash('الطالب غير موجود', 'danger')
+                            return redirect(url_for('admin.students'))
+                        return render_template('admin/student_card.html', student=student)
+                    except Exception as e:
+                        flash('تعذّر فتح بطاقة الطالب: ' + str(e), 'danger')
+                        return redirect(url_for('admin.students'))
+    except Exception as e:
+        print('[DEBUG] Error checking admin.student_card:', e)
+
     # تسجيل بلوبرينت لوحة المدرّس
     from app.controllers.teacher_portal import teacher_portal_bp
     app.register_blueprint(teacher_portal_bp)
@@ -126,11 +164,30 @@ def create_app():
     from app.controllers.reports_controller import reports_bp
     app.register_blueprint(reports_bp)
 
+    # تسجيل بلوبرينت الرسوم/المدفوعات للطلاب (تأكيد الدفع)
+    from app.controllers.fees import fees_bp
+    app.register_blueprint(fees_bp)
+
     # تمرير المتغير now إلى جميع القوالب
     @app.context_processor
     def inject_now():
         from datetime import datetime
         return {'now': datetime.utcnow()}
+
+    # دالة مساعدة لبناء الروابط بأمان مع بدائل عند فشل endpoint
+    @app.context_processor
+    def utility_processor():
+        from flask import url_for
+        from werkzeug.routing import BuildError
+        def safe_url_for(endpoint, **values):
+            try:
+                return url_for(endpoint, **values)
+            except BuildError:
+                # بديل لمسار بطاقة الطالب
+                if endpoint == 'admin.student_card' and 'student_id' in values:
+                    return f"/admin/student/{values.get('student_id')}/card"
+                return '#'
+        return dict(safe_url_for=safe_url_for)
 
     # تمرير عدد الرسائل غير المقروءة لإظهار الشارة في التوب بار
     @app.context_processor
@@ -149,11 +206,57 @@ def create_app():
             return {'unread_messages_count': count}
         except Exception:
             return {'unread_messages_count': 0}
+
+    # تمرير إعدادات المدرسة إلى جميع القوالب
+    @app.context_processor
+    def inject_school_settings():
+        try:
+            from app.models.school_settings import SchoolSettings
+            s = SchoolSettings.get_cached()
+            return {'school_settings': s}
+        except Exception:
+            return {'school_settings': None}
     
     # مسار favicon
     @app.route('/favicon.ico')
     def favicon():
         return app.send_static_file('favicon.ico')
+
+    # مسار تحقق عام برابط موقّع (صلاحية سنة)
+    @app.route('/verify/student/<token>', endpoint='verify.student')
+    def verify_student(token):
+        from flask import render_template
+        from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+        from flask import current_app as _ca
+        from app.models import Student
+        max_age = 365 * 24 * 60 * 60  # سنة
+        s = URLSafeTimedSerializer(_ca.config.get('SECRET_KEY', 'dev-secret'), salt='student-verify')
+        sid = None
+        try:
+            data = s.loads(token, max_age=max_age)
+            sid = int(data.get('sid')) if data and 'sid' in data else None
+        except (BadSignature, SignatureExpired, Exception):
+            sid = None
+        student = Student.query.get(sid) if sid else None
+        return render_template('verify/student.html', student=student, valid=bool(student))
+
+    # مسار تحقق المدرس برابط موقّع (صلاحية سنة)
+    @app.route('/verify/teacher/<token>', endpoint='verify.teacher')
+    def verify_teacher(token):
+        from flask import render_template
+        from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+        from flask import current_app as _ca
+        from app.models.teacher import Teacher
+        max_age = 365 * 24 * 60 * 60  # سنة
+        s = URLSafeTimedSerializer(_ca.config.get('SECRET_KEY', 'dev-secret'), salt='teacher-verify')
+        tid = None
+        try:
+            data = s.loads(token, max_age=max_age)
+            tid = int(data.get('tid')) if data and 'tid' in data else None
+        except (BadSignature, SignatureExpired, Exception):
+            tid = None
+        teacher = Teacher.query.get(tid) if tid else None
+        return render_template('verify/teacher.html', teacher=teacher, valid=bool(teacher))
 
     # مسار احتياطي للحضور لضمان عمل الرابط من الشريط الجانبي
     @app.route('/admin/attendance')

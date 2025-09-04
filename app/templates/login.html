@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تسجيل الدخول | مدرستي الذكية</title>
-    <link rel="icon" href="/static/school-icon.png">
+    <title>تسجيل الدخول | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+    <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -86,8 +86,8 @@
 </head>
 <body>
     <div class="login-container">
-        <img src="/static/school-icon.png" alt="شعار المدرسة" class="school-logo">
-        <h2>تسجيل الدخول إلى مدرستي الذكية</h2>
+        <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="شعار المدرسة" class="school-logo">
+        <h2>تسجيل الدخول إلى {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</h2>
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
             {% for category, message in messages %}

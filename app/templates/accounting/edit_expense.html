@@ -11,6 +11,19 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Cairo','Tajawal','ui-sans-serif','system-ui','Segoe UI','Tahoma','Geneva','Verdana']
+            }
+          }
+        }
+      }
+    </script>
     
     <style>
         body {
@@ -247,10 +260,10 @@
     </style>
 </head>
 <body>
-    <div class="edit-container">
+    <div class="edit-container max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
         <!-- Header -->
         <div class="edit-header">
-            <h1><i class="fas fa-edit me-3"></i>تعديل مصروف</h1>
+            <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold"><i class="fas fa-edit me-3"></i>تعديل مصروف</h1>
             <div class="subtitle">تحديث بيانات المصروف رقم #{{ expense.id }}</div>
         </div>
         

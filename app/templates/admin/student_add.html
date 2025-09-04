@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>إضافة طالب جديد | نظام إدارة المدرسة</title>
+    <title>إضافة طالب جديد | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+    <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -274,7 +275,7 @@
 
         <div class="form-container">
             <div class="form-content">
-                <form method="post" id="studentForm">
+                <form method="post" id="studentForm" enctype="multipart/form-data">
                     <div class="form-grid">
                         <div class="form-group">
                             <label class="form-label">
@@ -316,11 +317,12 @@
                             <select name="classroom" id="classroom" class="form-select" required onchange="showClassFee()">
                                 <option value="">اختر الفصل</option>
                                 {% for c in classes %}
-                                <option value="{{ c.id }}" data-fee="{{ c.fee }}">{{ c.name }} - {{ c.type }} - {{ c.grade }}</option>
+                                <option value="{{ c.id }}" data-fee="{{ c.fee or 0 }}">{{ c.name or 'فصل غير مسمى' }}{% if c.type %} - {{ c.type }}{% endif %}{% if c.grade %} - {{ c.grade }}{% endif %}</option>
                                 {% endfor %}
                             </select>
                             <div id="class-fee-info" class="fee-info"></div>
                         </div>
+
 
                         <div class="form-group full-width">
                             <label class="form-label">
@@ -337,6 +339,21 @@
                             </label>
                             <input type="number" name="fees_amount" id="fees_amount" class="form-input" min="0" step="0.01" required placeholder="أدخل مبلغ الرسوم المدفوعة" oninput="validateFeeAmount()">
                             <div id="fee-error" class="fee-error"></div>
+                        </div>
+                        <div class="form-group full-width">
+                            <label class="form-label">
+                                <i class="fas fa-image"></i>
+                                صورة الطالب (اختياري)
+                            </label>
+                            <input type="file" name="photo" id="photo-input" class="form-input" accept="image/*" capture="user">
+                            <button type="button" id="camera-btn" class="btn btn-secondary" style="margin-top: 10px;">
+                                <i class="fas fa-camera"></i>
+                                التقاط صورة بالكاميرا
+                            </button>
+                            <video id="camera-preview" style="display:none; width:100%; max-width:300px; margin-top:10px; border-radius:8px;"></video>
+                            <canvas id="photo-canvas" style="display:none;"></canvas>
+                            <img id="captured-photo" style="display:none; width:100%; max-width:300px; margin-top:10px; border-radius:8px;" />
+                            <small style="color:#6b7280;display:block;margin-top:6px;">يمكنك التقاط صورة مباشرة من الكاميرا أو اختيار صورة من المعرض.</small>
                         </div>
                     </div>
 
@@ -418,8 +435,92 @@
             }
         });
         
+        // Camera functionality
+        let stream = null;
+        const cameraBtn = document.getElementById('camera-btn');
+        const cameraPreview = document.getElementById('camera-preview');
+        const photoCanvas = document.getElementById('photo-canvas');
+        const capturedPhoto = document.getElementById('captured-photo');
+        const photoInput = document.getElementById('photo-input');
+
+        cameraBtn.addEventListener('click', async function() {
+            if (stream) {
+                // Stop camera
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                cameraPreview.style.display = 'none';
+                cameraBtn.innerHTML = '<i class="fas fa-camera"></i> التقاط صورة بالكاميرا';
+                return;
+            }
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'user' } 
+                });
+                cameraPreview.srcObject = stream;
+                cameraPreview.style.display = 'block';
+                cameraPreview.play();
+                cameraBtn.innerHTML = '<i class="fas fa-stop"></i> إيقاف الكاميرا';
+                
+                // Add capture button
+                if (!document.getElementById('capture-btn')) {
+                    const captureBtn = document.createElement('button');
+                    captureBtn.type = 'button';
+                    captureBtn.id = 'capture-btn';
+                    captureBtn.className = 'btn btn-primary';
+                    captureBtn.style.marginTop = '10px';
+                    captureBtn.innerHTML = '<i class="fas fa-camera-retro"></i> التقاط الصورة';
+                    captureBtn.addEventListener('click', capturePhoto);
+                    cameraBtn.parentNode.insertBefore(captureBtn, cameraBtn.nextSibling);
+                }
+            } catch (err) {
+                alert('لا يمكن الوصول للكاميرا: ' + err.message);
+            }
+        });
+
+        function capturePhoto() {
+            const canvas = photoCanvas;
+            const video = cameraPreview;
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            canvas.toBlob(function(blob) {
+                const file = new File([blob], 'captured-photo.jpg', { type: 'image/jpeg' });
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                photoInput.files = dataTransfer.files;
+                
+                // Show captured image
+                capturedPhoto.src = canvas.toDataURL();
+                capturedPhoto.style.display = 'block';
+                
+                // Stop camera
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                cameraPreview.style.display = 'none';
+                cameraBtn.innerHTML = '<i class="fas fa-camera"></i> التقاط صورة بالكاميرا';
+                
+                // Remove capture button
+                const captureBtn = document.getElementById('capture-btn');
+                if (captureBtn) captureBtn.remove();
+            }, 'image/jpeg', 0.8);
+        }
+
+        // Debug classroom loading
+        function debugClassrooms() {
+            const select = document.getElementById('classroom');
+            console.log('Classroom select element:', select);
+            console.log('Number of options:', select.options.length);
+            for (let i = 0; i < select.options.length; i++) {
+                console.log(`Option ${i}:`, select.options[i].value, select.options[i].text);
+            }
+        }
+
         // التحديث الأولي عند تحميل الصفحة
         window.addEventListener('load', function() {
+            debugClassrooms();
             showClassFee();
             validateFeeAmount();
         });

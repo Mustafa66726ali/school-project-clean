@@ -18,6 +18,8 @@ class Teacher(db.Model):
     address = db.Column(db.Text)
     hire_date = db.Column(db.Date, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
+    # مسار صورة المدرس النسبية داخل static/ (مثال: uploads/teachers/abc.jpg)
+    photo_filename = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -89,7 +91,8 @@ class Teacher(db.Model):
             EmployeeSalary.employee_type == 'teacher',
             EmployeeSalary.employee_id == self.id
         ).scalar()
-        return float(total) if total else 0.0
+        # القيم في DB مخزنة ×1000، نعيدها بالجنيه
+        return (float(total) / 1000.0) if total else 0.0
 
     def get_available_added_balance(self):
         """الرصيد المتبقي من المرتبات المضافة بعد خصم المصروفات المسجلة (SalaryPayment)"""

@@ -230,7 +230,7 @@
             </h1>
         </div>
         
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
             <div class="form-content">
                 <div class="student-info">
                     <p class="student-name">{{ student.name }}</p>
@@ -283,10 +283,33 @@
 
                     <div class="form-group">
                         <label>
+                            <i class="fas fa-clipboard-check"></i>
+                            طريقة التسجيل
+                        </label>
+                        <select name="registration_method" class="form-input">
+                            <option value="in_person" {% if (student.registration_method or 'in_person') == 'in_person' %}selected{% endif %}>حضوري</option>
+                            <option value="online" {% if student.registration_method == 'online' %}selected{% endif %}>أونلاين</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
                             <i class="fas fa-money-bill-wave"></i>
                             مبلغ الرسوم (ألف جنيه)
                         </label>
                         <input type="number" name="fees_amount" value="{{ student.fees_amount or '' }}" class="form-input" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <i class="fas fa-image"></i>
+                            صورة الطالب (اختياري)
+                        </label>
+                        <input type="file" name="photo" class="form-input" accept="image/*" capture="environment">
+                        <small style="color:#718096;display:block;margin-top:6px;">يمكنك التقاط صورة مباشرة من كاميرا الجوال (إن كان مدعومًا)، أو اختيار صورة من المعرض.</small>
+                        <div style="margin-top:8px; display:flex; align-items:center; gap:10px;">
+                            <img src="{{ url_for('admin.student_photo', student_id=student.id) }}" alt="صورة الطالب" style="width:64px;height:64px;border-radius:8px;object-fit:cover;border:1px solid #e2e8f0;" />
+                            <small style="color:#718096;">الصورة الحالية</small>
+                        </div>
                     </div>
                 </div>
                 

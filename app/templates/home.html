@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مدرستي الذكية</title>
-    <link rel="icon" href="/static/school-icon.png">
+    <title>{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+    <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -53,9 +53,9 @@
         <svg class="login-icon" xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#4e54c8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
     </a>
     <div class="container">
-        <img src="/static/school-icon.png" alt="شعار المدرسة" class="school-logo">
-        <h1>مدرستي الذكية</h1>
-        <div class="subtitle">نظام إدارة المدارس الحديث</div>
+        <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="شعار المدرسة" class="school-logo">
+        <h1>{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</h1>
+        <div class="subtitle">{{ (school_settings.slogan if school_settings and school_settings.slogan else 'نظام إدارة المدارس الحديث') }}</div>
         <div class="icon">🏫</div>
     </div>
     <style>

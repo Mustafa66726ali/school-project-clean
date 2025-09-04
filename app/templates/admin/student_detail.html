@@ -761,8 +761,8 @@
 
         <div class="student-card">
             <div class="student-header">
-                <div class="student-avatar">
-                    <i class="fas fa-user"></i>
+                <div class="student-avatar" style="overflow:hidden;">
+                    <img src="{{ url_for('admin.student_photo', student_id=student.id) }}" alt="صورة الطالب" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />
                 </div>
                 <div class="student-name">{{ student.name }}</div>
                 <div class="student-id">الرقم التعريفي: {{ '%05d' % student.id }}</div>
@@ -918,12 +918,22 @@
                 </div>
 
                 <div class="action-buttons">
+                    <button id="print-id-card-btn" class="btn btn-primary">
+                        <i class="fas fa-id-card"></i>
+                        طباعة بطاقة الطالب
+                    </button>
+                    
                     {% if not student.fees_paid %}
                     <button id="pay-fees-btn" class="btn btn-success">
                         <i class="fas fa-credit-card"></i>
                         دفع رسوم
                     </button>
                     {% endif %}
+                    
+                    <button id="relocate-open-btn" class="btn btn-primary" title="ترحيل/نقل الطالب">
+                        <i class="fas fa-right-left"></i>
+                        ترحيل الطالب
+                    </button>
                     
                     <a href="/admin/student/{{ student.id }}/edit" class="btn btn-primary">
                         <i class="fas fa-edit"></i>
@@ -1301,6 +1311,141 @@
                 previewCard.style.display = 'none';
             }
         }
+
+        // وظيفة طباعة بطاقة الطالب
+        const printBtn = document.getElementById('print-id-card-btn');
+        if (printBtn) {
+            printBtn.addEventListener('click', function() {
+                const cardUrl = "/admin/student/{{ student.id }}/card";
+                window.open(cardUrl, '_blank');
+            });
+        }
+    </script>
+
+    <!-- Data holder for relocation (avoid Jinja in JS) -->
+    <div id="relocateData"
+         data-student-id="{{ student.id }}"
+         data-options-url="{{ url_for('admin.student_relocate_options', student_id=0) }}"
+         data-relocate-url="{{ url_for('admin.student_relocate', student_id=0) }}"></div>
+
+    <!-- Relocate Modal -->
+    <style>
+        .relocate-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 10000; }
+        .relocate-modal { background: #fff; width: 520px; max-width: 95vw; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden; direction: rtl; }
+        .relocate-header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); color:#fff; }
+        .relocate-body { padding: 12px 16px; }
+        .relocate-footer { padding: 10px 16px; background: #fafafa; display:flex; gap:8px; justify-content:flex-start; }
+        .relocate-tabs { display:flex; gap:6px; margin-bottom:10px; }
+        .relocate-tab { padding:6px 10px; border:1px solid #eee; border-radius:6px; cursor:pointer; font-size: 13px; }
+        .relocate-tab.active { background:#e0e7ff; border-color:#c7d2fe; color:#1d4ed8; }
+        .relocate-field { margin: 8px 0; display:grid; gap:4px; }
+        .relocate-btn { background: var(--primary-color); color:#fff; border:0; padding:8px 12px; border-radius:6px; cursor:pointer; font-family:'Cairo', sans-serif; }
+        .relocate-btn.secondary { background:#6b7280; }
+        .relocate-hint { font-size: 12px; color:#6b7280; }
+        .relocate-error { color:#b91c1c; font-size: 12px; }
+        .relocate-success { color:#16a34a; font-size: 12px; }
+    </style>
+    <div id="relocateModal" class="relocate-overlay" role="dialog" aria-modal="true" aria-labelledby="relocateTitle">
+        <div class="relocate-modal">
+            <div class="relocate-header">
+                <div id="relocateTitle">ترحيل الطالب</div>
+                <button id="closeRelocate" class="relocate-btn secondary" style="padding:6px 10px;">إغلاق</button>
+            </div>
+            <div class="relocate-body">
+                <div class="relocate-tabs">
+                    <div class="relocate-tab active" data-mode="demote">إرجاع الطالب</div>
+                    <div class="relocate-tab" data-mode="promote">تقديم الطالب</div>
+                </div>
+                <div class="relocate-field">
+                    <label for="targetClassroom">اختر الفصل الجديد</label>
+                    <select id="targetClassroom"></select>
+                    <div class="relocate-hint" id="currentClassroomHint"></div>
+                </div>
+                <div id="relocateMsg" class="relocate-hint"></div>
+            </div>
+            <div class="relocate-footer">
+                <button id="doRelocate" class="relocate-btn">تأكيد النقل</button>
+                <button id="cancelRelocate" class="relocate-btn secondary">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function(){
+            var dataEl = document.getElementById('relocateData');
+            if (!dataEl) return;
+            var sid = parseInt(dataEl.dataset.studentId || '0', 10);
+            const openBtn = document.getElementById('relocate-open-btn');
+            const overlay = document.getElementById('relocateModal');
+            const closeBtn = document.getElementById('closeRelocate');
+            const cancelBtn = document.getElementById('cancelRelocate');
+            const doBtn = document.getElementById('doRelocate');
+            const tabs = Array.from(document.querySelectorAll('.relocate-tab'));
+            const targetSel = document.getElementById('targetClassroom');
+            const msg = document.getElementById('relocateMsg');
+            const hint = document.getElementById('currentClassroomHint');
+            let mode = 'demote';
+            let optionsCache = null;
+
+            function open(){ if(overlay){ overlay.style.display = 'flex'; msg.textContent=''; msg.className='relocate-hint'; } }
+            function close(){ if(overlay){ overlay.style.display = 'none'; } }
+            function setMode(m){ mode = m; tabs.forEach(t=>t.classList.toggle('active', t.dataset.mode===mode)); renderOptions(); }
+            function renderOptions(){
+                if(!optionsCache){ return; }
+                hint.textContent = 'الفصل الحالي: ' + optionsCache.current.name + ' (' + optionsCache.current.type + ' - ' + optionsCache.current.grade + ')';
+                const list = (mode==='demote' ? optionsCache.move_back : optionsCache.move_forward) || [];
+                targetSel.innerHTML = '';
+                if(list.length === 0){
+                    const opt = document.createElement('option');
+                    opt.value = ''; opt.textContent = 'لا توجد فصول مناسبة';
+                    targetSel.appendChild(opt);
+                } else {
+                    list.forEach(c => {
+                        const opt = document.createElement('option');
+                        opt.value = c.id; opt.textContent = c.name + ' (' + c.type + ' - ' + c.grade + ')';
+                        targetSel.appendChild(opt);
+                    });
+                }
+            }
+
+            function fetchOptions(){
+                msg.textContent = '';
+                var base = dataEl.dataset.optionsUrl || '';
+                var url = base.replace('/0/','/'+sid+'/');
+                fetch(url)
+                  .then(r=>r.json())
+                  .then(data=>{
+                    if(!data.ok){ throw new Error(data.error||'فشل تحميل الخيارات'); }
+                    optionsCache = data; renderOptions();
+                  })
+                  .catch(e=>{ msg.textContent = (e.message||e); msg.className='relocate-error'; });
+            }
+
+            function doRelocation(){
+                const target = targetSel.value;
+                if(!target){ msg.textContent='اختر فصلًا صالحًا'; msg.className='relocate-error'; return; }
+                const form = new FormData();
+                form.append('action', mode==='demote' ? 'demote' : 'promote');
+                form.append('target_classroom_id', target);
+                var rbase = dataEl.dataset.relocateUrl || '';
+                var rurl = rbase.replace('/0/','/'+sid+'/');
+                fetch(rurl, { method:'POST', body: form })
+                  .then(r=>r.json())
+                  .then(data=>{
+                    if(!data.ok){ throw new Error(data.error||'فشل نقل الطالب'); }
+                    msg.textContent='تم نقل الطالب بنجاح'; msg.className='relocate-success';
+                    setTimeout(()=>{ window.location.reload(); }, 800);
+                  })
+                  .catch(e=>{ msg.textContent = (e.message||e); msg.className='relocate-error'; });
+            }
+
+            openBtn && openBtn.addEventListener('click', function(){ open(); fetchOptions(); });
+            closeBtn && closeBtn.addEventListener('click', close);
+            cancelBtn && cancelBtn.addEventListener('click', close);
+            doBtn && doBtn.addEventListener('click', doRelocation);
+            tabs.forEach(t => t.addEventListener('click', function(){ setMode(this.dataset.mode); }));
+            overlay && overlay.addEventListener('click', function(e){ if(e.target === overlay){ close(); } });
+        })();
     </script>
 </body>
 </html>

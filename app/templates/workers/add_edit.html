@@ -11,7 +11,7 @@
         </h6>
     </div>
     <div class="card-body">
-        <form method="POST">
+        <form method="POST" enctype="multipart/form-data">
             <div class="row mb-3">
                 <div class="col-md-4">
                     <label for="worker_number" class="form-label">رقم العامل</label>
@@ -39,6 +39,26 @@
                 <div class="col-md-3">
                     <label for="monthly_salary" class="form-label">المرتب الشهري</label>
                     <input type="number" class="form-control" name="monthly_salary" id="monthly_salary" value="{{ worker.monthly_salary if worker else '' }}" min="0" step="0.01">
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="photo">الصورة الشخصية</label>
+                    <div style="display:flex; gap:15px; align-items:center;">
+                        <div>
+                            <input type="file" class="form-control" id="photo" name="photo" accept="image/*" capture="environment">
+                            <div class="form-text">يدعم الالتقاط من الكاميرا على الجوال</div>
+                            {% if worker and worker.photo_filename %}
+                            <div class="form-check" style="margin-top:10px;">
+                                <input class="form-check-input" type="checkbox" id="remove_photo" name="remove_photo" value="1">
+                                <label class="form-check-label" for="remove_photo">حذف الصورة الحالية</label>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <img id="photoPreview" src="{% if worker and worker.photo_filename %}{{ url_for('static', filename=worker.photo_filename) }}{% else %}https://via.placeholder.com/96x96?text=No+Photo{% endif %}" alt="صورة العامل" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:2px solid #e9ecef;">
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="row mb-3">
@@ -71,4 +91,19 @@
         </form>
     </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const input = document.getElementById('photo');
+    const preview = document.getElementById('photoPreview');
+    if (input && preview) {
+        input.addEventListener('change', function() {
+            const file = this.files && this.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) { preview.src = e.target.result; };
+            reader.readAsDataURL(file);
+        });
+    }
+});
+</script>
 {% endblock %}

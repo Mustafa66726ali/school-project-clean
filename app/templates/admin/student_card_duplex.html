@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بطاقة الطالب - معاينة وجهين</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #7f1d1d; --accent: #b91c1c; --accent2: #991b1b; --text: #1f2937; --muted: #6b7280; --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; font-family: 'Cairo', sans-serif; background:#f7f7f7; }
+    .wrap { display: grid; grid-auto-flow: row; gap: 16px; justify-content: center; padding: 16px; }
+    .title { font-weight: 700; color:#374151; font-size: 13px; margin: 4px 0; }
+    .sheet {
+      width: 86mm; height: 54mm; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background:#fff;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08); position: relative;
+    }
+    /* نسخ أنماط الواجهة الأساسية للتطابق */
+    .id-card { width: 86mm; height: 54mm; background: #fff; border-radius: 8px; border: 1px solid var(--border); box-shadow: none; display: grid; grid-template-rows: 20mm 1fr 8mm; overflow: hidden; position: relative; }
+    .card-header { background: linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; display:grid; grid-template-columns: 16mm 1fr; align-items:start; gap:8px; padding:4px 8px; }
+    .header-logo { width: 14mm; height: 14mm; border-radius: 50%; background: rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; overflow:hidden; border:2px solid rgba(255,255,255,0.35); }
+    .header-logo img { width:100%; height:100%; object-fit:cover; }
+    .photo { width:26mm; height:26mm; border-radius:6px; background: rgba(255,255,255,0.25); display:flex; align-items:center; justify-content:center; overflow:hidden; border:2px solid rgba(255,255,255,0.35); }
+    .school-title { font-weight:800; font-size:13px; line-height:1.2; }
+    .school-sub { font-size:9px; opacity:0.95; }
+    .card-body { display:grid; grid-template-columns:30mm 1fr 26mm; gap:8px; padding:6px 8px; position:relative; }
+    /* كتلة الصورة + QR مثبتة بإزاحة 2mm من أعلى ويمين البطاقة */
+    .photo-stack { position:absolute; top:2mm; left:2mm; display:grid; grid-auto-rows:max-content; gap:3mm; align-content:start; justify-items:start; z-index:2; }
+    .right-ribbon { position:absolute; top:6px; bottom:6px; left:8px; width:2mm; border-radius:2px; background: linear-gradient(180deg, #fecaca, #ef4444); }
+    .left-column { display:grid; gap:6px; }
+    .right-column { display: grid; grid-auto-rows: max-content; gap: 6px; align-content: start; justify-items: end; }
+    .qr-box { align-self:start; justify-self:start; text-align:center; width:16mm; }
+    .info-item { display:flex; align-items:center; gap:6px; margin:1px 0; font-size:10.5px; }
+    .info-item .label { color: var(--muted); min-width:56px; }
+    .info-item .value { font-weight:700; color: var(--text); }
+    .qr-box { align-self:start; justify-self:start; text-align:center; width:16mm; }
+    .qr-img { width:16mm; height:16mm; display:block; margin:0; }
+    .signatures { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:4px; }
+    .sig-box { border-top:1px solid #dcdde1; padding-top:2px; font-size:9px; text-align:center; color:#7f8c8d; }
+    .footer { position:relative; display:flex; align-items:center; justify-content:space-between; font-size:9px; color:var(--muted); border-top:1px dashed #ecf0f1; padding:2px 8px 0 8px; background:#fff; }
+
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background:#fff; }
+      .wrap { gap: 0; padding: 0; }
+      .title { display:none; }
+      @page { size: 86mm 54mm; margin: 0; }
+      .sheet { page-break-after: always; width: 86mm; height: 54mm; border:none; box-shadow:none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">الوجه الأمامي</div>
+    <section class="sheet">
+      {% include 'admin/_student_card_front_partial.html' %}
+    </section>
+
+    <div class="title">الوجه الخلفي</div>
+    <section class="sheet">
+      {% include 'admin/_student_card_back_partial.html' %}
+    </section>
+  </div>
+  <!-- Floating relocate button -->
+  <div class="relocate-fab">
+    <button id="relocateBtn" class="btn" style="padding:8px 12px;">ترحيل</button>
+  </div>
+
+  <style>
+    .relocate-fab { position: fixed; inset-inline-start: 12px; inset-block-end: 56px; z-index: 10000; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: center; justify-content: center; z-index: 9999; }
+    .modal { background: #fff; width: 520px; max-width: 95vw; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden; direction: rtl; }
+    .modal-header { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background: var(--accent); color:#fff; }
+    .modal-body { padding: 12px 14px; }
+    .modal-footer { padding: 10px 14px; background: #fafafa; display:flex; gap:8px; justify-content:flex-start; }
+    .tabs { display:flex; gap:6px; margin-bottom:10px; }
+    .tab { padding:6px 10px; border:1px solid #eee; border-radius:6px; cursor:pointer; font-size: 13px; }
+    .tab.active { background:#fee2e2; border-color:#fecaca; color:#991b1b; }
+    .field { margin: 8px 0; display:grid; gap:4px; }
+    select, button { font-family:'Cairo', sans-serif; }
+    .btn { background: var(--accent); color:#fff; border:0; padding:8px 12px; border-radius:6px; cursor:pointer; }
+    .btn.secondary { background:#6b7280; }
+    .hint { font-size: 12px; color:#6b7280; }
+    .error { color:#b91c1c; font-size: 12px; }
+    .success { color:#16a34a; font-size: 12px; }
+  </style>
+
+  <!-- Data holder for relocation (avoid Jinja in JS literals) -->
+  <div id="relocateData"
+       data-student-id="{{ student.id }}"
+       data-options-url="{{ url_for('admin.student_relocate_options', student_id=0) }}"
+       data-relocate-url="{{ url_for('admin.student_relocate', student_id=0) }}"></div>
+
+  <!-- Relocate Modal -->
+  <div id="relocateModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="relocateTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div id="relocateTitle">ترحيل الطالب</div>
+        <button id="closeRelocate" class="btn secondary" style="padding:6px 10px;">إغلاق</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">
+          <div class="tab active" data-mode="demote">إرجاع الطالب</div>
+          <div class="tab" data-mode="promote">تقديم الطالب</div>
+        </div>
+        <div class="field">
+          <label for="targetClassroom">اختر الفصل الجديد</label>
+          <select id="targetClassroom"></select>
+          <div class="hint" id="currentClassroomHint"></div>
+        </div>
+        <div id="relocateMsg" class="hint"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="doRelocate" class="btn">تأكيد النقل</button>
+        <button id="cancelRelocate" class="btn secondary">إلغاء</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    // تعبئة تاريخ الطباعة والانتظار حتى تحميل جميع الصور والخلفيات قبل الطباعة
+    (function(){
+      try {
+        var d = new Date();
+        var yyyy = d.getFullYear();
+        var mm = String(d.getMonth()+1).padStart(2,'0');
+        var dd = String(d.getDate()).padStart(2,'0');
+        var dateOnly = yyyy + '/' + mm + '/' + dd; // YYYY/MM/DD
+        document.querySelectorAll('.print-date').forEach(function(el){ el.textContent = dateOnly; });
+        document.querySelectorAll('.issue-date').forEach(function(el){ el.textContent = dateOnly; });
+      } catch(e) {}
+
+      function preload(url){
+        return new Promise(function(resolve){
+          var img = new Image();
+          img.onload = img.onerror = function(){ resolve(); };
+          img.src = url;
+        });
+      }
+
+      function extractUrl(bg){
+        var m = /url\(("|')?(.*?)("|')?\)/.exec(bg||'');
+        return m && m[2] ? m[2] : null;
+      }
+
+      function waitAllImages(){
+        var promises = [];
+        // صور <img>
+        Array.prototype.forEach.call(document.images, function(im){
+          if (im.complete) return; // متحملة مسبقاً
+          promises.push(new Promise(function(resolve){ im.addEventListener('load', resolve, {once:true}); im.addEventListener('error', resolve, {once:true}); }));
+        });
+        // خلفية ظهر البطاقة
+        try {
+          var backBgEl = document.querySelector('.back-bg');
+          if (backBgEl) {
+            var url = extractUrl(getComputedStyle(backBgEl).backgroundImage);
+            if (url) promises.push(preload(url));
+          }
+        } catch(e) {}
+        return Promise.all(promises);
+      }
+
+      window.addEventListener('load', function(){
+        waitAllImages().then(function(){
+          setTimeout(function(){ try { window.print(); } catch(e) {} }, 50);
+        });
+      });
+    })();
+  </script>
+
+  <script>
+    (function(){
+      var dataEl = document.getElementById('relocateData');
+      var sid = parseInt(dataEl && dataEl.dataset.studentId ? dataEl.dataset.studentId : '0', 10);
+      const openBtn = document.getElementById('relocateBtn');
+      const overlay = document.getElementById('relocateModal');
+      const closeBtn = document.getElementById('closeRelocate');
+      const cancelBtn = document.getElementById('cancelRelocate');
+      const doBtn = document.getElementById('doRelocate');
+      const tabs = Array.from(document.querySelectorAll('.tab'));
+      const targetSel = document.getElementById('targetClassroom');
+      const msg = document.getElementById('relocateMsg');
+      const hint = document.getElementById('currentClassroomHint');
+      let mode = 'demote';
+      let optionsCache = null;
+
+      function open(){ overlay.style.display = 'flex'; msg.textContent=''; }
+      function close(){ overlay.style.display = 'none'; }
+      function setMode(m){ mode = m; tabs.forEach(t=>t.classList.toggle('active', t.dataset.mode===mode)); renderOptions(); }
+      function renderOptions(){
+        if(!optionsCache){ return; }
+        hint.textContent = 'الفصل الحالي: ' + optionsCache.current.name + ' (' + optionsCache.current.type + ' - ' + optionsCache.current.grade + ')';
+        const list = (mode==='demote' ? optionsCache.move_back : optionsCache.move_forward) || [];
+        targetSel.innerHTML = '';
+        if(list.length === 0){
+          const opt = document.createElement('option');
+          opt.value = ''; opt.textContent = 'لا توجد فصول مناسبة';
+          targetSel.appendChild(opt);
+        } else {
+          list.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id; opt.textContent = c.name + ' (' + c.type + ' - ' + c.grade + ')';
+            targetSel.appendChild(opt);
+          });
+        }
+      }
+
+      function fetchOptions(){
+        msg.textContent = '';
+        var base = (dataEl && dataEl.dataset.optionsUrl) ? dataEl.dataset.optionsUrl : '';
+        var url = base.replace('/0/','/'+sid+'/');
+        fetch(url)
+          .then(r=>r.json())
+          .then(data=>{
+            if(!data.ok){ throw new Error(data.error||'فشل تحميل الخيارات'); }
+            optionsCache = data; renderOptions();
+          })
+          .catch(e=>{ msg.textContent = (e.message||e); msg.className='error'; });
+      }
+
+      function doRelocation(){
+        const target = targetSel.value;
+        if(!target){ msg.textContent='اختر فصلًا صالحًا'; msg.className='error'; return; }
+        const form = new FormData();
+        form.append('action', mode==='demote' ? 'demote' : 'promote');
+        form.append('target_classroom_id', target);
+        var rbase = (dataEl && dataEl.dataset.relocateUrl) ? dataEl.dataset.relocateUrl : '';
+        var rurl = rbase.replace('/0/','/'+sid+'/');
+        fetch(rurl, { method:'POST', body: form })
+          .then(r=>r.json())
+          .then(data=>{
+            if(!data.ok){ throw new Error(data.error||'فشل نقل الطالب'); }
+            msg.textContent='تم نقل الطالب بنجاح'; msg.className='success';
+            setTimeout(()=>{ window.location.reload(); }, 800);
+          })
+          .catch(e=>{ msg.textContent = (e.message||e); msg.className='error'; });
+      }
+
+      openBtn && openBtn.addEventListener('click', function(){ open(); fetchOptions(); });
+      closeBtn && closeBtn.addEventListener('click', close);
+      cancelBtn && cancelBtn.addEventListener('click', close);
+      doBtn && doBtn.addEventListener('click', doRelocation);
+      tabs.forEach(t => t.addEventListener('click', function(){ setMode(this.dataset.mode); }));
+      overlay && overlay.addEventListener('click', function(e){ if(e.target === overlay){ close(); } })
+    })();
+  </script>
+</body>
+</html>

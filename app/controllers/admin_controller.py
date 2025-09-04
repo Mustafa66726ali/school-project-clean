@@ -1,7 +1,14 @@
-from flask import Blueprint, render_template, session, redirect, url_for, flash, request
+from flask import Blueprint, render_template, session, redirect, url_for, flash, request, send_file, current_app, Response
 from flask_login import login_required, current_user
 from app.models import Student
 from functools import wraps
+from werkzeug.utils import secure_filename
+import os
+import io
+from PIL import Image
+from itsdangerous import URLSafeTimedSerializer
+import segno
+from app.models.school_settings import SchoolSettings
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -15,6 +22,7 @@ from flask import jsonify
 from datetime import datetime
 from app.models.admin_notification import AdminNotification
 from app.models.attendance import Attendance
+from app.services.promotion_service import PromotionService
 
 
 def admin_required(f):
@@ -25,6 +33,224 @@ def admin_required(f):
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
     return decorated_function
+
+# ===================== بطاقة الطالب: QR للتحقق =====================
+@admin_bp.route('/admin/student/<int:student_id>/qr.svg', endpoint='student_qr')
+@admin_required
+def student_qr(student_id):
+    """توليد QR بصيغة SVG يحتوي رابط تحقق موقّع صالح لمدة سنة."""
+    # إنشاء توكن موقّع بالسر داخل SECRET_KEY
+    secret = current_app.config.get('SECRET_KEY', 'dev-secret')
+    s = URLSafeTimedSerializer(secret, salt='student-verify')
+    token = s.dumps({'sid': int(student_id)})
+    # رابط التحقق العام (خارجي) ليقرأه تطبيق الكاميرا
+    verify_url = url_for('verify.student', token=token, _external=True)
+    # توليد QR بصيغة SVG بجودة مناسبة للطباعة
+    qr = segno.make(verify_url, error='q')  # مستوى تصحيح مرتفع نسبيًا
+    import io
+    buf = io.BytesIO()
+    # scale=4 يعطي كثافة جيدة؛ يمكن ضبطه لاحقًا حسب الطباعة
+    qr.save(buf, kind='svg', scale=4, border=1)
+    svg_bytes = buf.getvalue()
+    return Response(svg_bytes, mimetype='image/svg+xml')
+
+# ===================== قالب ظهر بطاقة الطالب (بدون بيانات شخصية) =====================
+@admin_bp.route('/admin/student/<int:student_id>/card/back', endpoint='student_card_back')
+@admin_required
+def student_card_back(student_id):
+    """عرض ظهر البطاقة بخلفية ثابتة فقط للطباعة."""
+    return render_template('admin/student_card_back.html')
+
+# ===================== بطاقة الطالب: معاينة وطباعة وجهين =====================
+@admin_bp.route('/admin/student/<int:student_id>/card/duplex', endpoint='student_card_duplex')
+@admin_required
+def student_card_duplex(student_id):
+    """عرض الواجهة والظهر معاً للمعاينة والطباعة المزدوجة."""
+    from app.models import Student
+    student = Student.query.get(student_id)
+    if not student:
+        flash('الطالب غير موجود', 'danger')
+        return redirect(url_for('admin.students'))
+    return render_template('admin/student_card_duplex.html', student=student)
+
+# ===================== بطاقة المدرس: QR للتحقق =====================
+@admin_bp.route('/admin/teacher/<int:teacher_id>/qr.svg', endpoint='teacher_qr')
+@admin_required
+def teacher_qr(teacher_id):
+    """توليد QR بصيغة SVG يحتوي رابط تحقق موقّع للمدرّس."""
+    from app.models.teacher import Teacher
+    t = Teacher.query.get_or_404(teacher_id)
+    secret = current_app.config.get('SECRET_KEY', 'dev-secret')
+    s = URLSafeTimedSerializer(secret, salt='teacher-verify')
+    token = s.dumps({'tid': int(t.id)})
+    verify_url = url_for('verify.teacher', token=token, _external=True)
+    qr = segno.make(verify_url, error='q')
+    buf = io.BytesIO()
+    qr.save(buf, kind='svg', scale=4, border=1)
+    svg_bytes = buf.getvalue()
+    return Response(svg_bytes, mimetype='image/svg+xml')
+
+# ===================== بطاقة المدرس: معاينة وجه واحد (تلقائياً تشمل الوجهين في الصفحة) =====================
+@admin_bp.route('/admin/teacher/<int:teacher_id>/card', endpoint='teacher_card')
+@admin_required
+def teacher_card(teacher_id):
+    from app.models.teacher import Teacher
+    teacher = Teacher.query.get(teacher_id)
+    if not teacher:
+        flash('المدرّس غير موجود', 'danger')
+        return redirect(url_for('teacher.index'))
+    settings = SchoolSettings.get_cached()
+    return render_template('admin/teacher_card.html', teacher=teacher, school_settings=settings)
+
+# ===================== بطاقة المدرس: معاينة وطباعة وجهين =====================
+@admin_bp.route('/admin/teacher/<int:teacher_id>/card/duplex', endpoint='teacher_card_duplex')
+@admin_required
+def teacher_card_duplex(teacher_id):
+    from app.models.teacher import Teacher
+    teacher = Teacher.query.get(teacher_id)
+    if not teacher:
+        flash('المدرّس غير موجود', 'danger')
+        return redirect(url_for('teacher.index'))
+    settings = SchoolSettings.get_cached()
+    return render_template('admin/teacher_card_duplex.html', teacher=teacher, school_settings=settings)
+
+# ===================== بطاقة المدرس: ظهر البطاقة (إعادة استخدام ظهر الطالب) =====================
+@admin_bp.route('/admin/teacher/<int:teacher_id>/card/back', endpoint='teacher_card_back')
+@admin_required
+def teacher_card_back(teacher_id):
+    return render_template('admin/student_card_back.html')
+
+# ===================== صورة المدرّس للبطاقة =====================
+@admin_bp.route('/admin/teacher/<int:teacher_id>/photo', endpoint='teacher_photo')
+@admin_required
+def teacher_photo(teacher_id):
+    from app.models.teacher import Teacher
+    t = Teacher.query.get_or_404(teacher_id)
+    # في النظام الحالي نخزن المسار داخل static/ في الحقل photo_filename
+    rel = getattr(t, 'photo_filename', None)
+    if rel:
+        return redirect(url_for('static', filename=rel))
+    # افتراضي
+    return redirect(url_for('static', filename='placeholder-student.svg'))
+
+# ===================== ترحيل/تقديم/إرجاع الطالب =====================
+@admin_bp.route('/admin/student/<int:student_id>/relocate_options', methods=['GET'])
+@admin_required
+def student_relocate_options(student_id: int):
+    """يعيد قائمة الفصول الممكنة لإرجاع أو تقديم الطالب بالنسبة لفصله الحالي."""
+    from app.models import Classroom, Student
+    stu = Student.query.get_or_404(student_id)
+    cur = Classroom.query.get(stu.classroom_id)
+    if not cur:
+        return jsonify({'ok': False, 'error': 'فصل الطالب غير موجود'}), 404
+
+    # اجلب الفصول مرتبة حسب النوع ثم الدرجة
+    classes = Classroom.query.order_by(Classroom.type.asc(), Classroom.grade.asc()).all()
+    # صنّف حسب النوع
+    by_type = {}
+    for c in classes:
+        by_type.setdefault(c.type, []).append(c)
+
+    # ابني تسلسل شامل عبر الأنواع بحسب الترتيب الحالي في قاعدة البيانات
+    ordered_all = []
+    for t in sorted(by_type.keys()):
+        ordered_all.extend(by_type[t])
+
+    # اعثر على موضع الفصل الحالي ضمن التسلسل الشامل
+    idx = next((i for i, c in enumerate(ordered_all) if c.id == cur.id), None)
+    move_back = []
+    move_forward = []
+    if idx is not None:
+        # الرجوع: جميع الفصول السابقة ضمن نفس النوع فقط
+        same_type = [c for c in ordered_all if c.type == cur.type]
+        st_idx = next((i for i, c in enumerate(same_type) if c.id == cur.id), None)
+        if st_idx is not None:
+            for c in same_type[:st_idx][::-1]:  # من الأقرب للأبعد اختياريًا
+                move_back.append({'id': c.id, 'name': c.name, 'type': c.type, 'grade': c.grade})
+        # التقديم: جميع الفصول التالية بما فيها الانتقال للمستوى التالي
+        for c in ordered_all[idx+1:]:
+            move_forward.append({'id': c.id, 'name': c.name, 'type': c.type, 'grade': c.grade})
+
+    return jsonify({'ok': True, 'current': {'id': cur.id, 'name': cur.name, 'type': cur.type, 'grade': cur.grade}, 'move_back': move_back, 'move_forward': move_forward})
+
+
+@admin_bp.route('/admin/student/<int:student_id>/relocate', methods=['POST'])
+@admin_required
+def student_relocate(student_id: int):
+    """نقل الطالب إلى فصل محدد (تقديم/إرجاع) مع ضبط الرسوم وعدّادات الفصول."""
+    from app.models import Classroom, Student
+    from app import db
+    action = (request.form.get('action') or '').strip()  # 'promote' أو 'demote'
+    target_id = request.form.get('target_classroom_id')
+    try:
+        target_id = int(target_id)
+    except Exception:
+        return jsonify({'ok': False, 'error': 'هدف غير صالح'}), 400
+
+    stu = Student.query.get_or_404(student_id)
+    src_cls = Classroom.query.get(stu.classroom_id)
+    dst_cls = Classroom.query.get(target_id)
+    if not dst_cls:
+        return jsonify({'ok': False, 'error': 'الفصل المستهدف غير موجود'}), 404
+    if src_cls and dst_cls and src_cls.id == dst_cls.id:
+        return jsonify({'ok': False, 'error': 'الطالب موجود بالفعل في هذا الفصل'}), 400
+
+    # تحقق من السماحية بناءً على الخيارات
+    with current_app.test_request_context():
+        pass
+    # أعد نفس منطق الخيارات بسرعة
+    classes = Classroom.query.order_by(Classroom.type.asc(), Classroom.grade.asc()).all()
+    by_type = {}
+    for c in classes:
+        by_type.setdefault(c.type, []).append(c)
+    ordered_all = []
+    for t in sorted(by_type.keys()):
+        ordered_all.extend(by_type[t])
+    idx = next((i for i, c in enumerate(ordered_all) if src_cls and c.id == src_cls.id), None)
+    allowed = set()
+    if idx is not None:
+        same_type = [c for c in ordered_all if c.type == (src_cls.type if src_cls else '')]
+        st_idx = next((i for i, c in enumerate(same_type) if src_cls and c.id == src_cls.id), None)
+        if action == 'demote' and st_idx is not None:
+            for c in same_type[:st_idx]:
+                allowed.add(c.id)
+        if action == 'promote':
+            for c in ordered_all[idx+1:]:
+                allowed.add(c.id)
+    if allowed and target_id not in allowed:
+        return jsonify({'ok': False, 'error': 'الفصل المستهدف غير مسموح وفق الإجراء المختار'}), 400
+
+    try:
+        old_id = stu.classroom_id
+        stu.classroom_id = dst_cls.id
+        # تحديث رسوم الطالب وفق الفصل الجديد
+        new_fee = int(dst_cls.fee or 0)
+        stu.class_fee = new_fee
+        if bool(stu.fees_paid):
+            # يظل مسدداً: حدث المبلغ والنسبة والباقي وفق الرسوم الجديدة
+            stu.fees_amount = float(new_fee)
+            stu.remaining_fee = 0.0
+            stu.paid_percent = 100.0
+        else:
+            paid = float(stu.fees_amount or 0.0)
+            stu.remaining_fee = max(0.0, float(new_fee) - paid)
+            stu.paid_percent = (0.0 if new_fee <= 0 else min(100.0, (paid / float(new_fee)) * 100.0))
+
+        # تحديث عدّادات الفصول
+        if old_id:
+            old_cls = Classroom.query.get(old_id)
+            if old_cls:
+                old_cls.student_count = max(0, int((old_cls.student_count or 0) - 1))
+        dst_cls.student_count = int((dst_cls.student_count or 0) + 1)
+        if (dst_cls.max_students or 0) < (dst_cls.student_count or 0):
+            dst_cls.max_students = dst_cls.student_count
+
+        db.session.commit()
+        flash('تم نقل الطالب بنجاح إلى الفصل الجديد وتحديث الرسوم.', 'success')
+        return jsonify({'ok': True, 'student_id': stu.id, 'new_classroom_id': dst_cls.id})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'ok': False, 'error': str(e)}), 500
 
 @admin_bp.route('/admin/api/messages/<int:message_id>/delete', methods=['POST'])
 @admin_required
@@ -158,7 +384,7 @@ def timetable_info(timetable_id):
     timetable = Timetable.query.get_or_404(timetable_id)
     schedule = {}
     period_times = {}
-    # استخرج بيانات الجدول وأوقات الحصص من الحقول الجديدة
+    # استخراج بيانات الجدول وأوقات الحصص من الحقول الجديدة
     try:
         schedule = json.loads(timetable.schedule) if timetable.schedule else {}
     except Exception:
@@ -249,6 +475,609 @@ def timetable_delete(timetable_id):
 @admin_required
 def translator_page():
     return render_template('admin/translator.html')
+
+# ===================== إعدادات المدرسة =====================
+@admin_bp.route('/admin/settings', methods=['GET', 'POST'])
+@admin_required
+def school_settings():
+    """عرض وتحديث إعدادات المدرسة (اسم، شعار، بيانات المدير، تواريخ العام)."""
+    settings = SchoolSettings.get_cached()
+    if request.method == 'POST':
+        if not settings:
+            settings = SchoolSettings()
+            db.session.add(settings)
+        # حقول نصية
+        settings.school_name = (request.form.get('school_name') or '').strip() or settings.school_name
+        settings.slogan = (request.form.get('slogan') or '').strip() or None
+        settings.admin_phone = (request.form.get('admin_phone') or '').strip() or None
+        settings.admin_email = (request.form.get('admin_email') or '').strip() or None
+        settings.principal_name = (request.form.get('principal_name') or '').strip() or None
+        # تواريخ العام الدراسي
+        from datetime import datetime as _dt
+        start_str = (request.form.get('academic_year_start') or '').strip()
+        end_str = (request.form.get('academic_year_end') or '').strip()
+        try:
+            settings.academic_year_start = _dt.strptime(start_str, '%Y-%m-%d').date() if start_str else None
+        except Exception:
+            flash('صيغة تاريخ بداية العام غير صحيحة. استخدم YYYY-MM-DD', 'warning')
+        try:
+            settings.academic_year_end = _dt.strptime(end_str, '%Y-%m-%d').date() if end_str else None
+        except Exception:
+            flash('صيغة تاريخ نهاية العام غير صحيحة. استخدم YYYY-MM-DD', 'warning')
+
+        # رفع الملفات: الشعار وتوقيع المدير
+        def _save_file(field_name, subdir):
+            file = request.files.get(field_name)
+            if file and file.filename:
+                filename = secure_filename(file.filename)
+                ext = (os.path.splitext(filename)[1] or '').lower()
+                allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'}
+                if ext not in allowed:
+                    flash('نوع الملف غير مدعوم للشعار/التوقيع', 'danger')
+                    return None
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'settings', subdir)
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                safe_name = f"{subdir}_{ts}{ext}"
+                save_path = os.path.join(upload_dir, safe_name)
+                file.save(save_path)
+                rel_path = f"uploads/settings/{subdir}/{safe_name}"
+                return url_for('static', filename=rel_path)
+            return None
+
+        from datetime import datetime
+        logo_url = _save_file('logo', 'logo')
+        if logo_url:
+            settings.logo_path = logo_url
+        sign_url = _save_file('principal_signature', 'principal_signature')
+        if sign_url:
+            settings.principal_signature_path = sign_url
+
+        try:
+            db.session.add(settings)
+            db.session.commit()
+            flash('تم حفظ الإعدادات بنجاح', 'success')
+            return redirect(url_for('admin.school_settings'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'خطأ في حفظ الإعدادات: {e}', 'danger')
+
+    return render_template('admin/settings.html', settings=settings)
+
+
+# ===================== الأرشيف (مكان لعمليات نهاية العام لاحقًا) =====================
+@admin_bp.route('/admin/archive')
+@admin_required
+def archive_index():
+    """قائمة دفعات الأرشيف مع روابط التصدير."""
+    from app.models.archive import ArchiveBatch, ArchiveSnapshot
+    batches = []
+    try:
+        batches = ArchiveBatch.query.order_by(ArchiveBatch.created_at.desc()).all()
+    except Exception as e:
+        batches = []
+        try:
+            current_app.logger.exception("فشل تحميل دفعات الأرشيف")
+        except Exception:
+            pass
+        flash('تعذّر تحميل دفعات الأرشيف. يرجى التأكد من ترقية قاعدة البيانات (migrations).', 'danger')
+    return render_template('admin/archive.html', batches=batches)
+
+# تفاصيل دفعة أرشيف محددة
+@admin_bp.route('/admin/archive/<int:batch_id>')
+@admin_required
+def archive_show(batch_id: int):
+    from datetime import datetime, timedelta
+    from app.models.archive import ArchiveBatch
+    batch = ArchiveBatch.query.get_or_404(batch_id)
+    # احصاءات مبسطة لكل لقطة
+    snaps = sorted(batch.snapshots, key=lambda s: s.domain)
+    can_rollback = False
+    try:
+        can_rollback = (datetime.utcnow() - batch.created_at) <= timedelta(days=30)
+    except Exception:
+        can_rollback = False
+    return render_template('admin/archive_show.html', batch=batch, snaps=snaps, can_rollback=can_rollback)
+
+@admin_bp.route('/admin/archive/<int:batch_id>/rollback', methods=['POST'])
+@admin_required
+def archive_rollback(batch_id: int):
+    """تراجع عن إغلاق العام خلال 30 يوماً مع أخذ نسخ احتياطية وحذف الدفعة."""
+    from flask import request
+    try:
+        from app.services.archive_rollback_service import ArchiveRollbackService
+    except Exception as e:
+        flash('خدمة التراجع غير متوفرة: ' + str(e), 'danger')
+        return redirect(url_for('admin.archive_show', batch_id=batch_id))
+
+    confirm = request.form.get('confirm', '').strip()
+    force = request.form.get('force', '') == 'on'
+    if confirm != 'CONFIRM':
+        flash('يرجى كتابة CONFIRM للتأكيد قبل التراجع.', 'danger')
+        return redirect(url_for('admin.archive_show', batch_id=batch_id))
+
+    svc = ArchiveRollbackService()
+    result = svc.run(batch_id, force=force)
+    if result.success:
+        flash(result.message or 'تم التراجع بنجاح.', 'success')
+        return redirect(url_for('admin.archive_index'))
+    else:
+        msg = result.message or 'تعذر تنفيذ التراجع.'
+        if result.details.get('unsafe'):
+            msg += ' | نشاط بعد الإغلاق: ' + str(result.details.get('unsafe'))
+        flash(msg, 'danger')
+        return redirect(url_for('admin.archive_show', batch_id=batch_id))
+
+# مستكشف الأرشيف مع شريط جانبي وأدوات فلترة
+@admin_bp.route('/admin/archive/<int:batch_id>/explore')
+@admin_required
+def archive_explore(batch_id: int):
+    from app.models.archive import ArchiveBatch
+    import json
+    batch = ArchiveBatch.query.get_or_404(batch_id)
+    section = (request.args.get('section') or 'students').strip()
+
+    # تحميل اللقطات المطلوبة حسب القسم
+    def _snap(domain):
+        s = next((x for x in batch.snapshots if x.domain == domain), None)
+        try:
+            return json.loads(s.payload_json) if s else []
+        except Exception:
+            return []
+
+    data = []
+    meta = {}
+    if section == 'students':
+        rows = _snap('students')
+        # فلاتر: name, classroom_id, registration_method
+        name = (request.args.get('name') or '').strip()
+        classroom_id = (request.args.get('classroom_id') or '').strip()
+        reg_method = (request.args.get('registration_method') or '').strip()
+        def ok(r):
+            if name and name not in str(r.get('name','')):
+                return False
+            if classroom_id and str(r.get('classroom_id','')) != classroom_id:
+                return False
+            if reg_method and str(r.get('registration_method','')) != reg_method:
+                return False
+            return True
+        data = [r for r in rows if ok(r)]
+        meta = {'total': len(rows)}
+    elif section == 'accounting':
+        # اجمع مصادر متعددة: revenues, expenses, receipts, student_fees
+        revs = _snap('revenues')
+        exps = _snap('expenses')
+        recs = _snap('receipts')
+        fees = _snap('student_fees')
+        # أضف نوع السجل
+        for r in revs:
+            r['__type'] = 'revenue'
+        for e in exps:
+            e['__type'] = 'expense'
+        for r in recs:
+            r['__type'] = 'receipt'
+        for f in fees:
+            f['__type'] = 'student_fee'
+        rows = revs + exps + recs + fees
+        # فلاتر: type, date_from, date_to, amount_min, amount_max
+        rec_type = (request.args.get('type') or '').strip()
+        date_from = (request.args.get('date_from') or '').strip()
+        date_to = (request.args.get('date_to') or '').strip()
+        amt_min = request.args.get('amount_min')
+        amt_max = request.args.get('amount_max')
+        from datetime import datetime as _dt
+        def parse_date(s):
+            for fmt in ('%Y-%m-%d', '%Y/%m/%d', '%Y-%m', '%Y/%m'):
+                try:
+                    return _dt.strptime(s, fmt).date()
+                except Exception:
+                    continue
+            return None
+        df = parse_date(date_from) if date_from else None
+        dt = parse_date(date_to) if date_to else None
+        def get_date(r):
+            for key in ('date','payment_date','expense_date','created_at'):
+                v = r.get(key)
+                if v:
+                    return str(v)[:10]
+            return None
+        def get_amount(r):
+            for key in ('amount','total_paid','remaining_amount','fees_amount'):
+                if r.get(key) is not None:
+                    try:
+                        return float(r.get(key))
+                    except Exception:
+                        continue
+            return None
+        def ok(r):
+            if rec_type and r.get('__type') != rec_type:
+                return False
+            if df or dt:
+                ds = get_date(r)
+                if not ds:
+                    return False
+                try:
+                    d = parse_date(ds)
+                except Exception:
+                    d = None
+                if d is None:
+                    return False
+                if df and d < df:
+                    return False
+                if dt and d > dt:
+                    return False
+            a = get_amount(r)
+            if amt_min is not None and str(amt_min).strip() != '':
+                try:
+                    if a is None or a < float(amt_min):
+                        return False
+                except Exception:
+                    return False
+            if amt_max is not None and str(amt_max).strip() != '':
+                try:
+                    if a is None or a > float(amt_max):
+                        return False
+                except Exception:
+                    return False
+            return True
+        data = [r for r in rows if ok(r)]
+        meta = {'total': len(rows)}
+    else:  # teachers
+        teachers = _snap('teachers')
+        bonuses = _snap('teacher_bonuses')
+        advances = _snap('teacher_advances')
+        pays = _snap('salary_payments')
+        name = (request.args.get('name') or '').strip()
+        is_active = (request.args.get('is_active') or '').strip()
+        has_adv = (request.args.get('has_advances') or '').strip()
+        # خرائط مساعدة حسب teacher_id
+        adv_map = {}
+        for a in advances:
+            tid = a.get('teacher_id')
+            if tid is None:
+                continue
+            adv_map.setdefault(str(tid), 0)
+            try:
+                adv_map[str(tid)] += float(a.get('amount') or 0)
+            except Exception:
+                pass
+        def ok(t):
+            if name and name not in str(t.get('full_name','')):
+                return False
+            if is_active:
+                exp = (is_active == '1' or is_active.lower() == 'true')
+                if bool(t.get('is_active')) != exp:
+                    return False
+            if has_adv:
+                exp = (has_adv == '1' or has_adv.lower() == 'true')
+                has_any = adv_map.get(str(t.get('id')), 0) > 0
+                if exp and not has_any:
+                    return False
+                if not exp and has_any:
+                    return False
+            return True
+        data = [t for t in teachers if ok(t)]
+        meta = {
+            'total': len(teachers),
+            'bonuses_count': len(bonuses),
+            'advances_count': len(advances),
+            'payments_count': len(pays),
+        }
+
+    # ترقيم بسيط
+    page = max(1, request.args.get('page', default=1, type=int))
+    per_page = min(200, max(10, request.args.get('per_page', default=50, type=int)))
+    start = (page - 1) * per_page
+    end = start + per_page
+    page_rows = data[start:end]
+    total_pages = (len(data) + per_page - 1) // per_page
+
+    return render_template('admin/archive_explore.html', batch=batch, section=section, rows=page_rows, page=page, per_page=per_page, total=len(data), total_pages=total_pages, meta=meta, query=request.args)
+
+# صفحة طباعة مبسطة للقسم الحالي
+@admin_bp.route('/admin/archive/<int:batch_id>/print')
+@admin_required
+def archive_print(batch_id: int):
+    # إعادة استخدام archive_explore للحصول على نفس البيانات، ثم عرض قالب للطباعة فقط
+    # سنستدعي الدالة داخليًا بمنطق مشابه (بدون تكرار كبير)
+    with current_app.test_request_context():
+        pass
+    # إعادة توجيه بسيط إلى الاستكشاف لكن مع معلمة print=1 واستخدام قالب آخر
+    from app.models.archive import ArchiveBatch
+    import json
+    batch = ArchiveBatch.query.get_or_404(batch_id)
+    section = (request.args.get('section') or 'students').strip()
+
+    # حمّل كما في archive_explore لكن بدون ترقيم
+    def _snap(domain):
+        s = next((x for x in batch.snapshots if x.domain == domain), None)
+        try:
+            return json.loads(s.payload_json) if s else []
+        except Exception:
+            return []
+    # استخدم نفس منطق الأقسام لكن اجلب كل النتائج
+    request_args = request.args.copy()
+    request_args['per_page'] = '1000000'
+    # حيلة: استدعي archive_explore للحصول على نفس الفلاتر، لكن هنا سنعيد تجميع المنطق سريعًا لتجنب استدعاء داخلي
+    # لتفادي تكرار كبير، يمكن لاحقًا استخراج منطق مشترك.
+    # لأجل الإيجاز، سنستخدم نسخة مقتضبة: نعيد توجيه إلى explore ثم نجلب نفس المعلمات في القالب للطباعة
+    return redirect(url_for('admin.archive_explore', batch_id=batch_id, **request_args))
+
+# تنفيذ ترقية نهاية العام (Placeholder)
+@admin_bp.route('/admin/end_of_year', methods=['POST'])
+@admin_required
+def end_of_year_action():
+    """تشغيل ملخص (Dry-run) لعملية نهاية العام وعرض النتائج دون تعديل قاعدة البيانات."""
+    try:
+        service = PromotionService()
+        result = service.run(dry_run=True)
+        if result.success:
+            stats = result.stats or {}
+            # رسالة موجزة تعرض الأرقام الأساسية
+            msg = (
+                f"ملخص ترقية نهاية العام (تجريبي): "
+                f"إجمالي الطلاب: {stats.get('total_students', 0)} | "
+                f"ترفيع: {stats.get('to_promote', 0)} | "
+                f"تخرج: {stats.get('to_graduate', 0)} | "
+                f"تصفير الرسوم: {stats.get('fee_resets', 0)}"
+            )
+            flash(msg, 'info')
+            flash('لم يتم إجراء أي تغييرات فعلية (وضع تجريبي).', 'warning')
+        else:
+            flash(result.message or 'تعذّر تنفيذ الملخص التجريبي.', 'danger')
+    except Exception as e:
+        flash('تعذّر بدء عملية نهاية العام: ' + str(e), 'danger')
+    return redirect(url_for('admin.archive_index'))
+
+# تصدير الأرشيف: PDF
+@admin_bp.route('/admin/archive/<int:batch_id>/export/pdf')
+@admin_required
+def archive_export_pdf(batch_id: int):
+    from app.models.archive import ArchiveBatch, ArchiveSnapshot
+    batch = ArchiveBatch.query.get_or_404(batch_id)
+    snaps = {s.domain: s for s in batch.snapshots}
+    # ابنِ تقرير HTML بسيط
+    from flask import render_template_string
+    html = render_template_string(
+        """
+        <html lang='ar' dir='rtl'>
+          <head>
+            <meta charset='utf-8'>
+            <style> body{font-family: Cairo, Arial, sans-serif;} h1{font-size:18px} table{width:100%; border-collapse:collapse} th,td{border:1px solid #ddd; padding:6px} th{background:#f3f6fb} </style>
+          </head>
+          <body>
+            <h1>تقرير الأرشيف للعام: {{ batch.academic_year }}</h1>
+            <p>التاريخ: {{ batch.created_at }}</p>
+            <table>
+              <thead><tr><th>المجال</th><th>عدد السجلات</th></tr></thead>
+              <tbody>
+              {% for s in batch.snapshots %}
+                <tr><td>{{ s.domain }}</td><td>{{ s.item_count }}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </body>
+        </html>
+        """,
+        batch=batch,
+    )
+    # توليد PDF: Playwright (Chromium) كافتراضي، ثم بديل Chromium CLI، ثم wkhtmltopdf/pdfkit، ثم WeasyPrint كملاذ أخير
+    pdf_bytes = None
+    pw_error = None
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.set_content(html, wait_until='load')
+            pdf_bytes = page.pdf(format='A4', print_background=True)
+            browser.close()
+    except Exception as e:
+        pw_error = e
+        pdf_bytes = None
+
+    # بديل: تشغيل Chromium/Edge بالرأسية من سطر الأوامر (بدون Playwright)
+    if pdf_bytes is None:
+        cli_error = None
+        try:
+            import subprocess, tempfile, shutil, pathlib
+            # اكتب HTML لملف مؤقت
+            with tempfile.TemporaryDirectory() as tmpdir:
+                html_path = os.path.join(tmpdir, 'report.html')
+                pdf_path = os.path.join(tmpdir, 'report.pdf')
+                with open(html_path, 'w', encoding='utf-8') as f:
+                    f.write(html)
+                # مسارات محتملة لـ Chrome/Chromium/Edge
+                home = os.path.expanduser('~')
+                candidates = [
+                    os.environ.get('CHROME_PATH'),
+                    current_app.config.get('CHROME_PATH') if hasattr(current_app, 'config') else None,
+                    shutil.which('chrome'),
+                    shutil.which('chromium'),
+                    shutil.which('msedge'),
+                    r"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+                    r"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+                    r"C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+                    r"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+                    os.path.join(home, '.codeium', 'windsurf', 'ws-browser', 'chromium-1187', 'chrome-win', 'chrome.exe'),
+                ]
+                chrome_exe = next((p for p in candidates if p and os.path.exists(p)), None)
+                if not chrome_exe:
+                    raise FileNotFoundError('Chromium/Chrome/Edge executable not found')
+                # استخدم file:/// لفتح الملف المحلي
+                file_url = pathlib.Path(html_path).as_uri()
+                cmd = [
+                    chrome_exe,
+                    '--headless=new',
+                    '--disable-gpu',
+                    f'--print-to-pdf={pdf_path}',
+                    file_url,
+                ]
+                # نفّذ مع مهلة
+                subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+                # اقرأ PDF
+                with open(pdf_path, 'rb') as pf:
+                    pdf_bytes = pf.read()
+        except Exception as e:
+            cli_error = e
+
+    if pdf_bytes is None:
+        try:
+            import shutil
+            import pdfkit
+            # ابحث عن wkhtmltopdf في PATH أو في المواقع الشائعة على Windows
+            # دعم متغير البيئة أو إعداد التطبيق لتحديد المسار يدوياً
+            env_path = os.environ.get('WKHTMLTOPDF_PATH')
+            cfg_path = None
+            try:
+                cfg_path = current_app.config.get('WKHTMLTOPDF_PATH')
+            except Exception:
+                cfg_path = None
+            # تحقق من مجلد bin المحلي داخل المشروع (نسخة portable)
+            here = os.path.abspath(os.path.dirname(__file__))
+            project_root = os.path.abspath(os.path.join(here, os.pardir, os.pardir))
+            local_bin = os.path.join(project_root, 'bin', 'wkhtmltopdf', 'bin', 'wkhtmltopdf.exe')
+            local_wkhtmltox_bin = os.path.join(project_root, 'bin', 'wkhtmltopdf', 'wkhtmltox', 'bin', 'wkhtmltopdf.exe')
+            candidates = [
+                env_path,
+                cfg_path,
+                shutil.which('wkhtmltopdf'),
+                local_bin,
+                local_wkhtmltox_bin,
+                r"C:\\Program Files\\wkhtmltopdf\\bin\\wkhtmltopdf.exe",
+                r"C:\\Program Files (x86)\\wkhtmltopdf\\bin\\wkhtmltopdf.exe",
+            ]
+            wkhtml_path = next((p for p in candidates if p and os.path.exists(p)), None)
+            if not wkhtml_path:
+                config = None
+            else:
+                config = pdfkit.configuration(wkhtmltopdf=wkhtml_path)
+            options = {
+                'encoding': 'UTF-8',
+                'dpi': 96,
+                'page-size': 'A4',
+                'quiet': ''
+            }
+            pdf_bytes = pdfkit.from_string(html, False, configuration=config, options=options)
+        except Exception as e2:
+            # الملاذ الأخير: WeasyPrint
+            try:
+                from weasyprint import HTML
+                pdf_bytes = HTML(string=html).write_pdf()
+            except Exception as e3:
+                msg = (
+                    "تعذّر إنشاء ملف PDF.\n\n"
+                    f"بديل Playwright خطأ: {pw_error}\n\n"
+                    f"بديل Chromium CLI خطأ: {cli_error}\n\n"
+                    f"بديل wkhtmltopdf/pdfkit خطأ: {e2}\n\n"
+                    f"WeasyPrint خطأ: {e3}\n\n"
+                    "الحلول المقترحة على Windows: \n"
+                    "1) الاعتماد على Playwright: pip install playwright && python -m playwright install chromium \n"
+                    "2) أو تثبيت wkhtmltopdf وإضافته إلى PATH: https://wkhtmltopdf.org/downloads.html \n"
+                    "3) أو تثبيت تبعيات WeasyPrint (GTK/Pango/Cairo).\n"
+                )
+                return Response(msg, status=500, mimetype='text/plain; charset=utf-8')
+
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name=f"archive_{batch_id}.pdf",
+    )
+
+# تصدير الأرشيف: Excel (XLSX)
+@admin_bp.route('/admin/archive/<int:batch_id>/export/xlsx')
+@admin_required
+def archive_export_xlsx(batch_id: int):
+    from app.models.archive import ArchiveBatch
+    batch = ArchiveBatch.query.get_or_404(batch_id)
+    import json
+    import openpyxl
+    from openpyxl.utils import get_column_letter
+    wb = openpyxl.Workbook()
+    # ورقة الملخص
+    ws = wb.active
+    ws.title = 'Summary'
+    ws.append(['العام الدراسي', batch.academic_year])
+    ws.append(['تاريخ الإنشاء', str(batch.created_at)])
+    ws.append([])
+    ws.append(['المجال', 'عدد السجلات'])
+    for s in batch.snapshots:
+        ws.append([s.domain, s.item_count])
+    for col in range(1, 3):
+        ws.column_dimensions[get_column_letter(col)].width = 28
+    
+    # أوراق تفصيلية لكل مجال
+    for snap in batch.snapshots:
+        title = (snap.domain or 'data')[:31]  # حد طول اسم الورقة في Excel
+        ws2 = wb.create_sheet(title)
+        # حاول قراءة JSON
+        try:
+            data = json.loads(snap.payload_json or '[]')
+        except Exception:
+            data = []
+        # البيانات يفترض أن تكون قائمة عناصر (قواميس)
+        rows = data if isinstance(data, list) else []
+        # استنتاج رؤوس الأعمدة من مفاتيح العناصر الأولى/الاتحاد الجزئي
+        headers = []
+        if rows:
+            # استخدم اتحاد مفاتيح أول 50 عنصرًا لتقليل الضخامة
+            keys = set()
+            for item in rows[:50]:
+                if isinstance(item, dict):
+                    keys.update(item.keys())
+            headers = list(keys)
+        ws2.append(headers or ['record'])
+        # اكتب البيانات
+        if headers:
+            for item in rows:
+                if not isinstance(item, dict):
+                    continue
+                ws2.append([str(item.get(h, '')) for h in headers])
+        else:
+            # في حال كانت عناصر بدائية
+            for item in rows:
+                ws2.append([str(item)])
+        # توسيع الأعمدة قليلاً
+        for c in range(1, min(len(headers) or 1, 10) + 1):
+            ws2.column_dimensions[get_column_letter(c)].width = 22
+
+    bio = io.BytesIO()
+    wb.save(bio)
+    bio.seek(0)
+    return send_file(
+        bio,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        as_attachment=True,
+        download_name=f"archive_{batch_id}.xlsx",
+    )
+
+# تنفيذ ترقية نهاية العام (تنفيذ فعلي مع الأرشفة)
+@admin_bp.route('/admin/end_of_year/execute', methods=['POST'])
+@admin_required
+def end_of_year_execute():
+    """تنفيذ فعلي لعملية نهاية العام مع الأرشفة داخل معاملة قاعدة البيانات."""
+    try:
+        service = PromotionService()
+        result = service.run(dry_run=False)
+        if result.success:
+            stats = result.stats or {}
+            details = result.details or {}
+            batch_id = details.get('archive_batch_id')
+            msg = (
+                f"تم تنفيذ نهاية العام: ترفيع {stats.get('promoted', 0)} | "
+                f"تخرج {stats.get('graduated', 0)} | "
+                f"تصفير الرسوم {stats.get('fee_resets_done', 0)}. "
+                f"معرّف دفعة الأرشيف: {batch_id}"
+            )
+            flash(msg, 'success')
+        else:
+            flash(result.message or 'تعذّر تنفيذ عملية نهاية العام.', 'danger')
+    except Exception as e:
+        from traceback import format_exc
+        flash('تعذّر تنفيذ عملية نهاية العام: ' + str(e), 'danger')
+    return redirect(url_for('admin.archive_index'))
 
 # ===================== إدارة الحضور =====================
 @admin_bp.route('/admin/attendance')
@@ -907,7 +1736,7 @@ def subjects_list():
     classes = Classroom.query.all()
     return render_template('admin/subjects.html', subjects=data, classes=classes, teachers=[])
 
-@admin_bp.route('/admin/subjects/<int:subject_id>')
+@admin_bp.route('/admin/subject/<int:subject_id>')
 @admin_required
 def subject_detail(subject_id):
     from app.models import Subject
@@ -921,16 +1750,81 @@ def subject_detail(subject_id):
     teachers = subject.teachers  # المدرسون المرتبطون فعليًا
     return render_template('admin/subject_detail.html', subject=data, classrooms=classrooms, teachers=teachers)
 
-@admin_bp.route('/admin/subjects/<int:subject_id>/delete', methods=['POST'])
+@admin_bp.route('/admin/subject/<int:subject_id>/delete', methods=['DELETE'])
 @admin_required
 def subject_delete(subject_id):
     from app.models import Subject
     subject = Subject.query.get_or_404(subject_id)
-    from app import db
     db.session.delete(subject)
     db.session.commit()
-    flash('تم حذف المادة بنجاح', 'success')
+    return jsonify({'success': True})
+
+@admin_bp.route('/admin/subject/<int:subject_id>/edit', methods=['GET'], endpoint='edit_subject')
+@admin_required
+def edit_subject(subject_id):
+    from app.models import Subject, Classroom, Teacher
+    subject = Subject.query.get_or_404(subject_id)
+    classrooms = Classroom.query.all()
+    teachers = Teacher.query.all()
+    selected_teacher_ids = [t.id for t in getattr(subject, 'teachers', [])]
+    selected_class_ids = [c.id for c in getattr(subject, 'classrooms', [])]
+    return render_template(
+        'admin/subject_edit.html',
+        subject=subject,
+        classrooms=classrooms,
+        teachers=teachers,
+        selected_teacher_ids=selected_teacher_ids,
+        selected_class_ids=selected_class_ids
+    )
+
+@admin_bp.route('/admin/subject/<int:subject_id>/edit', methods=['POST'], endpoint='update_subject')
+@admin_required
+def update_subject(subject_id):
+    from app.models import Subject, Teacher, Classroom
+    subject = Subject.query.get_or_404(subject_id)
+    # Update basic fields
+    subject.name = request.form.get('name', subject.name).strip() or subject.name
+    # Update teachers if provided
+    teacher_ids = request.form.getlist('teacher_ids')
+    if teacher_ids:
+        # Normalize unique ints
+        tids = list(dict.fromkeys([int(tid) for tid in teacher_ids if str(tid).strip()]))
+        teachers = Teacher.query.filter(Teacher.id.in_(tids)).all()
+        # Replace association (support set-like or list-like collections)
+        if hasattr(subject.teachers, 'update') and hasattr(subject.teachers, 'clear'):
+            subject.teachers.clear()
+            subject.teachers.update(teachers)
+        else:
+            subject.teachers = teachers
+    # Update classrooms if provided (hidden comma-separated field)
+    classroom_ids_str = request.form.get('classrooms', '').strip()
+    if classroom_ids_str:
+        cids = [cid for cid in classroom_ids_str.split(',') if cid.strip()]
+        cids = list(dict.fromkeys([int(cid) for cid in cids]))
+        classes = Classroom.query.filter(Classroom.id.in_(cids)).all()
+        # Replace association (support set-like or list-like collections)
+        if hasattr(subject.classrooms, 'update') and hasattr(subject.classrooms, 'clear'):
+            subject.classrooms.clear()
+            subject.classrooms.update(classes)
+        else:
+            subject.classrooms = classes
+    db.session.commit()
     return redirect(url_for('admin.subjects_list'))
+
+@admin_bp.route('/admin/subjects/<int:subject_id>/delete', methods=['POST', 'DELETE'])
+@admin_required
+def subject_delete_compat(subject_id):
+    """Compatibility delete route to match template's plural path and POST method.
+    Returns JSON for AJAX calls, redirects for normal POSTs.
+    """
+    from app.models import Subject
+    subject = Subject.query.get_or_404(subject_id)
+    db.session.delete(subject)
+    db.session.commit()
+    # If it's a normal POST (not AJAX), redirect back to list
+    if request.method == 'POST' and request.headers.get('X-Requested-With') != 'XMLHttpRequest':
+        return redirect(url_for('admin.subjects_list'))
+    return jsonify({'success': True})
 
 @admin_bp.route('/admin/subjects/add', methods=['GET', 'POST'])
 @admin_required
@@ -1141,7 +2035,36 @@ def student_add():
         age = request.form.get('age') or None
         address = request.form.get('address', '').strip()
         guardian_phone = request.form.get('guardian_phone', '').strip()
-        classroom_id = request.form.get('classroom_id') or None
+        classroom_id = request.form.get('classroom_id') or request.form.get('classroom') or None
+        # Default registration method is always 'in_person' for new students
+        registration_method = 'in_person'
+        # معالجة صورة الطالب (اختياري) - ضغط وتخزين في قاعدة البيانات
+        photo_blob = None
+        photo_mime = None
+        file = request.files.get('photo')
+        if file and getattr(file, 'filename', ''):
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع الصورة غير مدعوم. المسموح: PNG, JPG, JPEG, GIF, WEBP', 'danger')
+                return redirect(url_for('admin.student_add'))
+            try:
+                img = Image.open(file.stream)
+                img = img.convert('RGB')
+                max_size = (720, 720)
+                try:
+                    resample = Image.Resampling.LANCZOS
+                except Exception:
+                    resample = Image.LANCZOS
+                img.thumbnail(max_size, resample)
+                buf = io.BytesIO()
+                img.save(buf, format='WEBP', quality=85, method=6)
+                photo_blob = buf.getvalue()
+                photo_mime = 'image/webp'
+            except Exception:
+                flash('تعذّر معالجة الصورة. يرجى اختيار ملف صورة صالح', 'danger')
+                return redirect(url_for('admin.student_add'))
         
         if not name:
             flash('اسم الطالب مطلوب', 'danger')
@@ -1159,12 +2082,25 @@ def student_add():
             flash('الفصل المختار غير صحيح', 'danger')
             return redirect(url_for('admin.student_add'))
         
+        # تعيين رسوم الفصل للطالب (مضاعفة في 1000)
+        classroom = Classroom.query.get(classroom_id) if classroom_id else None
+        class_fee_multiplied = (classroom.fee * 1000) if classroom and classroom.fee else 0
+        
         student = Student(
             name=name,
             age=age,
             address=address,
             guardian_phone=guardian_phone,
-            classroom_id=classroom_id
+            classroom_id=classroom_id,
+            class_fee=class_fee_multiplied,  # حفظ الرسوم مضاعفة في 1000
+            remaining_fee=class_fee_multiplied,  # المبلغ المتبقي = الرسوم كاملة في البداية
+            fees_amount=0,  # لم يدفع شيء بعد
+            paid_percent=0,  # 0% مدفوع
+            fees_paid=False,  # لم يسدد بعد
+            photo=None,
+            photo_blob=photo_blob,
+            photo_mime=photo_mime,
+            registration_method=registration_method
         )
         
         db.session.add(student)
@@ -1179,9 +2115,12 @@ def student_add():
         return redirect(url_for('admin.students'))
     
     # GET request - show form
-    classrooms = Classroom.query.all()
-    return render_template('admin/student_add.html', classrooms=classrooms)
-
+    from app.models import Classroom
+    classes = Classroom.query.all()
+    print(f"DEBUG: Found {len(classes)} classrooms")
+    for c in classes[:3]:
+        print(f"DEBUG: Classroom {c.id}: {c.name}")
+    return render_template('admin/student_add.html', classes=classes)
 
 @admin_bp.route('/admin/maps')
 @admin_required
@@ -1268,6 +2207,16 @@ def class_detail(class_id):
     return render_template('admin/class_detail.html', class_=class_, student_names=student_names, subjects=subjects, teacher_names=teacher_names, teacher_details=teacher_details)
 
 
+@admin_bp.route('/admin/class/<int:class_id>/cards', endpoint='class_cards')
+@admin_required
+def class_cards(class_id):
+    from app.models import Classroom, Student
+    class_ = Classroom.query.get_or_404(class_id)
+    # استخدم العلاقة مباشرة ثم رتب بالأسم لتجنب أية مشاكل استعلام
+    students = sorted(list(class_.students or []), key=lambda s: (s.name or '').strip())
+    return render_template('admin/class_cards.html', class_=class_, students=students)
+
+
 @admin_bp.route('/admin/class/<int:class_id>/delete', methods=['GET', 'POST'])
 @admin_required
 def delete_class(class_id):
@@ -1345,6 +2294,7 @@ def students():
     q = request.args.get('q', '').strip()
     classroom = request.args.get('classroom', '').strip()
     fees_paid = request.args.get('fees_paid', '')
+    registration_method = request.args.get('registration_method', '').strip()
     query = Student.query
     if q:
         query = query.filter(Student.name.ilike(f'%{q}%'))
@@ -1360,10 +2310,19 @@ def students():
         query = query.filter_by(fees_paid=True)
     elif fees_paid == '0':
         query = query.filter_by(fees_paid=False)
+    if registration_method in {'in_person', 'online'}:
+        query = query.filter_by(registration_method=registration_method)
     students = query.order_by(Student.id.asc()).all()
     from app.models import Classroom
     classrooms = Classroom.query.all()
-    return render_template('admin/students.html', students=students, classrooms=classrooms)
+    
+    # Get unique registration methods from database
+    registration_methods = db.session.query(Student.registration_method).distinct().filter(
+        Student.registration_method.in_(['in_person', 'online'])
+    ).all()
+    registration_methods = [rm[0] for rm in registration_methods if rm[0]]
+    
+    return render_template('admin/students.html', students=students, classrooms=classrooms, registration_methods=registration_methods)
 
 @admin_bp.route('/admin/student/<int:student_id>')
 @admin_required
@@ -1376,6 +2335,34 @@ def student_detail(student_id):
     # النتائج الأكاديمية (فارغة مؤقتاً)
     results = []
     return render_template('admin/student_detail.html', student=student, results=results)
+
+@admin_bp.route('/admin/student/<int:student_id>/card', endpoint='student_card')
+@admin_required
+def student_card(student_id):
+    from app.models import Student
+    student = Student.query.get(student_id)
+    if not student:
+        flash('الطالب غير موجود', 'danger')
+        return redirect(url_for('admin.students'))
+    return render_template('admin/student_card.html', student=student)
+
+@admin_bp.route('/admin/student/<int:student_id>/photo')
+@admin_required
+def student_photo(student_id):
+    student = Student.query.get_or_404(student_id)
+    # إن وُجدت صورة مخزنة كبلوب نرسلها
+    if getattr(student, 'photo_blob', None):
+        bio = io.BytesIO(student.photo_blob)
+        bio.seek(0)
+        resp = send_file(bio, mimetype=student.photo_mime or 'image/webp')
+        # تلميح تخزين مؤقت للمتصفح
+        resp.headers['Cache-Control'] = 'public, max-age=86400'
+        return resp
+    # خلاف ذلك إن وُجد مسار ثابت قديم نعيد توجيهًا إليه
+    if getattr(student, 'photo', None):
+        return redirect(url_for('static', filename=student.photo))
+    # وإلا نعيد صورة افتراضية
+    return redirect(url_for('static', filename='placeholder-student.svg'))
 
 
 @admin_bp.route('/admin/student/<int:student_id>/delete', methods=['POST'])
@@ -1402,13 +2389,45 @@ def student_edit(student_id):
         student.guardian_phone = request.form.get('guardian_phone', '').strip()
         classroom_id = int(request.form.get('classroom'))
         student.classroom_id = classroom_id
+        reg_method = (request.form.get('registration_method') or student.registration_method or 'in_person').strip()
+        if reg_method not in {'in_person', 'online'}:
+            reg_method = 'in_person'
+        student.registration_method = reg_method
         student.academic_notes = request.form.get('academic_notes', '').strip()
         student.attendance_percent = request.form.get('attendance_percent') or None
         student.absence_percent = request.form.get('absence_percent') or None
-        # معالجة مبلغ الرسوم
+        # معالجة رفع صورة جديدة (اختياري) - ضغط وتخزين في قاعدة البيانات
+        file = request.files.get('photo')
+        if file and getattr(file, 'filename', ''):
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع الصورة غير مدعوم. المسموح: PNG, JPG, JPEG, GIF, WEBP', 'danger')
+                return redirect(url_for('admin.student_edit', student_id=student.id))
+            try:
+                img = Image.open(file.stream)
+                img = img.convert('RGB')
+                max_size = (720, 720)
+                try:
+                    resample = Image.Resampling.LANCZOS
+                except Exception:
+                    resample = Image.LANCZOS
+                img.thumbnail(max_size, resample)
+                buf = io.BytesIO()
+                img.save(buf, format='WEBP', quality=85, method=6)
+                student.photo_blob = buf.getvalue()
+                student.photo_mime = 'image/webp'
+                # لم نعد نستخدم المسار الثابت
+                student.photo = None
+            except Exception:
+                flash('تعذّر معالجة الصورة. يرجى اختيار ملف صورة صالح', 'danger')
+                return redirect(url_for('admin.student_edit', student_id=student.id))
+        # معالجة مبلغ الرسوم (مضاعفة في 1000)
         fees_amount_raw = request.form.get('fees_amount')
         try:
-            fees_amount = float(fees_amount_raw) if fees_amount_raw else 0
+            fees_amount_k = float(fees_amount_raw) if fees_amount_raw else 0
+            fees_amount = fees_amount_k * 1000  # مضاعفة في 1000
         except ValueError:
             fees_amount = 0
         student.fees_amount = fees_amount

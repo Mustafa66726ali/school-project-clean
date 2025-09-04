@@ -1,8 +1,12 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import current_app
 from app import db
 from app.models import Worker
 from flask_login import login_required, current_user
 from datetime import datetime
+from werkzeug.utils import secure_filename
+import os
+import time
 
 bp = Blueprint('workers', __name__, url_prefix='/workers')
 
@@ -43,6 +47,28 @@ def add():
             is_active=is_active
         )
         db.session.add(worker)
+        db.session.flush()
+
+        # معالجة رفع الصورة
+        file = request.files.get('photo')
+        if file and getattr(file, 'filename', '').strip():
+            filename = secure_filename(file.filename)
+            _, ext = os.path.splitext(filename)
+            allowed = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+            ext = ext.lower()
+            if ext not in allowed:
+                db.session.rollback()
+                flash('صيغة الصورة غير مسموحة. الصيغ المسموحة: JPG, PNG, GIF, WEBP', 'danger')
+                return render_template('workers/add_edit.html', worker=None)
+
+            upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'workers')
+            os.makedirs(upload_dir, exist_ok=True)
+            unique = f"w_{worker.id}_{int(time.time())}"
+            final_name = f"{unique}{ext}"
+            abs_path = os.path.join(upload_dir, final_name)
+            file.save(abs_path)
+            worker.photo_filename = os.path.join('uploads', 'workers', final_name).replace('\\', '/')
+
         db.session.commit()
         flash('تمت إضافة العامل بنجاح', 'success')
         return redirect(url_for('workers.index'))
@@ -66,6 +92,45 @@ def edit(id):
         hire_date = request.form.get('hire_date')
         worker.hire_date = datetime.strptime(hire_date, '%Y-%m-%d') if hire_date else None
         worker.is_active = request.form.get('is_active', '1') == '1'
+
+        # إزالة الصورة عند الطلب
+        if request.form.get('remove_photo'):
+            try:
+                if worker.photo_filename:
+                    old_abs = os.path.join(current_app.root_path, 'static', worker.photo_filename)
+                    if os.path.isfile(old_abs):
+                        os.remove(old_abs)
+                worker.photo_filename = None
+            except Exception:
+                pass
+
+        # استبدال/إضافة صورة جديدة
+        file = request.files.get('photo')
+        if file and getattr(file, 'filename', '').strip():
+            filename = secure_filename(file.filename)
+            _, ext = os.path.splitext(filename)
+            allowed = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+            ext = ext.lower()
+            if ext not in allowed:
+                db.session.rollback()
+                flash('صيغة الصورة غير مسموحة. الصيغ المسموحة: JPG, PNG, GIF, WEBP', 'danger')
+                return render_template('workers/add_edit.html', worker=worker)
+
+            try:
+                if worker.photo_filename:
+                    old_abs = os.path.join(current_app.root_path, 'static', worker.photo_filename)
+                    if os.path.isfile(old_abs):
+                        os.remove(old_abs)
+            except Exception:
+                pass
+
+            upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'workers')
+            os.makedirs(upload_dir, exist_ok=True)
+            unique = f"w_{worker.id}_{int(time.time())}"
+            final_name = f"{unique}{ext}"
+            abs_path = os.path.join(upload_dir, final_name)
+            file.save(abs_path)
+            worker.photo_filename = os.path.join('uploads', 'workers', final_name).replace('\\', '/')
         db.session.commit()
         flash('تم تحديث بيانات العامل بنجاح', 'success')
         return redirect(url_for('workers.index'))

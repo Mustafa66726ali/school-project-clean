@@ -1,4 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
+from flask import current_app
 from flask_login import login_required, current_user
 from app.models.teacher import Teacher
 from app.models.user import User
@@ -6,13 +7,101 @@ from app.models.salary_payment import SalaryPayment
 from app.models.teacher_bonus import TeacherBonus
 from app.models.teacher_advance import TeacherAdvance
 from app.models.employee_salary import EmployeeSalary
+from app.models.financial import FinancialSummary, Expense
 from app import db
+from werkzeug.utils import secure_filename
+import os
+import time
 from app.models.teacher_notification import TeacherNotification
 from app.models.admin_notification import AdminNotification
 from datetime import datetime, date
 from app.realtime import broadcaster
 
 teacher_bp = Blueprint('teacher', __name__, url_prefix='/teachers')
+
+
+@teacher_bp.route('/add_salary_confirmed/<int:teacher_id>', methods=['POST'])
+@login_required
+def add_salary_confirmed(teacher_id):
+    """إضافة مرتب للمدرس مع خصمه من الميزانية"""
+    try:
+        teacher = Teacher.query.get_or_404(teacher_id)
+        data = request.get_json()
+        # المبلغ المُرسل يكون بوحدة "ألف" (thousands).
+        # نحوله إلى جنيه أولاً ثم نخزنه مضروباً في 1000 داخل قاعدة البيانات.
+        salary_thousands = float(data.get('salary_amount', teacher.monthly_salary))  # بالألف
+        salary_pounds = salary_thousands * 1000.0  # بالجنيه
+        
+        # التحقق من الرصيد المتاح
+        available_balance = FinancialSummary.get_available_balance()
+        
+        # نقارن بالجنيه لأن المتاح محسوب بالجنيه
+        if available_balance < salary_pounds:
+            return jsonify({
+                'success': False,
+                'message': f'الرصيد المتاح ({available_balance:,.0f} ج.س) غير كافي لصرف المرتب ({salary_pounds:,.0f} ج.س)'
+            })
+        
+        # إضافة المرتب إلى محفظة المدرس (EmployeeSalary)
+        from app.models.employee_salary import EmployeeSalary
+        # نخزّن في قاعدة البيانات مضروباً في 1000 (precision)، بعد تحويل الألف إلى جنيه
+        salary_wallet = EmployeeSalary(
+            employee_name=teacher.full_name,
+            employee_type='teacher',
+            employee_id=teacher_id,
+            base_salary=salary_pounds * 1000.0,
+            advances_deducted=0,
+            net_salary=salary_pounds * 1000.0,
+            notes=f'مرتب شهري مضاف للمحفظة للمدرس {teacher.full_name}',
+            created_by=current_user.id,
+            payment_date=datetime.utcnow()
+        )
+
+        # لا نسجل كمصروف لأن بطاقة الرصيد المتاح تخصم المرتبات المضافة من خلال EmployeeSalary
+        db.session.add(salary_wallet)
+        db.session.commit()
+        
+        # حساب الرصيد الجديد للمدرس بعد السلفيات
+        teacher_available_after_advances = teacher.get_available_added_balance_after_advances()
+        # وحساب رصيد الميزانية العام الجديد
+        new_balance = FinancialSummary.get_available_balance()
+        
+        return jsonify({
+            'success': True,
+            'message': f'تم إضافة المرتب بنجاح وخصم {salary_pounds:,.0f} ج.س من الميزانية',
+            'salary_amount': salary_pounds,
+            'new_balance': float(new_balance),
+            'teacher_available_after_advances': float(teacher_available_after_advances),
+            'salary_wallet_id': salary_wallet.id
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': f'حدث خطأ أثناء إضافة المرتب: {str(e)}'
+        })
+
+# إنشاء Blueprint منفصل للـ API
+api_bp = Blueprint('api', __name__, url_prefix='/api')
+
+@api_bp.route('/budget/available', methods=['GET'])
+@login_required
+def api_get_available_budget():
+    """API للحصول على الرصيد المتاح في الميزانية"""
+    try:
+        # حساب الرصيد المتاح = إيرادات الطلاب - (المرتبات + الحوافز + المصروفات)
+        available_balance = FinancialSummary.get_available_balance()
+        
+        return jsonify({
+            'success': True,
+            'available_balance': float(available_balance)
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'خطأ في حساب الرصيد المتاح: {str(e)}'
+        })
 
 # مساعد: إيجاد مستخدم المدرّس المستهدف للإشعار
 def _find_teacher_user_id(teacher: Teacher) -> int | None:
@@ -125,6 +214,27 @@ def add():
             db.session.add(teacher)
             db.session.flush()  # للحصول على ID المدرس
 
+            # معالجة رفع الصورة إن وُجدت
+            file = request.files.get('photo')
+            if file and getattr(file, 'filename', '').strip():
+                filename = secure_filename(file.filename)
+                _, ext = os.path.splitext(filename)
+                allowed = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+                ext = ext.lower()
+                if ext not in allowed:
+                    db.session.rollback()
+                    flash('صيغة الصورة غير مسموحة. الصيغ المسموحة: JPG, PNG, GIF, WEBP', 'error')
+                    return render_template('teachers/add_edit.html', teacher=None, degrees=DEGREES, teaching_grades=TEACHING_GRADES, contract_types=CONTRACT_TYPES)
+
+                upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'teachers')
+                os.makedirs(upload_dir, exist_ok=True)
+                unique = f"t_{teacher.id}_{int(time.time())}"
+                final_name = f"{unique}{ext}"
+                abs_path = os.path.join(upload_dir, final_name)
+                file.save(abs_path)
+                # تخزين المسار النسبي داخل static/
+                teacher.photo_filename = os.path.join('uploads', 'teachers', final_name).replace('\\', '/')
+
             # إنشاء حساب مستخدم للمدرس
             username = f"teacher{teacher.teacher_number}"
             user_email = email if email else f"teacher{teacher.teacher_number}@school.edu"
@@ -153,7 +263,7 @@ def add():
 
             # Send notification about new teacher
             from app.services.notification_service import NotificationTriggers
-            NotificationTriggers.teacher_added(name, current_user.id)
+            NotificationTriggers.teacher_added(teacher.full_name, current_user.id)
 
             flash(f"تم إضافة المدرس بنجاح. بيانات الحساب - اسم المستخدم: {username}، البريد الإلكتروني: {user_email}، كلمة المرور: {default_password}", 'success')
             return redirect(url_for('teacher.index'))
@@ -218,6 +328,47 @@ def edit(id):
             teacher.hire_date = datetime.strptime(hire_date_str, '%Y-%m-%d').date() if hire_date_str else None
 
             teacher.is_active = True if request.form.get('is_active') else False
+
+            # إزالة الصورة إذا طلب المستخدم
+            if request.form.get('remove_photo'):
+                try:
+                    if teacher.photo_filename:
+                        old_abs = os.path.join(current_app.root_path, 'static', teacher.photo_filename)
+                        if os.path.isfile(old_abs):
+                            os.remove(old_abs)
+                    teacher.photo_filename = None
+                except Exception:
+                    # لا نمنع استمرار العملية بسبب خطأ حذف ملف
+                    pass
+
+            # استبدال/إضافة صورة جديدة إن وُجدت
+            file = request.files.get('photo')
+            if file and getattr(file, 'filename', '').strip():
+                filename = secure_filename(file.filename)
+                _, ext = os.path.splitext(filename)
+                allowed = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+                ext = ext.lower()
+                if ext not in allowed:
+                    db.session.rollback()
+                    flash('صيغة الصورة غير مسموحة. الصيغ المسموحة: JPG, PNG, GIF, WEBP', 'error')
+                    return render_template('teachers/add_edit.html', teacher=teacher, degrees=DEGREES, teaching_grades=TEACHING_GRADES, contract_types=CONTRACT_TYPES)
+
+                # حذف القديمة إن وُجدت
+                try:
+                    if teacher.photo_filename:
+                        old_abs = os.path.join(current_app.root_path, 'static', teacher.photo_filename)
+                        if os.path.isfile(old_abs):
+                            os.remove(old_abs)
+                except Exception:
+                    pass
+
+                upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'teachers')
+                os.makedirs(upload_dir, exist_ok=True)
+                unique = f"t_{teacher.id}_{int(time.time())}"
+                final_name = f"{unique}{ext}"
+                abs_path = os.path.join(upload_dir, final_name)
+                file.save(abs_path)
+                teacher.photo_filename = os.path.join('uploads', 'teachers', final_name).replace('\\', '/')
 
             # تحديث/إنشاء بيانات المستخدم المرتبط
             username_old = f"teacher{old_number}"
@@ -314,15 +465,17 @@ def view(id):
     try:
         total_added = float(teacher.get_total_added_salary() or 0.0)
         total_bonuses = float(teacher.get_total_bonuses() or 0.0)
+        total_paid = float(teacher.get_total_paid() or 0.0)
         remaining_advances = float(teacher.get_remaining_advances() or 0.0)
-        # المنطق المطلوب: الرصيد المتاح قبل السلف = (المرتبات المضافة + الحوافز)
-        available_balance = max(0.0, (total_added + total_bonuses))
-        # الرصيد المتاح بعد السلف = (المرتبات المضافة + الحوافز) - السلفيات غير المسددة
+        # الرصيد المتاح قبل السلف = (المرتبات المضافة + الحوافز) - المصروف فعليًا
+        available_balance = max(0.0, (total_added + total_bonuses) - total_paid)
+        # الرصيد المتاح بعد السلف = الرصيد قبل السلف - السلفيات غير المسددة
         available_after_advances = max(0.0, available_balance - remaining_advances)
     except Exception:
         # في حال أي خطأ غير متوقع، نضمن تمرير قيم صفرية آمنة للقالب
         total_added = 0.0
         total_bonuses = 0.0
+        total_paid = 0.0
         remaining_advances = 0.0
         available_balance = 0.0
         available_after_advances = 0.0
@@ -337,7 +490,7 @@ def view(id):
         total_bonuses=total_bonuses,
         remaining_advances=remaining_advances,
         total_added_salaries=total_added,
-        total_paid_expenses=0.0,
+        total_paid_expenses=total_paid,
     )
 
 @teacher_bp.route('/pay_salary/<int:id>', methods=['POST'])
@@ -447,19 +600,21 @@ def add_salary(id):
 
     try:
         data = request.get_json(force=True) or {}
-        amount = float(data.get('amount', 0) or 0)
+        # المبلغ بوحدة "ألف". نحوله للجنيه ثم نخزّنه مضروباً في 1000 داخل قاعدة البيانات.
+        amount_thousands = float(data.get('amount', 0) or 0)
+        amount_pounds = amount_thousands * 1000.0
         description = (data.get('description') or '').strip()
 
-        if amount <= 0:
+        if amount_thousands <= 0:
             return jsonify({'success': False, 'message': 'يجب أن يكون المبلغ أكبر من صفر'})
 
         salary = EmployeeSalary(
             employee_name=teacher.full_name,
             employee_type='teacher',
             employee_id=teacher.id,
-            base_salary=amount,
+            base_salary=amount_pounds * 1000.0,
             advances_deducted=0,
-            net_salary=amount,
+            net_salary=amount_pounds * 1000.0,
             notes=description,
             created_by=current_user.id,
             payment_date=datetime.utcnow()
@@ -475,7 +630,7 @@ def add_salary(id):
                 month_label = salary.payment_date.strftime('%Y-%m') if salary.payment_date else ''
                 notif = TeacherNotification(
                     recipient_user_id=uid,
-                    title=f"تم إضافة مرتب جديد بقيمة {amount:,.0f} ألف ج.س",
+                    title=f"تم إضافة مرتب جديد بقيمة {amount_thousands:,.0f} ألف ج.س",
                     body=(description or '') + (f" | شهر {month_label}" if month_label else ''),
                     url=url_for('teacher_portal.salaries')
                 )
@@ -492,7 +647,7 @@ def add_salary(id):
         try:
             admin_notif = AdminNotification(
                 recipient_user_id=current_user.id,
-                title=f"تم إنشاء سجل مرتب (يدوي) للمدرس {teacher.full_name} بقيمة {amount:,.0f} ألف ج.س",
+                title=f"تم إنشاء سجل مرتب (يدوي) للمدرس {teacher.full_name} بقيمة {amount_thousands:,.0f} ألف ج.س",
                 body=description or None,
                 url=url_for('teacher.view', id=teacher.id)
             )
@@ -694,6 +849,7 @@ def give_advance(id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'message': f'حدث خطأ: {str(e)}'})
+
 @teacher_bp.route('/repay_advance/<int:advance_id>', methods=['POST'])
 @login_required
 def repay_advance(advance_id):
@@ -782,3 +938,20 @@ def repay_advance(advance_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'message': f'حدث خطأ: {str(e)}'})
+
+@teacher_bp.route('/<int:id>/advances')
+@login_required
+def teacher_advances_list(id):
+    """قائمة سلفيات المدرس للمودال (admin-side)"""
+    if current_user.role != 'admin':
+        return jsonify({'success': False, 'message': 'غير مصرح لك بعرض السلفيات'}), 403
+    
+    teacher = Teacher.query.get_or_404(id)
+    
+    # جلب جميع السلفيات مرتبة بالأحدث أولاً
+    advances = TeacherAdvance.query.filter_by(teacher_id=teacher.id)\
+        .order_by(TeacherAdvance.created_at.desc()).all()
+    
+    return render_template('teachers/advances_modal.html', 
+                         teacher=teacher, 
+                         advances=advances)

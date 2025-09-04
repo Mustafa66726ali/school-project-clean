@@ -5,28 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}لوحة الإدارة{% endblock %}</title>
     <link href="https://fonts.googleapis.com/css?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS (loaded before Bootstrap JS, after fonts). Using CDN for quick integration -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // Tailwind lightweight config (font + container)
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { cairo: ['Cairo', 'Arial', 'sans-serif'] },
+            colors: {
+              primary: '#4e54c8'
+            }
+          }
+        }
+      }
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Cairo', Arial, sans-serif;
-            background: linear-gradient(135deg, #f0f2ff 0%, #e7eaff 100%);
-            margin: 0;
-            padding: 0;
-            color: #222;
-        }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 24px 16px;
-        }
-        header {
-            background: #4e54c8;
-            color: #fff;
-            padding: 18px 0 12px 0;
-            text-align: center;
-            letter-spacing: 1px;
-        }
+        body { font-family: 'Cairo', Arial, sans-serif; background: linear-gradient(135deg, #f0f2ff 0%, #e7eaff 100%); margin:0; padding:0; color:#222; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+        header { background:#4e54c8; color:#fff; padding: 18px 0 12px 0; text-align:center; letter-spacing:1px; }
         .messages {
             margin: 10px 0 20px 0;
             padding: 10px;
@@ -101,23 +100,26 @@
 </head>
 <body>
     {% if not (request.endpoint and request.endpoint.startswith('teacher_portal.')) %}
-    <header>
-        <h1>{% block header %}مدرستي الذكية - لوحة الإدارة{% endblock %}</h1>
+    <header class="py-4 md:py-6">
+        <h1 class="text-xl md:text-2xl font-bold">{% block header %}{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }} - لوحة الإدارة{% endblock %}</h1>
+        {% if school_settings and school_settings.slogan %}
+        <div class="text-sm opacity-80">{{ school_settings.slogan }}</div>
+        {% endif %}
     </header>
     {% endif %}
     
     {% if not (request.endpoint and request.endpoint.startswith('teacher_portal.')) %}
     <!-- شريط التنقل -->
     <nav class="navbar navbar-expand-lg navbar-light">
-        <div class="container">
+        <div class="container max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
             <a class="navbar-brand" href="{{ url_for('main.home') }}">
-                <i class="fas fa-school"></i> مدرستي الذكية
+                <i class="fas fa-school"></i> {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
+                <ul class="navbar-nav me-auto gap-1 md:gap-2">
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint == 'workers.index' %}active{% endif %}"
                            href="{{ url_for('workers.index') }}">
@@ -167,7 +169,7 @@
                         </a>
                     </li>
                 </ul>
-                <ul class="navbar-nav">
+                <ul class="navbar-nav gap-1 md:gap-2">
                     {% if current_user.is_authenticated and current_user.role == 'admin' %}
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.messages') %}active{% endif %} position-relative" href="{{ url_for('admin.messages_inbox') }}" title="الرسائل">
@@ -212,14 +214,35 @@
           {% endif %}
         {% endwith %}
         {% block content %}{% endblock %}
+        <script>
+          // Auto-wrap tables in a responsive scroll container on small screens
+          document.addEventListener('DOMContentLoaded', function(){
+            try{
+              const tables = document.querySelectorAll('table');
+              tables.forEach(tbl => {
+                // Skip if already wrapped or explicitly opted-out
+                if (tbl.closest('[data-table-wrap]') || tbl.classList.contains('no-auto-wrap')) return;
+                const wrap = document.createElement('div');
+                wrap.setAttribute('data-table-wrap','');
+                // Tailwind utilities for responsive overflow + slight negative margin on mobile
+                wrap.className = 'overflow-x-auto -mx-4 sm:mx-0';
+                // Keep Bootstrap table responsiveness if exists
+                if(!tbl.classList.contains('table')) tbl.classList.add('table');
+                // Move table into wrapper
+                tbl.parentNode.insertBefore(wrap, tbl);
+                wrap.appendChild(tbl);
+              });
+            }catch(e){ /* ignore */ }
+          });
+        </script>
     </div>
     <footer class="text-center py-3 mt-4">
-        <div class="container">
+        <div class="container max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="row">
-                <div class="col-md-6 text-md-start">
-                    <small>جميع الحقوق محفوظة &copy; {{ now.year }} مدرستي الذكية</small>
+                <div class="col-md-6 text-md-start text-center md:text-start">
+                    <small>جميع الحقوق محفوظة &copy; {{ now.year }} {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</small>
                 </div>
-                <div class="col-md-6 text-md-end">
+                <div class="col-md-6 text-md-end text-center md:text-end">
                     <small id="currentDateTime"></small>
                 </div>
             </div>

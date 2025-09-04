@@ -11,6 +11,19 @@
     <!-- FontAwesome CDN -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Cairo','Tajawal','ui-sans-serif','system-ui','Segoe UI','Tahoma','Geneva','Verdana']
+            }
+          }
+        }
+      }
+    </script>
     <style>
         :root{
             --bg-page:#f6f8fa;
@@ -153,23 +166,31 @@
 <!-- زر إظهار الشريط الجانبي على الشاشات الصغيرة -->
 <button id="sidebarOpenBtn" class="sidebar-open-btn d-lg-none"><i class="fas fa-bars"></i></button>
 
-<div class="container py-4" id="mainContent">
+<div class="container py-4 max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8" id="mainContent">
     <!-- الشريط العلوي: المحفظة -->
     <div class="wallet-bar mb-4">
     <div class="wallet-header-row">
-        <div class="wallet-title"><i class="fas fa-wallet" style="margin-left: 7px;"></i>المحفظة</div>
+        <div class="wallet-title text-xl sm:text-2xl md:text-3xl font-bold"><i class="fas fa-wallet" style="margin-left: 7px;"></i>المحفظة</div>
         <div class="wallet-balances d-flex gap-2 align-items-center">
             <div class="balance-card">
                 <div>الرصيد المتاح</div>
-                <div class="balance-green" id="available-balance">{{ "{:,.0f}".format(available_balance) }} ألف جنيه</div>
+                <div class="balance-green" id="available-balance">{{ "{:,.0f}".format(available_balance) }} جنيه</div>
             </div>
             <div class="balance-card">
                 <div>إجمالي المصروفات</div>
-                <div class="balance-red" id="consumed-balance">{{ "{:,.0f}".format(total_expenses) }} ألف جنيه</div>
+                <div class="balance-red" id="consumed-balance">{{ "{:,.0f}".format(total_expenses) }} جنيه</div>
             </div>
             <div class="balance-card">
                 <div>إجمالي الدخل (رسوم الطلاب)</div>
-                <div class="balance-green" id="total-income">{{ "{:,.0f}".format(total_income) }} ألف جنيه</div>
+                <div class="balance-green" id="total-income">{{ "{:,.0f}".format(total_income) }} جنيه</div>
+            </div>
+            <div class="balance-card">
+                <div>إجمالي المرتبات المضافة</div>
+                <div class="balance-gray" id="added-salaries">{{ "{:,.0f}".format(added_salaries * 1000.0) }} جنيه</div>
+            </div>
+            <div class="balance-card">
+                <div>إجمالي الحوافز</div>
+                <div class="balance-gray" id="total-bonuses">{{ "{:,.0f}".format(teacher_bonuses) }} جنيه</div>
             </div>
         </div>
     </div>
@@ -364,9 +385,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 const avail = document.getElementById('available-balance');
                 const consumed = document.getElementById('consumed-balance');
                 const income = document.getElementById('total-income');
-                if (avail) avail.textContent = `${fmt(data.available_balance)} ألف جنيه`;
-                if (consumed) consumed.textContent = `${fmt(data.total_expenses)} ألف جنيه`;
-                if (income) income.textContent = `${fmt(data.total_income)} ألف جنيه`;
+                const addedSalaries = document.getElementById('added-salaries');
+                const totalBonuses = document.getElementById('total-bonuses');
+                if (avail) avail.textContent = `${fmt(data.available_balance_pounds ?? (data.available_balance * 1000.0))} جنيه`;
+                if (consumed) consumed.textContent = `${fmt(data.total_expenses_pounds ?? (data.total_expenses * 1000.0))} جنيه`;
+                if (income) income.textContent = `${fmt(data.total_income_pounds ?? (data.total_income * 1000.0))} جنيه`;
+                if (addedSalaries) {
+                    // نعرض بالجنيه (مضاعف بالألف) حسب الطلب
+                    const fmt0 = (n) => new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.round(n));
+                    const pounds = (data.added_salaries_pounds != null)
+                        ? data.added_salaries_pounds
+                        : (((data.added_salaries ?? data.teacher_salaries) || 0.0) * 1000.0);
+                    // ضرب × 1000 إضافية للعرض كما طُلب (ليظهر 600000 بدلاً عن 600)
+                    addedSalaries.textContent = `${fmt0(pounds * 1000.0)} جنيه`;
+                }
+                if (totalBonuses) totalBonuses.textContent = `${fmt(data.teacher_bonuses_pounds ?? (data.teacher_bonuses * 1000.0))} جنيه`;
             }
         })
         .catch(console.error);

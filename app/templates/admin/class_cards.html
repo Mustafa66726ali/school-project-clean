@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بطاقات الفصل {{ class_.name }}</title>
+  <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #7f1d1d;
+      --accent: #b91c1c;
+      --accent2: #991b1b;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    html, body { font-family: 'Cairo', sans-serif; background:#fff; color:var(--text); margin:0; padding:0; }
+
+    .page { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; background:#f5f6fa; }
+    .id-card { width:86mm; height:54mm; background:#fff; border-radius:3mm; border:1px solid var(--border); box-shadow:0 6px 18px rgba(0,0,0,0.08); display:grid; grid-template-rows:20mm 1fr 8mm; overflow:hidden; position:relative; }
+
+    .card-header { background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; display:grid; grid-template-columns:16mm 1fr; align-items:start; gap:8px; padding:4px 8px; }
+    .header-logo { width:14mm; height:14mm; border-radius:50%; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; overflow:hidden; border:2px solid rgba(255,255,255,0.35); }
+    .header-logo img { width:100%; height:100%; object-fit:cover; }
+
+    .photo-stack { position:absolute; top:4mm; left:4mm; display:grid; grid-auto-rows:max-content; gap:3mm; align-content:start; justify-items:start; z-index:2; }
+    .photo { width:16mm; height:16mm; display:flex; align-items:center; justify-content:center; }
+    .photo img { width:16mm; height:16mm; object-fit:cover; display:block; }
+    .qr-box { width:16mm; text-align:center; }
+    .qr-img { width:16mm; height:16mm; display:block; }
+
+    .card-body { display:grid; grid-template-columns:30mm 1fr 26mm; gap:8px; padding:6px 8px; position:relative; }
+    .left-column { display:grid; gap:6px; }
+    .info-list { list-style:none; margin:0; padding:0; }
+    .info-item { display:flex; align-items:center; gap:6px; margin:1px 0; font-size:10.5px; }
+    .info-item .label { color:var(--muted); min-width:56px; }
+    .info-item .value { font-weight:700; color:var(--text); }
+
+    .footer { position:relative; display:flex; align-items:center; justify-content:space-between; font-size:9px; color:var(--muted); border-top:1px dashed #ecf0f1; padding:2px 8px 0 8px; background:#fff; }
+
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      @page { size: 86mm 54mm; margin: 0; }
+      .print-hint { display:none !important; }
+      /* Keep subtle background so white rounded corners are visible */
+      html, body { background:#f5f6fa; }
+      .page { background:#f5f6fa; padding:0; display:block !important; min-height:auto !important; height:auto !important; page-break-after:always; break-after:page; }
+      .page:last-of-type { page-break-after:auto; break-after:auto; }
+      .id-card { box-shadow:none; margin:0 auto; }
+    }
+
+    .print-hint { position:fixed; inset-inline-start:12px; inset-block-end:12px; background:#fff; border:1px solid #eee; border-radius:8px; padding:8px 10px; box-shadow:0 6px 18px rgba(0,0,0,0.08); font-size:12px; }
+  </style>
+</head>
+<body>
+  {% if students and students|length > 0 %}
+  {% for student in students %}
+  <!-- Front Face -->
+  <div class="page">
+    <div class="id-card">
+      <div class="card-header">
+        <div class="header-logo">
+          <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="شعار المدرسة">
+        </div>
+        <div>
+          <div class="school-title" style="font-weight:800; font-size:13px; line-height:1.2;">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</div>
+          <div class="school-sub" style="font-size:9px; opacity:.95;">{{ (school_settings.slogan if school_settings and school_settings.slogan else 'بطاقة الطالب') }}</div>
+        </div>
+      </div>
+      <div class="photo-stack">
+        <div class="photo"><img src="{{ url_for('admin.student_photo', student_id=student.id) }}" alt="صورة الطالب"></div>
+        <div class="qr-box">
+          <img class="qr-img" src="{{ url_for('admin.student_qr', student_id=student.id) }}" alt="QR">
+          <div style="font-size:8px; margin-top:2px; color:#6b7280;">{{ '%05d' % student.id }}</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="left-column">
+          <ul class="info-list" style="font-size:10px; line-height:1.25; margin:0; padding:0; display:grid; row-gap:2mm;">
+            <li class="info-item"><span class="label">الاسم:</span><span class="value">{{ student.name }}</span></li>
+            <li class="info-item"><span class="label">الفصل:</span><span class="value">{{ student.classroom.name if student.classroom else 'غير محدد' }}</span></li>
+            <li class="info-item"><span class="label">هاتف ولي الأمر:</span><span class="value">{{ student.guardian_phone or '-' }}</span></li>
+            <li class="info-item"><span class="label">تاريخ الإصدار:</span><span class="value issue-date"></span></li>
+            <li class="info-item"><span class="label">الصلاحية:</span><span class="value">سنة واحدة</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer" style="height:8mm; padding:0 6px; font-size:8px; display:flex; align-items:center;">
+        {% set ns = namespace(first=True) %}
+        <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">
+          {% if school_settings and school_settings.admin_phone %}
+            <span>الإدارة: {{ school_settings.admin_phone }}</span>
+            {% set ns.first = False %}
+          {% endif %}
+          {% if school_settings and school_settings.admin_email %}
+            {% if not ns.first %}<span> | </span>{% endif %}
+            <span>البريد: {{ school_settings.admin_email }}</span>
+            {% set ns.first = False %}
+          {% endif %}
+          {% if school_settings and school_settings.principal_signature_path %}
+            {% if not ns.first %}<span> | </span>{% endif %}
+            <span style="display:inline-flex; align-items:center; gap:4px;">
+              <span>التوقيع:</span>
+              <img src="{{ school_settings.principal_signature_path }}" alt="توقيع المدير" style="height:6mm; max-height:6mm; width:auto; display:inline-block; vertical-align:middle;" />
+            </span>
+            {% set ns.first = False %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back Face -->
+  <div class="page">
+    <div class="id-card" style="grid-template-rows: 1fr 8mm;">
+      <div class="card-body" style="grid-template-columns: 1fr; padding: 6px;">
+        <div class="left-column" style="gap:6px;">
+          <div style="background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:8px; padding:4px 8px; font-weight:700; font-size:10px; text-align:center;">اللوائح</div>
+          <ul class="info-list rules-list" style="margin:0; padding:0 6px; display:grid; row-gap:4px; font-size:10px;">
+            <li class="info-item" style="margin:0; display:grid; grid-template-columns:auto 1fr; column-gap:6px; align-items:start;">
+              <span style="display:inline-block; width:5px; height:5px; border-radius:50%; background:#b91c1c; margin-top:4px;"></span>
+              <span>يجب إبراز البطاقة عند الطلب</span>
+            </li>
+            <li class="info-item" style="margin:0; display:grid; grid-template-columns:auto 1fr; column-gap:6px; align-items:start;">
+              <span style="display:inline-block; width:5px; height:5px; border-radius:50%; background:#b91c1c; margin-top:4px;"></span>
+              <span>يجب إحضار البطاقة إلى المدرسة</span>
+            </li>
+            <li class="info-item" style="margin:0; display:grid; grid-template-columns:auto 1fr; column-gap:6px; align-items:start;">
+              <span style="display:inline-block; width:5px; height:5px; border-radius:50%; background:#b91c1c; margin-top:4px;"></span>
+              <span>يجب إبلاغ إدارة المدرسة عن فقدان البطاقة</span>
+            </li>
+            <li class="info-item" style="margin:0; display:grid; grid-template-columns:auto 1fr; column-gap:6px; align-items:start;">
+              <span style="display:inline-block; width:5px; height:5px; border-radius:50%; background:#b91c1c; margin-top:4px;"></span>
+              <span>يجب تسليم البطاقة لأقرب فرع للمدرسة أو مركز شرطة</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer" style="height:8mm; padding:0 6px; font-size:8px; display:flex; align-items:center;">
+        {% set ns2 = namespace(first=True) %}
+        <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">
+          {% if school_settings and school_settings.admin_phone %}
+            <span>الإدارة: {{ school_settings.admin_phone }}</span>
+            {% set ns2.first = False %}
+          {% endif %}
+          {% if school_settings and school_settings.admin_email %}
+            {% if not ns2.first %}<span> | </span>{% endif %}
+            <span>البريد: {{ school_settings.admin_email }}</span>
+            {% set ns2.first = False %}
+          {% endif %}
+          {% if school_settings and school_settings.principal_signature_path %}
+            {% if not ns2.first %}<span> | </span>{% endif %}
+            <span style="display:inline-flex; align-items:center; gap:4px;">
+              <span>التوقيع:</span>
+              <img src="{{ school_settings.principal_signature_path }}" alt="توقيع المدير" style="height:6mm; max-height:6mm; width:auto; display:inline-block; vertical-align:middle;" />
+            </span>
+            {% set ns2.first = False %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div style="padding:40px; text-align:center; color:#64748b;">
+    <i class="fas fa-user-graduate" style="font-size:48px; color:#cbd5e0; margin-bottom:12px;"></i>
+    <div style="font-size:18px;">لا يوجد طلاب في هذا الفصل لعرض بطاقاتهم</div>
+  </div>
+  {% endif %}
+
+  <div class="print-hint"><i class="fas fa-print"></i> جاري فتح نافذة الطباعة...</div>
+
+  <script>
+    // Fill issue date labels
+    (function(){
+      try {
+        var d = new Date();
+        var yyyy = d.getFullYear();
+        var mm = String(d.getMonth()+1).padStart(2,'0');
+        var dd = String(d.getDate()).padStart(2,'0');
+        var dateOnly = yyyy + '/' + mm + '/' + dd;
+        document.querySelectorAll('.issue-date').forEach(function(el){ el.textContent = dateOnly; });
+      } catch(e) {}
+    })();
+  </script>
+  <script>
+    // Set a friendly PDF filename and auto-print
+    window.addEventListener('load', function() {
+      // لا نطبع تلقائياً إذا لم يوجد طلاب
+      var hasStudents = parseInt('{{ students|length if students is not none else 0 }}', 10) > 0;
+      if (!hasStudents) return;
+      setTimeout(function(){
+        try {
+          var prevTitle = document.title;
+          var className = '{{ class_.name|e }}';
+          try { className = className.replace(/[\\/:*?"<>|]/g, ' ').trim(); } catch(e) {}
+          var newTitle = 'بطاقات الفصل ' + (className || '');
+          document.title = newTitle.trim();
+          var restore = function(){ document.title = prevTitle; window.removeEventListener('afterprint', restore); };
+          window.addEventListener('afterprint', restore);
+          window.print();
+          setTimeout(function(){ document.title = prevTitle; }, 2000);
+        } catch (e) {}
+      }, 300);
+    });
+  </script>
+</body>
+</html>

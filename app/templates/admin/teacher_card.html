@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بطاقة المدرس | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+  <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      /* Elegant blue + gold palette for teacher card */
+      --primary: #0f172a;   /* slate-900 */
+      --accent: #1e3a8a;    /* blue-800 */
+      --accent2: #1d4ed8;   /* blue-700 */
+      --gold: #f59e0b;      /* amber-500 */
+      --text: #111827;      /* gray-900 */
+      --muted: #6b7280;     /* gray-500 */
+      --border: #e5e7eb;    /* gray-200 */
+    }
+    * { box-sizing: border-box; }
+    html, body { font-family: 'Cairo', sans-serif; background: #fff; color: var(--text); margin: 0; padding: 0; }
+
+    .page { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; background: #f5f6fa; }
+
+    .id-card {
+      width: 86mm; height: 54mm; background: #fff; border-radius: 3mm; border: 1px solid var(--border);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08); display: grid; grid-template-rows: 20mm 1fr 8mm; overflow: hidden; position: relative;
+    }
+    .card-header {
+      background: linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; display:grid; grid-template-columns: 16mm 1fr; align-items:start; gap:8px; padding:4px 8px;
+    }
+    .header-logo { width: 14mm; height: 14mm; border-radius: 50%; background: rgba(255,255,255,0.18); display:flex; align-items:center; justify-content:center; overflow:hidden; border:2px solid rgba(255,255,255,0.35); }
+    .header-logo img { width:100%; height:100%; object-fit:cover; }
+    .school-title { font-weight:800; font-size:13px; line-height:1.2; }
+    .school-sub { font-size:9px; opacity:0.95; display:flex; align-items:center; gap:6px; }
+    .stars { color: var(--gold); display:inline-flex; gap:3px; margin-inline-start:6px; }
+
+    .card-body { display:grid; grid-template-columns:30mm 1fr 26mm; gap:8px; padding:6px 8px; position:relative; }
+
+    .photo-stack { position:absolute; top:4mm; left:4mm; display:grid; grid-auto-rows:max-content; gap:3mm; align-content:start; justify-items:start; z-index:2; }
+    .photo { width:16mm; height:16mm; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:2mm; border:2px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.25); }
+    .photo img { width:100%; height:100%; object-fit:cover; display:block; }
+    .qr-box { width:16mm; text-align:center; }
+    .qr-img { width:16mm; height:16mm; display:block; margin:0; }
+
+    .left-column { display:grid; gap:6px; }
+    .info-list { list-style:none; margin:0; padding:0; display:grid; row-gap:1.5mm; }
+    .info-item { display:flex; align-items:baseline; column-gap:1.2mm; white-space:nowrap; font-size:9px; }
+    .info-item .label { color: var(--muted); min-width: 56px; font-size: 9px; }
+    .info-item .value { font-weight:700; color: var(--text); font-size: 9px; }
+
+    .right-ribbon { position:absolute; top:6px; bottom:6px; left:8px; width:2mm; border-radius:2px; background: linear-gradient(180deg, #fde68a, #f59e0b); }
+
+    .footer { position: relative; display:flex; align-items:center; justify-content:space-between; font-size:9px; color:var(--muted); border-top:1px dashed #ecf0f1; padding:2px 8px 0 8px; background:#fff; }
+
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      @page { size: 86mm 54mm; margin: 0; }
+      .print-hint { display: none !important; }
+      html, body { background: #f5f6fa; }
+      .page { background:#f5f6fa; padding:0; display:block !important; min-height:auto !important; height:auto !important; page-break-after: always; break-after: page; }
+      .page:last-of-type { page-break-after: auto; break-after: auto; }
+      .id-card { box-shadow:none; margin:0 auto; }
+    }
+
+    .print-hint { position: fixed; inset-inline-start: 12px; inset-block-end: 12px; background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.08); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <!-- Front Face -->
+  <div class="page">
+    <div class="id-card">
+      <div class="card-header">
+        <div class="header-logo">
+          <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="شعار المدرسة">
+        </div>
+        <div>
+          <div class="school-title">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</div>
+          <div class="school-sub">
+            {{ (school_settings.slogan if school_settings and school_settings.slogan else 'التميز في التعليم') }}
+            <span class="stars" aria-hidden="true"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span>
+          </div>
+          <div style="font-size: 10px; color: rgba(255,255,255,0.9); margin-top: 2px;">بطاقة مدرس</div>
+        </div>
+      </div>
+
+      <div class="photo-stack">
+        <div class="photo">
+          <img src="{{ url_for('admin.teacher_photo', teacher_id=teacher.id) }}" alt="صورة المدرس">
+        </div>
+        <div class="qr-box">
+          <img class="qr-img" src="{{ url_for('admin.teacher_qr', teacher_id=teacher.id) }}" alt="QR للتحقق من هوية المدرس" />
+          <div style="font-size:8px; margin-top:2px; color:#6b7280;">{{ '%05d' % teacher.id }}</div>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="left-column">
+          <ul class="info-list">
+            <li class="info-item"><span class="label">الاسم:</span><span class="value">{{ teacher.full_name }}</span></li>
+            <!-- DEBUG: Phone value = "{{ teacher.phone }}" -->
+            <li class="info-item"><span class="label">الهاتف:</span><span class="value">{{ teacher.phone or 'غير محدد' }}</span></li>
+            <li class="info-item"><span class="label">الدرجة العلمية:</span><span class="value">{{ teacher.academic_degree or '-' }}</span></li>
+            <li class="info-item"><span class="label">درجة التدريس:</span><span class="value">{{ teacher.teaching_grade or '-' }}</span></li>
+            <li class="info-item"><span class="label">تاريخ التعيين:</span><span class="value">{{ teacher.hire_date.strftime('%Y/%m/%d') if teacher.hire_date else '-' }}</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer">
+        <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">
+          {% if school_settings and school_settings.admin_phone %}
+            <span>الإدارة: {{ school_settings.admin_phone }}</span>
+          {% endif %}
+          {% if school_settings and school_settings.admin_email %}
+            <span> | البريد: {{ school_settings.admin_email }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back Face (same structure as student back, blue theme) -->
+  <div class="page">
+    <div class="id-card" style="grid-template-rows: 1fr 8mm;">
+      {% include 'admin/_teacher_card_back_partial.html' %}
+    </div>
+  </div>
+
+  <div class="print-hint"><i class="fas fa-print"></i> جاري فتح نافذة الطباعة...</div>
+
+  <script>
+    // تعبئة تاريخ الإصدار إن استعمل داخل الجزئيات
+    (function(){
+      try {
+        var d = new Date();
+        var yyyy = d.getFullYear();
+        var mm = String(d.getMonth()+1).padStart(2,'0');
+        var dd = String(d.getDate()).padStart(2,'0');
+        var dateOnly = yyyy + '/' + mm + '/' + dd;
+        document.querySelectorAll('.issue-date').forEach(function(el){ el.textContent = dateOnly; });
+      } catch(e) {}
+    })();
+  </script>
+  <script>
+    // Trigger print after images load
+    window.addEventListener('load', function() {
+      setTimeout(function(){
+        try { window.print(); } catch (e) {}
+      }, 300);
+    });
+  </script>
+</body>
+</html>

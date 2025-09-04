@@ -1,0 +1,49 @@
+<div class="id-card">
+  <div class="card-header">
+    <div class="header-logo">
+      <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="شعار المدرسة">
+    </div>
+    <div>
+      <div class="school-title" style="font-size: 14px">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</div>
+      <div class="school-sub" style="font-size: 12px">
+        {{ (school_settings.slogan if school_settings and school_settings.slogan else 'التميز في التعليم') }}
+        <span class="stars" aria-hidden="true"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span>
+      </div>
+      <div style="font-size: 10px; color: rgba(255,255,255,0.9); margin-top: 2px;">بطاقة مدرس</div>
+    </div>
+  </div>
+
+  <div class="photo-stack">
+    <div class="photo">
+      <img src="{{ url_for('admin.teacher_photo', teacher_id=teacher.id) }}" alt="صورة المدرس">
+    </div>
+    <div class="qr-box">
+      <img class="qr-img" src="{{ url_for('admin.teacher_qr', teacher_id=teacher.id) }}" alt="QR للتحقق من هوية المدرس" />
+      <div style="font-size:8px; margin-top:2px; color:#6b7280;">{{ '%05d' % teacher.id }}</div>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div class="left-column">
+      <ul class="info-list">
+        <li class="info-item"><span class="label">الاسم:</span><span class="value">{{ teacher.full_name }}</span></li>
+        <!-- DEBUG: Phone value = "{{ teacher.phone }}" -->
+        <li class="info-item"><span class="label">الهاتف:</span><span class="value">{{ teacher.phone or 'غير محدد' }}</span></li>
+        <li class="info-item"><span class="label">الدرجة العلمية:</span><span class="value">{{ teacher.academic_degree or '-' }}</span></li>
+        <li class="info-item"><span class="label">درجة التدريس:</span><span class="value">{{ teacher.teaching_grade or '-' }}</span></li>
+        <li class="info-item"><span class="label">تاريخ التعيين:</span><span class="value">{{ teacher.hire_date.strftime('%Y/%m/%d') if teacher.hire_date else '-' }}</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%; font-size: 12px">
+      {% if school_settings and school_settings.admin_phone %}
+        <span>الإدارة: {{ school_settings.admin_phone }}</span>
+      {% endif %}
+      {% if school_settings and school_settings.admin_email %}
+        <span> | البريد: {{ school_settings.admin_email }}</span>
+      {% endif %}
+    </div>
+  </div>
+</div>

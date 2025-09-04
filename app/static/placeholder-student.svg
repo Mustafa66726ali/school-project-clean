@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-label="Student placeholder">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#667eea"/>
+      <stop offset="100%" stop-color="#764ba2"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#g)"/>
+  <g fill="#ffffff" opacity="0.92">
+    <circle cx="64" cy="44" r="22"/>
+    <path d="M16 116c0-22.091 19.431-40 48-40s48 17.909 48 40v4H16v-4z"/>
+  </g>
+</svg>

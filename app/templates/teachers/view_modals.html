@@ -12,11 +12,31 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label for="salaryAmount" class="form-label">المبلغ (ألف ج.س)</label>
-                        <input type="number" class="form-control" id="salaryAmount" step="0.01" required>
+                        <input type="number" class="form-control" id="salaryAmount" step="0.01" min="0.01" required>
+                        <div class="form-text mt-1">
+                            الحد الأقصى: <span id="teacherAvailableInline">—</span> ألف ج.س
+                        </div>
                     </div>
                     <div class="mb-3">
                         <label for="salaryDescription" class="form-label">الوصف</label>
                         <textarea class="form-control" id="salaryDescription" rows="3" placeholder="مرتب شهر..."></textarea>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-12">
+                            <div class="card border-info">
+                                <div class="card-body py-2">
+                                    <h6 class="card-title text-info mb-1">
+                                        <i class="fas fa-wallet me-2"></i>
+                                        الرصيد المتاح للمدرس (بعد السلفيات)
+                                    </h6>
+                                    <div class="fw-bold" id="teacherAvailableDisplay">— ألف ج.س</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="teacherPayWarning" class="alert alert-warning d-none">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        لا يمكن صرف مبلغ أكبر من الرصيد المتاح للمدرس.
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -28,30 +48,69 @@
     </div>
 </div>
 
-<!-- إضافة مرتب Modal -->
+<!-- تأكيد إضافة مرتب Modal -->
 <div class="modal fade" id="addSalaryModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">إضافة مرتب للمدرس: {{ teacher.full_name }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-money-bill-wave me-2"></i>
+                    تأكيد إضافة مرتب للمدرس: {{ teacher.full_name }}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form id="addSalaryForm">
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="addSalaryAmount" class="form-label">المبلغ (ألف ج.س)</label>
-                        <input type="number" class="form-control" id="addSalaryAmount" step="0.01" required>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    سيتم إضافة مرتب شهري للمدرس وخصم المبلغ من ميزانية المدرسة
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h6 class="card-title text-muted">اسم المدرس</h6>
+                                <h5 class="text-primary">{{ teacher.full_name }}</h5>
+                            </div>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label for="addSalaryDescription" class="form-label">الوصف</label>
-                        <textarea class="form-control" id="addSalaryDescription" rows="3" placeholder="إضافة مرتب..."></textarea>
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h6 class="card-title text-muted">المرتب الشهري</h6>
+                                <h5 class="text-success">{{ "{:,.0f}".format(teacher.monthly_salary) }} ج.س</h5>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="btn btn-primary">إضافة المرتب</button>
+
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <div class="card border-warning">
+                            <div class="card-body">
+                                <h6 class="card-title text-warning">
+                                    <i class="fas fa-wallet me-2"></i>
+                                    الرصيد المتاح في الميزانية
+                                </h6>
+                                <h4 id="availableBalance" class="text-dark">جاري التحميل...</h4>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </form>
+
+                <div id="budgetWarning" class="alert alert-danger d-none">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>تحذير:</strong> الرصيد المتاح غير كافي لصرف هذا المرتب!
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>إلغاء
+                </button>
+                <button type="button" id="confirmSalaryBtn" class="btn btn-success" onclick="confirmAddSalary(event)">
+                    <i class="fas fa-check me-2"></i>تأكيد إضافة المرتب
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -128,29 +187,55 @@
 <div class="modal fade" id="advanceModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">سلفية للمدرس: {{ teacher.full_name }}</h5>
+            <div class="modal-header bg-warning bg-gradient">
+                <h5 class="modal-title">
+                    <i class="fas fa-hand-holding-usd me-2"></i>
+                    سلفية للمدرس: {{ teacher.full_name }}
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="advanceForm">
                 <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-12">
+                            <div class="d-flex flex-wrap gap-2">
+                                <div class="badge bg-light text-dark p-2">
+                                    <i class="fas fa-list-ul me-1 text-warning"></i>
+                                    السلفيات غير المسددة: 
+                                    <b id="inlineRemainingAdvances">{{ '{:,.0f}'.format(remaining_advances|default(0, true)) }}</b>
+                                </div>
+                                <div class="badge bg-light text-dark p-2">
+                                    <i class="fas fa-wallet me-1 text-success"></i>
+                                    المتاح بعد السلفيات: 
+                                    <b id="inlineAvailableAfterAdvances">{{ '{:,.0f}'.format(available_after_advances|default(0, true)) }}</b>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="mb-3">
                         <label for="advanceAmount" class="form-label">مبلغ السلفية (ألف ج.س)</label>
-                        <input type="number" class="form-control" id="advanceAmount" step="0.01" required>
+                        <input type="number" class="form-control" id="advanceAmount" step="0.01" min="0.01" placeholder="مثال: 5" required>
+                        <div class="form-text">أدخل المبلغ بوحدة الألف ج.س (مثال: 5 = خمسة آلاف ج.س)</div>
+                        <div class="invalid-feedback">الرجاء إدخال مبلغ صحيح أكبر من صفر</div>
                     </div>
                     <div class="mb-3">
                         <label for="advanceDescription" class="form-label">سبب السلفية</label>
                         <textarea class="form-control" id="advanceDescription" rows="3" placeholder="سبب طلب السلفية..." required></textarea>
+                        <div class="invalid-feedback">الرجاء إدخال سبب السلفية</div>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="btn btn-warning">إعطاء السلفية</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fas fa-check me-1"></i>
+                        إعطاء السلفية
+                    </button>
                 </div>
             </form>
         </div>
     </div>
-</div>
+    </div>
 
 <!-- عرض السلفيات Modal -->
 <div class="modal fade" id="viewAdvancesModal" tabindex="-1">
@@ -179,6 +264,37 @@ function getTeacherId() {
     return el ? el.value : '';
 }
 
+// دالة عرض التنبيهات
+function showAlert(message, type = 'info') {
+    const alertClass = type === 'success' ? 'alert-success' : 
+                      type === 'error' ? 'alert-danger' : 
+                      type === 'warning' ? 'alert-warning' : 'alert-info';
+    
+    const alertHtml = `
+        <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+            <i class="fas ${type === 'success' ? 'fa-check-circle' : 
+                           type === 'error' ? 'fa-exclamation-triangle' : 
+                           type === 'warning' ? 'fa-exclamation-circle' : 'fa-info-circle'} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    // إضافة التنبيه في أعلى الصفحة
+    const container = document.querySelector('.container') || document.body;
+    const alertDiv = document.createElement('div');
+    alertDiv.innerHTML = alertHtml;
+    container.insertBefore(alertDiv.firstElementChild, container.firstChild);
+    
+    // إزالة التنبيه تلقائياً بعد 5 ثوان
+    setTimeout(() => {
+        const alert = container.querySelector('.alert');
+        if (alert) {
+            alert.remove();
+        }
+    }, 5000);
+}
+
 // تنسيق الأرقام مثل القالب الخلفي (بدون كسور) مع اللاحقة "ألف ج.س"
 function formatAmount(amount) {
     try {
@@ -189,37 +305,140 @@ function formatAmount(amount) {
     }
 }
 
+// تهيئة رصيد المدرس وحد أقصى للصرف داخل مودال صرف المرتب
+document.getElementById('salaryPaymentModal')?.addEventListener('show.bs.modal', function() {
+    try {
+        // القيمة محسوبة بالخلفية كوحدة "ألف"
+        const availableThousands = parseFloat('{{ available_after_advances }}') || 0;
+        const availableText = formatAmount(availableThousands);
+        const displayEl = document.getElementById('teacherAvailableDisplay');
+        const inlineEl = document.getElementById('teacherAvailableInline');
+        const amountEl = document.getElementById('salaryAmount');
+        const warnEl = document.getElementById('teacherPayWarning');
+        const submitBtn = document.querySelector('#salaryPaymentForm button[type="submit"]');
+        if (displayEl) displayEl.textContent = `${availableText} ألف ج.س`;
+        if (inlineEl) inlineEl.textContent = availableText;
+        if (amountEl) {
+            // ضبط الحد الأقصى للحقل
+            amountEl.max = String(availableThousands > 0 ? availableThousands : 0);
+            // تنظيف والتحقق الفوري
+            amountEl.value = '';
+            const validate = () => {
+                const v = parseFloat(amountEl.value || '0') || 0;
+                const invalid = (v <= 0) || (v > availableThousands);
+                amountEl.classList.toggle('is-invalid', invalid);
+                if (warnEl) warnEl.classList.toggle('d-none', !((v > availableThousands)));
+                if (submitBtn) submitBtn.disabled = invalid;
+            };
+            // تحقق أولي ثم تحقق حيّ أثناء الكتابة
+            validate();
+            amountEl.addEventListener('input', validate);
+        }
+    } catch (_) {}
+});
+
+// تهيئة مودال السلفية: تصفير الحقول والتركيز على خانة المبلغ وإزالة أي أخطاء سابقة
+document.getElementById('advanceModal')?.addEventListener('show.bs.modal', function() {
+    try {
+        const form = document.getElementById('advanceForm');
+        const amountEl = document.getElementById('advanceAmount');
+        const descEl = document.getElementById('advanceDescription');
+        if (form) form.reset();
+        if (amountEl) {
+            amountEl.classList.remove('is-invalid');
+            // تأكد من وجود حد أدنى
+            if (!amountEl.min) amountEl.min = '0.01';
+            setTimeout(() => amountEl.focus(), 100);
+        }
+        if (descEl) descEl.classList.remove('is-invalid');
+    } catch (_) {}
+});
+
+// إزالة إبراز الخطأ عند تعديل المستخدم للحقلين
+(() => {
+    const amountEl = document.getElementById('advanceAmount');
+    const descEl = document.getElementById('advanceDescription');
+    if (amountEl) amountEl.addEventListener('input', () => amountEl.classList.remove('is-invalid'));
+    if (descEl) descEl.addEventListener('input', () => descEl.classList.remove('is-invalid'));
+})();
+
 // صرف مرتب
 document.getElementById('salaryPaymentForm').addEventListener('submit', function(e) {
     e.preventDefault();
     const amount = document.getElementById('salaryAmount').value;
     const description = document.getElementById('salaryDescription').value;
+    const availableThousands = parseFloat('{{ available_after_advances }}') || 0;
+    const warnEl = document.getElementById('teacherPayWarning');
+
+    // تحقق على الواجهة قبل الإرسال
+    const amountNum = parseFloat(amount || '0') || 0;
+    if (amountNum <= 0) {
+        showAlert('يجب إدخال مبلغ أكبر من صفر', 'warning');
+        return;
+    }
+    if (amountNum > availableThousands) {
+        if (warnEl) warnEl.classList.remove('d-none');
+        showAlert(`المبلغ أكبر من الرصيد المتاح (${formatAmount(availableThousands)} ألف ج.س)`, 'warning');
+        return;
+    }
     
+    console.debug('[Salary] POST /teachers/pay_salary start');
     fetch(`/teachers/pay_salary/${getTeacherId()}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
             amount: parseFloat(amount),
             notes: description
         })
     })
     .then(async response => {
+        console.debug('[Salary] Response status:', response.status);
         const data = await response.json().catch(() => ({}));
         return { ok: response.ok, data };
     })
     .then(({ ok, data }) => {
         if (ok && data.success) {
-            alert('تم صرف المرتب بنجاح');
-            location.reload();
+            // تحديث الرصيد المتاح فورياً دون إعادة تحميل الصفحة
+            const nb = typeof data.new_balance !== 'undefined' ? Number(data.new_balance) : null;
+            if (nb !== null && !Number.isNaN(nb)) {
+                const nbText = formatAmount(nb);
+                const disp = document.getElementById('teacherAvailableDisplay');
+                const inline = document.getElementById('teacherAvailableInline');
+                if (disp) disp.textContent = `${nbText} ألف ج.س`;
+                if (inline) inline.textContent = nbText;
+                const currentBalanceEl = document.getElementById('currentBalance');
+                if (currentBalanceEl) currentBalanceEl.textContent = `${nbText} ألف ج.س`;
+                const detailsEl = document.getElementById('availableBalanceDetails');
+                if (detailsEl) detailsEl.textContent = `${nbText} ألف ج.س`;
+                const miniAvail = document.getElementById('miniAvailable');
+                if (miniAvail) miniAvail.textContent = nbText;
+                // ضبط الحد الأقصى للحقل بعد الصرف
+                const amountEl = document.getElementById('salaryAmount');
+                if (amountEl) {
+                    amountEl.max = String(nb > 0 ? nb : 0);
+                    amountEl.value = '';
+                    amountEl.classList.remove('is-invalid');
+                }
+                const warnEl = document.getElementById('teacherPayWarning');
+                if (warnEl) warnEl.classList.add('d-none');
+            }
+            try {
+                const modalEl = document.getElementById('salaryPaymentModal');
+                const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                modal.hide();
+            } catch (_) {}
+            document.getElementById('salaryPaymentForm').reset();
+            showAlert(data.message || 'تم صرف المرتب بنجاح', 'success');
         } else {
-            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+            showAlert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'), 'error');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('حدث خطأ في الاتصال');
+        showAlert('حدث خطأ في الاتصال', 'error');
     });
 });
 
@@ -227,6 +446,52 @@ document.getElementById('salaryPaymentForm').addEventListener('submit', function
 function showAddSalaryModal() {
     const modal = new bootstrap.Modal(document.getElementById('addSalaryModal'));
     modal.show();
+}
+
+// تحميل بيانات الميزانية عند فتح modal إضافة المرتب
+document.getElementById('addSalaryModal').addEventListener('show.bs.modal', function() {
+    loadBudgetInfo();
+});
+
+// تحميل معلومات الميزانية
+function loadBudgetInfo() {
+    console.debug('[Budget] GET /api/budget/available');
+    fetch('/api/budget/available', { credentials: 'same-origin' })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const availableBalance = data.available_balance;
+                const teacherSalary = parseFloat('{{ teacher.monthly_salary }}');
+                
+                document.getElementById('availableBalance').textContent = 
+                    new Intl.NumberFormat('ar-EG').format(availableBalance) + ' ج.س';
+                
+                const warningDiv = document.getElementById('budgetWarning');
+                const confirmBtn = document.getElementById('confirmSalaryBtn');
+                
+                if (availableBalance < teacherSalary) {
+                    warningDiv.classList.remove('d-none');
+                    confirmBtn.disabled = true;
+                    confirmBtn.innerHTML = '<i class="fas fa-times me-2"></i>رصيد غير كافي';
+                    confirmBtn.classList.remove('btn-success');
+                    confirmBtn.classList.add('btn-danger');
+                } else {
+                    warningDiv.classList.add('d-none');
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = '<i class="fas fa-check me-2"></i>تأكيد إضافة المرتب';
+                    confirmBtn.classList.remove('btn-danger');
+                    confirmBtn.classList.add('btn-success');
+                }
+            } else {
+                document.getElementById('availableBalance').textContent = 'خطأ في التحميل';
+                showAlert('تعذر تحميل معلومات الميزانية', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('availableBalance').textContent = 'خطأ في التحميل';
+            showAlert('حدث خطأ أثناء تحميل الميزانية', 'error');
+        });
 }
 
 document.getElementById('addSalaryForm').addEventListener('submit', function(e) {
@@ -239,6 +504,7 @@ document.getElementById('addSalaryForm').addEventListener('submit', function(e) 
         headers: {
             'Content-Type': 'application/json',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
             amount: parseFloat(amount),
             description: description
@@ -250,17 +516,177 @@ document.getElementById('addSalaryForm').addEventListener('submit', function(e) 
     })
     .then(({ ok, data }) => {
         if (ok && data.success) {
-            alert('تم إضافة المرتب بنجاح');
+            showAlert('تم إضافة المرتب بنجاح', 'success');
             location.reload();
         } else {
-            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+            showAlert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'), 'error');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('حدث خطأ في الاتصال');
+        showAlert('حدث خطأ في الاتصال', 'error');
     });
 });
+
+// تأكيد إضافة المرتب - ربط آمن مهما كان توقيت تحميل السكربت
+function bindConfirmSalaryBtn() {
+    const confirmBtn = document.getElementById('confirmSalaryBtn');
+    if (!confirmBtn) return;
+    // منع تكرار الربط
+    if (confirmBtn.dataset.bound === '1') return;
+    confirmBtn.dataset.bound = '1';
+
+    confirmBtn.addEventListener('click', function() {
+        const btn = this;
+        const originalText = btn.innerHTML;
+
+        // التحقق من أن الزر غير معطل
+        if (btn.disabled) {
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>جاري الإضافة...';
+
+        const teacherId = getTeacherId();
+        if (!teacherId) {
+            showAlert('خطأ: لم يتم العثور على معرف المدرس', 'error');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+            return;
+        }
+
+        console.debug('[AddSalaryConfirmed] POST /teachers/add_salary_confirmed');
+        fetch(`/teachers/add_salary_confirmed/${teacherId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                // backend expects thousands; monthly_salary is in pounds
+                salary_amount: (parseFloat('{{ teacher.monthly_salary }}') / 1000)
+            })
+        })
+        .then(response => {
+            console.debug('[AddSalaryConfirmed] Response status:', response.status);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                // عرض الرصيد المتاح للمُدرس بعد خصم السلفيات إن توفر
+                if (typeof data.teacher_available_after_advances !== 'undefined') {
+                    showAlert(`تمت إضافة المرتب بنجاح. الرصيد المتاح بعد السلفيات: ${formatAmount(data.teacher_available_after_advances)} ألف ج.س`, 'success');
+                } else {
+                    showAlert('تم إضافة المرتب وخصمه من الميزانية بنجاح', 'success');
+                }
+                const modal = bootstrap.Modal.getInstance(document.getElementById('addSalaryModal'));
+                if (modal) {
+                    modal.hide();
+                }
+                location.reload();
+            } else {
+                showAlert(data.message || 'حدث خطأ أثناء إضافة المرتب', 'error');
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('حدث خطأ في الاتصال: ' + error.message, 'error');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        });
+    });
+}
+
+// ربط فوري إن كان المستند جاهزاً بالفعل
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindConfirmSalaryBtn);
+} else {
+    bindConfirmSalaryBtn();
+}
+// كذلك عند فتح المودال نتأكد من الربط (مع فحص وجود العنصر لتفادي أخطاء مبكرة)
+(() => {
+    const addSalaryModalEl = document.getElementById('addSalaryModal');
+    if (addSalaryModalEl) {
+        addSalaryModalEl.addEventListener('shown.bs.modal', bindConfirmSalaryBtn);
+    }
+})();
+
+// كفالة إضافية: تفويض نقر عام لضمان الاستجابة حتى لو فشل الربط المباشر (بدون تكرار/حلقة)
+document.addEventListener('click', function(e) {
+    const targetBtn = e.target.closest('#confirmSalaryBtn');
+    if (!targetBtn) return;
+    if (targetBtn.dataset.bound === '1') return; // الربط موجود بالفعل
+    // حاول الربط الآن، ثم أعد إرسال النقرة مرة واحدة فقط
+    console.debug('[AddSalary] Delegated binder engaged');
+    bindConfirmSalaryBtn();
+    setTimeout(() => {
+        if (targetBtn.dataset.bound === '1' && !targetBtn.disabled) {
+            targetBtn.click();
+        }
+    }, 0);
+});
+
+// دالة عامة كـ Fallback يتم استدعاؤها من خاصية onclick في الزر لضمان الاستجابة دائماً
+function confirmAddSalary(ev) {
+    try { console.debug('[AddSalary] inline onclick invoked'); } catch(_) {}
+    const btn = document.getElementById('confirmSalaryBtn');
+    if (!btn || btn.disabled) return false;
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>جاري الإضافة...';
+
+    const teacherId = getTeacherId();
+    if (!teacherId) {
+        showAlert('خطأ: لم يتم العثور على معرف المدرس', 'error');
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        return false;
+    }
+
+    console.debug('[AddSalaryConfirmed-Fallback] POST /teachers/add_salary_confirmed');
+    fetch(`/teachers/add_salary_confirmed/${teacherId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        // backend expects thousands; monthly_salary is in pounds
+        body: JSON.stringify({ salary_amount: (parseFloat('{{ teacher.monthly_salary }}') / 1000) })
+    })
+    .then(r => {
+        console.debug('[AddSalaryConfirmed-Fallback] Response status:', r.status);
+        return r.json().catch(() => ({})).then(data => ({ ok: r.ok, status: r.status, data }));
+    })
+    .then(({ ok, status, data }) => {
+        if (ok && data && data.success) {
+            if (typeof data.teacher_available_after_advances !== 'undefined') {
+                showAlert(`تمت إضافة المرتب بنجاح. الرصيد المتاح بعد السلفيات: ${formatAmount(data.teacher_available_after_advances)} ألف ج.س`, 'success');
+            } else {
+                showAlert('تم إضافة المرتب وخصمه من الميزانية بنجاح', 'success');
+            }
+            try {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('addSalaryModal'));
+                if (modal) modal.hide();
+            } catch(_) {}
+            location.reload();
+        } else {
+            showAlert((data && (data.message || data.error)) || `فشل الطلب (الحالة ${status})`, 'error');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        showAlert('حدث خطأ في الاتصال: ' + err.message, 'error');
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+    });
+    return false;
+}
 
 // دفع حافز
 document.getElementById('bonusPaymentForm').addEventListener('submit', function(e) {
@@ -268,11 +694,13 @@ document.getElementById('bonusPaymentForm').addEventListener('submit', function(
     const amount = document.getElementById('bonusAmount').value;
     const description = document.getElementById('bonusDescription').value;
     
+    console.debug('[Bonus] POST /teachers/add_bonus start');
     fetch(`/teachers/add_bonus/${getTeacherId()}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
             amount: parseFloat(amount),
             reason: description,
@@ -280,6 +708,7 @@ document.getElementById('bonusPaymentForm').addEventListener('submit', function(
         })
     })
     .then(async response => {
+        console.debug('[Bonus] Response status:', response.status);
         const data = await response.json().catch(() => ({}));
         return { ok: response.ok, data };
     })
@@ -304,48 +733,140 @@ document.getElementById('bonusPaymentForm').addEventListener('submit', function(
             document.getElementById('bonusPaymentForm').reset();
 
             // تنبيه نجاح مختصر
-            alert(data.message || 'تم دفع الحافز بنجاح');
+            showAlert(data.message || 'تم دفع الحافز بنجاح', 'success');
         } else {
-            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+            showAlert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'), 'error');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('حدث خطأ في الاتصال');
+        showAlert('حدث خطأ في الاتصال', 'error');
     });
 });
 
 // سلفية
 document.getElementById('advanceForm').addEventListener('submit', function(e) {
     e.preventDefault();
-    const amount = document.getElementById('advanceAmount').value;
-    const description = document.getElementById('advanceDescription').value;
+    const amountEl = document.getElementById('advanceAmount');
+    const descEl = document.getElementById('advanceDescription');
+    const amount = amountEl ? amountEl.value : '';
+    const description = descEl ? descEl.value : '';
+
+    // تحقق واجهة مرئية قبل الإرسال
+    let hasError = false;
+    const amountNum = parseFloat(amount || '0') || 0;
+    if (amountNum <= 0) {
+        hasError = true;
+        if (amountEl) amountEl.classList.add('is-invalid');
+    }
+    if (!description || !String(description).trim()) {
+        hasError = true;
+        if (descEl) descEl.classList.add('is-invalid');
+    }
+    if (hasError) {
+        showAlert('الرجاء إدخال مبلغ صحيح وسبب السلفية', 'warning');
+        return;
+    }
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>جارٍ التنفيذ...';
+    }
     
+    console.debug('[Advance] POST /teachers/give_advance start');
     fetch(`/teachers/give_advance/${getTeacherId()}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
             amount: parseFloat(amount),
             notes: description
         })
     })
     .then(async response => {
+        console.debug('[Advance] Response status:', response.status);
         const data = await response.json().catch(() => ({}));
         return { ok: response.ok, data };
     })
     .then(({ ok, data }) => {
         if (ok && data.success) {
-            alert('تم إعطاء السلفية بنجاح');
-            location.reload();
+            // تحديث الرصيد المتاح والقيم ذات الصلة
+            const nb = typeof data.new_balance !== 'undefined' ? Number(data.new_balance) : null;
+            if (nb !== null && !Number.isNaN(nb)) {
+                const nbText = `${formatAmount(nb)} ألف ج.س`;
+                const nbTextPlain = formatAmount(nb);
+                // داخل مودال المرتب
+                const disp = document.getElementById('teacherAvailableDisplay');
+                const inline = document.getElementById('teacherAvailableInline');
+                if (disp) disp.textContent = nbText;
+                if (inline) inline.textContent = nbTextPlain;
+                // كروت الرصيد في الصفحة
+                const currentBalanceEl = document.getElementById('currentBalance');
+                if (currentBalanceEl) currentBalanceEl.textContent = nbText;
+                const detailsEl = document.getElementById('availableBalanceDetails');
+                if (detailsEl) detailsEl.textContent = nbText;
+                const miniAvail = document.getElementById('miniAvailable');
+                if (miniAvail) miniAvail.textContent = nbTextPlain;
+                // شارة المتاح داخل مودال السلفية
+                const inlineAvailAdv = document.getElementById('inlineAvailableAfterAdvances');
+                if (inlineAvailAdv) inlineAvailAdv.textContent = nbTextPlain;
+            }
+
+            // تحديث السلفيات غير المسددة
+            if (typeof data.remaining_advances !== 'undefined') {
+                const raText = `${formatAmount(data.remaining_advances)} ألف ج.س`;
+                const raTextPlain = formatAmount(data.remaining_advances);
+                const remainingEl = document.getElementById('remainingAdvancesValue');
+                if (remainingEl) remainingEl.textContent = raText;
+                const miniRem = document.getElementById('miniAdvancesRemaining');
+                if (miniRem) miniRem.textContent = raTextPlain;
+                // شارة السلفيات غير المسددة داخل مودال السلفية
+                const inlineRemAdv = document.getElementById('inlineRemainingAdvances');
+                if (inlineRemAdv) inlineRemAdv.textContent = raTextPlain;
+            }
+
+            // إغلاق مودال السلفية وتنظيف الحقول
+            try {
+                const modalEl = document.getElementById('advanceModal');
+                const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                modal.hide();
+            } catch (_) {}
+            document.getElementById('advanceForm').reset();
+
+            // خزّن معلومات آخر سلفة لإظهار لمحة وتمييز بصري عند عرض القائمة
+            try {
+                window._lastAdvanceAdded = {
+                    amount: amountNum,
+                    notes: description,
+                    t: Date.now()
+                };
+            } catch (_) {}
+
+            // إن كان مودال عرض السلفيات مفتوحاً حالياً، أعد تحميل محتواه مع إبراز آخر سلفة
+            const advancesModalEl = document.getElementById('viewAdvancesModal');
+            const isAdvancesOpen = advancesModalEl && advancesModalEl.classList.contains('show');
+            if (isAdvancesOpen) {
+                loadAdvancesList(true);
+            }
+
+            // تنبيه نجاح
+            showAlert(data.message || 'تم إعطاء السلفية بنجاح', 'success');
         } else {
-            alert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'));
+            showAlert('حدث خطأ: ' + (data.message || data.error || 'خطأ غير معروف'), 'error');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('حدث خطأ في الاتصال');
+        showAlert('حدث خطأ في الاتصال', 'error');
+    })
+    .finally(() => {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnHtml;
+        }
     });
 });
 
@@ -376,15 +897,57 @@ document.getElementById('viewPaymentsModal').addEventListener('show.bs.modal', f
 });
 
 // عرض السلفيات
-document.getElementById('viewAdvancesModal').addEventListener('show.bs.modal', function() {
+// مساعد: تحميل قائمة السلفيات مع خيار إبراز أحدث سلفة
+function loadAdvancesList(tryHighlight = false) {
     fetch(`/teacher/${getTeacherId()}/advances`)
         .then(response => response.text())
         .then(html => {
-            document.getElementById('advancesContent').innerHTML = html;
+            const container = document.getElementById('advancesContent');
+            if (!container) return;
+            container.innerHTML = html;
+            if (tryHighlight) {
+                highlightLatestAdvance(container);
+            }
         })
         .catch(error => {
             console.error('Error:', error);
-            document.getElementById('advancesContent').innerHTML = '<p class="text-danger">حدث خطأ في تحميل البيانات</p>';
+            const container = document.getElementById('advancesContent');
+            if (container) container.innerHTML = '<p class="text-danger">حدث خطأ في تحميل البيانات</p>';
         });
+}
+
+// إبراز آخر سلفة مضافة وإظهار لمحة صغيرة بالأعلى (نافذة جميلة)
+function highlightLatestAdvance(container) {
+    try {
+        const info = window._lastAdvanceAdded;
+        // لا تُظهر اللمحة إلا إذا كانت العملية حديثة (آخر 45 ثانية)
+        if (!info || !info.t || (Date.now() - info.t > 45000)) return;
+
+        // إنشاء بانر لمحة أعلى القائمة
+        const banner = document.createElement('div');
+        banner.className = 'alert alert-success d-flex align-items-center mb-3';
+        banner.innerHTML = `
+            <i class="fas fa-check-circle me-2"></i>
+            تمت إضافة سُلفة مقدار <b>${formatAmount(info.amount)}</b> ألف ج.س بنجاح
+        `;
+        container.prepend(banner);
+
+        // تمييز أول عنصر (يفترض أن القائمة مرتبة الأحدث أولاً)
+        const firstRow = container.querySelector('table tbody tr, .list-group .list-group-item, .advance-item');
+        if (firstRow) {
+            firstRow.classList.add('table-success');
+            // إزالة التمييز تدريجياً بعد ثوانٍ
+            setTimeout(() => firstRow.classList.remove('table-success'), 4000);
+        }
+    } catch (e) {
+        console.warn('highlightLatestAdvance error', e);
+    }
+}
+
+// عند فتح مودال السلفيات حمّل القائمة وربما أبرِز آخر سلفة
+document.getElementById('viewAdvancesModal').addEventListener('show.bs.modal', function() {
+    // أبرِز إذا كان لدينا عملية إضافة حديثة
+    const shouldHighlight = !!(window._lastAdvanceAdded && (Date.now() - window._lastAdvanceAdded.t < 45000));
+    loadAdvancesList(shouldHighlight);
 });
 </script>

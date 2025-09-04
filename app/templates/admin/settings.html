@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>إعدادات المدرسة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Cairo', Arial, sans-serif; background:#f7f9fc; margin:0; }
+    .container { max-width: 950px; margin: 30px auto; background: #fff; border-radius: 14px; box-shadow: 0 8px 25px rgba(0,0,0,.08); padding: 24px; }
+    h1 { margin: 0 0 16px; font-size: 22px; }
+    .desc { color:#666; margin-bottom: 24px; }
+    form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .full { grid-column: 1 / -1; }
+    label { display:block; margin-bottom: 6px; color:#333; font-weight: 600; }
+    input[type="text"], input[type="date"], input[type="email"] { width: 100%; padding: 10px 12px; border:1px solid #e1e5ee; border-radius: 10px; font-size: 14px; }
+    input[type="file"] { width: 100%; }
+    .preview { display:flex; align-items:center; gap:12px; }
+    .preview img { max-height:60px; border-radius:8px; border:1px solid #eee; }
+    .actions { grid-column: 1 / -1; display:flex; gap:10px; justify-content:flex-start; margin-top: 6px; }
+    .btn { background:#667eea; color:#fff; border:none; padding:10px 16px; border-radius:10px; cursor:pointer; font-weight:600; }
+    .btn.secondary { background:#95a5a6; }
+    .note { font-size:12px; color:#777; margin-top:6px; }
+    .card { background:#f9fbff; border:1px solid #e6ecf8; border-radius:12px; padding:14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>إعدادات المدرسة</h1>
+    <div class="desc">قم بتحديث بيانات المدرسة العامة وسيتم استخدامها تلقائيًا في البطاقات والتقارير والإيصالات.</div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="full">
+          {% for category, message in messages %}
+            <div class="card" style="border-color:#e1e5ee; margin-bottom:8px;">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" enctype="multipart/form-data">
+      <div>
+        <label>اسم المدرسة</label>
+        <input name="school_name" type="text" value="{{ settings.school_name or '' }}" required>
+      </div>
+      <div>
+        <label>الشعار النصي (سلوغان)</label>
+        <input name="slogan" type="text" value="{{ settings.slogan or '' }}">
+      </div>
+
+      <div class="full card">
+        <div class="preview">
+          <div>
+            <label>شعار المدرسة (صورة)</label>
+            <input name="logo" type="file" accept="image/*">
+            {% if settings.logo_path %}
+              <div class="note">الحالي:</div>
+              <img src="{{ settings.logo_path }}" alt="logo">
+            {% endif %}
+          </div>
+          <div>
+            <label>توقيع المدير (صورة)</label>
+            <input name="principal_signature" type="file" accept="image/*">
+            {% if settings.principal_signature_path %}
+              <div class="note">الحالي:</div>
+              <img src="{{ settings.principal_signature_path }}" alt="signature">
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label>هاتف الإدارة</label>
+        <input name="admin_phone" type="text" value="{{ settings.admin_phone or '' }}">
+      </div>
+      <div>
+        <label>البريد الإلكتروني للإدارة</label>
+        <input name="admin_email" type="email" value="{{ settings.admin_email or '' }}">
+      </div>
+
+      <div>
+        <label>اسم المدير</label>
+        <input name="principal_name" type="text" value="{{ settings.principal_name or '' }}">
+      </div>
+      <div></div>
+
+      <div>
+        <label>بداية العام الدراسي</label>
+        <input name="academic_year_start" type="date" value="{{ settings.academic_year_start|default('', true) }}">
+      </div>
+      <div>
+        <label>نهاية العام الدراسي</label>
+        <input name="academic_year_end" type="date" value="{{ settings.academic_year_end|default('', true) }}">
+      </div>
+
+      <div class="actions">
+        <button class="btn" type="submit">حفظ الإعدادات</button>
+        <a class="btn secondary" href="/admin/dashboard">عودة للوحة التحكم</a>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

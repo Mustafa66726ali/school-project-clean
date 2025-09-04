@@ -11,6 +11,19 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Tajawal','Cairo','ui-sans-serif','system-ui','Segoe UI','Tahoma','Geneva','Verdana']
+            }
+          }
+        }
+      }
+    </script>
     
     <style>
         * {
@@ -200,11 +213,11 @@
     </style>
 </head>
 <body>
-    <div class="container">
+    <div class="container max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="expense-card">
             <!-- Header -->
             <div class="card-header">
-                <h2><i class="fas fa-money-bill-wave me-3"></i>صرف مبلغ</h2>
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold"><i class="fas fa-money-bill-wave me-3"></i>صرف مبلغ</h2>
                 <div class="subtitle">إضافة مصروف جديد للنظام المالي</div>
             </div>
             

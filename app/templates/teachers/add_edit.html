@@ -380,7 +380,7 @@
             {% endwith %}
             
             <div class="form-container">
-                <form method="POST" action="">
+                <form method="POST" action="" enctype="multipart/form-data">
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
@@ -477,7 +477,25 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <!-- فراغ للتوازن -->
+                            <!-- رفع الصورة الشخصية -->
+                            <div class="form-group">
+                                <label class="form-label" for="photo">الصورة الشخصية</label>
+                                <div style="display:flex; gap:15px; align-items:center;">
+                                    <div>
+                                        <input type="file" class="form-control" id="photo" name="photo" accept="image/*" capture="environment">
+                                        <div class="form-text">يدعم الالتقاط من الكاميرا على الجوال</div>
+                                        {% if teacher and teacher.photo_filename %}
+                                        <div class="form-check" style="margin-top:10px;">
+                                            <input class="form-check-input" type="checkbox" id="remove_photo" name="remove_photo" value="1">
+                                            <label class="form-check-label" for="remove_photo">حذف الصورة الحالية</label>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <img id="photoPreview" src="{% if teacher and teacher.photo_filename %}{{ url_for('static', filename=teacher.photo_filename) }}{% else %}https://via.placeholder.com/96x96?text=No+Photo{% endif %}" alt="صورة المدرس" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:2px solid #e9ecef;">
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     
@@ -613,6 +631,21 @@
                     alert('يرجى ملء جميع الحقول المطلوبة');
                 }
             });
+
+            // معاينة الصورة المختارة
+            const photoInput = document.getElementById('photo');
+            const photoPreview = document.getElementById('photoPreview');
+            if (photoInput && photoPreview) {
+                photoInput.addEventListener('change', function() {
+                    const file = this.files && this.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        photoPreview.src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
         });
     </script>
 </body>

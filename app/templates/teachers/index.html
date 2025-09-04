@@ -609,6 +609,9 @@
                                 <button class="action-btn btn-edit" data-id="{{ teacher.id }}" title="تعديل">
                                     <i class="fas fa-edit"></i>
                                 </button>
+                                <a class="action-btn btn-view" href="{{ url_for('admin.teacher_card_duplex', teacher_id=teacher.id) }}" title="بطاقة الهوية (وجهين)" target="_blank" onclick="event.stopPropagation()">
+                                    <i class="fas fa-id-card"></i>
+                                </a>
                                 <button class="action-btn btn-delete" data-id="{{ teacher.id }}" 
                                         data-name="{{ teacher.name if teacher.name else teacher.full_name }}" title="حذف">
                                     <i class="fas fa-trash"></i>

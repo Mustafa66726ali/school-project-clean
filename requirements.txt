@@ -7,7 +7,12 @@ cairocffi==1.7.1
 Pillow==10.4.0
 plotly==5.22.0
 kaleido==0.2.1
-psycopg2-binary>=2.9
+# Optional: PostgreSQL driver (skip on Python 3.13+ where wheels may be unavailable on Windows)
+psycopg2-binary>=2.9; python_version < "3.13"
+openpyxl==3.1.5
+
+# QR generation (SVG)
+segno==1.6.1
 
 
 # App runtime deps
@@ -15,3 +20,9 @@ Flask-Login==0.6.3
 SQLAlchemy==2.0.36
 requests==2.32.3
 gunicorn==21.2.0
+
+# PDF fallback
+pdfkit==1.0.0
+
+# Chromium-based PDF fallback
+playwright
