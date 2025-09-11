@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>التسجيل أونلاين - مدرستي</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    :root { --bg:#f1f5f9; --card:#ffffff; --brand:#667eea; --text:#1f2937; --muted:#6b7280; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Cairo', Arial, sans-serif; background: var(--bg); color: var(--text); }
+    .container { max-width: 900px; margin: 0 auto; padding: 20px 16px; }
+    .header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+    .hdr-title { display:flex; align-items:center; gap:10px; font-weight:800; font-size:22px; color:#111827; }
+    .nav-links { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn { display:inline-flex; align-items:center; gap:8px; text-decoration:none; background:#fff; color:var(--brand); padding:10px 12px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,.06); }
+    .btn:hover { transform: translateY(-1px); }
+    .card { background:var(--card); border-radius:14px; box-shadow:0 10px 20px rgba(0,0,0,.08); padding:16px; margin-bottom:16px; }
+    .form-grid { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:12px; }
+    @media (max-width:768px){ .form-grid { grid-template-columns: 1fr; } }
+    label { font-size:13px; color:var(--muted); margin-bottom:6px; display:block; }
+    input, select, textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid #e5e7eb; outline:none; font-family:inherit; }
+    textarea { min-height: 110px; resize: vertical; }
+    .actions { display:flex; gap:10px; justify-content:flex-end; margin-top: 8px; }
+    .submit { background: var(--brand); color:#fff; border:0; border-radius:10px; padding:10px 18px; cursor:pointer; }
+    .submit:hover { filter: brightness(1.05); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .alert { background:#ecfeff; color:#0369a1; padding:10px 12px; border-radius:10px; margin-bottom:12px; }
+    /* Success Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 1000; }
+    .modal-card { background: #ffffff; border-radius: 16px; width: 100%; max-width: 480px; box-shadow: 0 24px 48px rgba(0,0,0,.2); overflow: hidden; }
+    .modal-header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid #eef2f7; }
+    .modal-title { display:flex; align-items:center; gap:8px; font-weight:800; color:#111827; }
+    .modal-body { padding: 16px; }
+    .code-box { display:flex; align-items:center; gap:10px; background:#0ea5e9; color:#fff; padding:12px; border-radius:12px; justify-content:space-between; }
+    .code-value { font-size: 26px; font-weight: 800; letter-spacing: 2px; }
+    .copy-btn { background:#fff; color:#0ea5e9; border:0; border-radius:10px; padding:8px 12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+    .wa-btn { background:#25D366; color:#fff; border:0; border-radius:10px; padding:10px 12px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; text-decoration:none; }
+    .wa-btn:hover { filter: brightness(0.98); }
+    .copy-btn:hover { filter: brightness(0.98); }
+    .modal-actions { display:flex; justify-content:flex-end; gap:8px; padding: 0 16px 16px; }
+    .close-btn { background:#f1f5f9; color:#111827; border:0; border-radius:10px; padding:10px 12px; cursor:pointer; }
+    .close-btn:hover { filter: brightness(0.98); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="hdr-title"><i class="fas fa-user-plus"></i> نموذج التسجيل أونلاين</div>
+      <div class="nav-links">
+        <a href="javascript:void(0)" class="btn" onclick="handleCancel()"><i class="fas fa-arrow-right"></i> إلغاء</a>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for cat, msg in messages %}
+        <div class="alert">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <div class="card">
+      <form method="post" enctype="multipart/form-data">
+        <div class="form-grid">
+          <div>
+            <label>اسم الطالب</label>
+            <input type="text" name="student_name" required placeholder="مثال: محمد أحمد" />
+          </div>
+          <div>
+            <label>نوع المستوى</label>
+            <select name="level_type" id="level_type" onchange="onLevelChange(this.value)">
+              <option value="">— اختر النوع —</option>
+              <option value="ابتدائي">ابتدائي</option>
+              <option value="متوسط">متوسط</option>
+            </select>
+          </div>
+          <div>
+            <label>الفصل / الصف</label>
+            <select name="class_grade" id="class_grade" onchange="onClassChange(this.value)" disabled>
+              <option value="">— اختر الصف —</option>
+            </select>
+          </div>
+          <div>
+            <label>اسم ولي الأمر</label>
+            <input type="text" name="guardian_name" placeholder="مثال: أحمد عبد الرحمن" />
+          </div>
+          <div>
+            <label>رقم الهاتف</label>
+            <input type="text" name="phone" placeholder="09xxxxxxxx" />
+          </div>
+          <!-- صورة الطالب: رفع أو التقاط -->
+          <div style="grid-column:1 / -1;">
+            <label>صورة الطالب</label>
+            <div style="display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px;">
+              <div>
+                <input type="file" name="student_photo" accept="image/*" capture="environment" onchange="validateFileInput(this)" />
+                <div class="muted">يمكنك اختيار صورة من الهاتف أو التقاطها مباشرة بالكاميرا</div>
+              </div>
+              <div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn" onclick="openCamera('student')"><i class="fas fa-camera"></i> فتح الكاميرا</button>
+                  <button type="button" class="btn" onclick="capturePhoto('student')"><i class="fas fa-circle"></i> التقاط</button>
+                  <button type="button" class="btn" onclick="closeCamera('student')"><i class="fas fa-square"></i> إغلاق</button>
+                </div>
+                <video id="student_video" autoplay playsinline style="width:100%; max-height:220px; border-radius:10px; margin-top:8px; display:none;"></video>
+                <canvas id="student_canvas" style="display:none;"></canvas>
+                <input type="hidden" name="student_photo_data" id="student_photo_data" />
+                <div id="student_preview" class="muted"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- نتيجة دراسية أخيرة: تظهر بعد اختيار الفصل -->
+          <div id="report_card_section" style="grid-column:1 / -1; display:none;">
+            <label>آخر نتيجة دراسية (صورة)</label>
+            <div style="display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px;">
+              <div>
+                <input type="file" name="report_card_file" accept="image/*" capture="environment" onchange="validateFileInput(this)" />
+                <div class="muted">اختر صورة النتيجة أو التقطها مباشرة</div>
+              </div>
+              <div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn" onclick="openCamera('report')"><i class="fas fa-camera"></i> فتح الكاميرا</button>
+                  <button type="button" class="btn" onclick="capturePhoto('report')"><i class="fas fa-circle"></i> التقاط</button>
+                  <button type="button" class="btn" onclick="closeCamera('report')"><i class="fas fa-square"></i> إغلاق</button>
+                </div>
+                <video id="report_video" autoplay playsinline style="width:100%; max-height:220px; border-radius:10px; margin-top:8px; display:none;"></video>
+                <canvas id="report_canvas" style="display:none;"></canvas>
+                <input type="hidden" name="report_card_data" id="report_card_data" />
+                <div id="report_preview" class="muted"></div>
+              </div>
+            </div>
+            <div class="muted" style="margin-top:6px;">قد يكون مطلوباً لبعض الصفوف (مثل الثاني ابتدائي).</div>
+          </div>
+
+          <div style="grid-column:1 / -1;">
+            <label>ملاحظات</label>
+            <textarea name="notes" placeholder="اكتب أي ملاحظات إضافية هنا..."></textarea>
+          </div>
+        </div>
+        <div class="actions">
+          <a href="javascript:void(0)" class="btn" onclick="handleCancel()"><i class="fas fa-arrow-right"></i> إلغاء</a>
+          <button class="submit" type="submit"><i class="fas fa-paper-plane"></i> إرسال الطلب</button>
+        </div>
+      </form>
+      <p class="muted">ملاحظة: بإرسال هذا الطلب فأنت تقر بأن بياناتك صحيحة وسيتواصل معك مسؤولو المدرسة لاستكمال الإجراءات.</p>
+    </div>
+  </div>
+  <script>
+    const streams = { student: null, report: null };
+    function handleCancel(){
+      if (document.referrer) { window.history.back(); } else { window.location.href = '/'; }
+    }
+    function onLevelChange(level){
+      const grade = document.getElementById('class_grade');
+      grade.innerHTML = '';
+      const opt = (v,t)=>{ const o = document.createElement('option'); o.value=v; o.textContent=t; return o; };
+      grade.appendChild(opt('', '— اختر الصف —'));
+      let items = [];
+      if(level === 'ابتدائي'){
+        items = ['الأول ابتدائي','الثاني ابتدائي','الثالث ابتدائي','الرابع ابتدائي','الخامس ابتدائي','السادس ابتدائي'];
+      }else if(level === 'متوسط'){
+        items = ['الأول متوسط','الثاني متوسط','الثالث متوسط'];
+      }
+      items.forEach(v=> grade.appendChild(opt(v,v)));
+      grade.disabled = items.length === 0;
+      // إخفاء قسم النتيجة لحين اختيار صف
+      onClassChange('');
+    }
+    function onClassChange(val){
+      const sec = document.getElementById('report_card_section');
+      const v = (val || '').toString();
+      const show = v.length > 0; // يظهر لأي صف مُختار (اختياري وليس إلزامي)
+      sec.style.display = show ? 'block' : 'none';
+    }
+    async function openCamera(kind){
+      try{
+        const video = document.getElementById(kind + '_video');
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        streams[kind] = stream;
+        video.srcObject = stream;
+        video.style.display = 'block';
+      }catch(e){ alert('تعذر فتح الكاميرا: يرجى السماح بالوصول للكاميرا'); }
+    }
+    function closeCamera(kind){
+      const video = document.getElementById(kind + '_video');
+      if(streams[kind]){
+        streams[kind].getTracks().forEach(t=>t.stop());
+        streams[kind] = null;
+      }
+      video.style.display = 'none';
+    }
+    function capturePhoto(kind){
+      const video = document.getElementById(kind + '_video');
+      if(video.style.display === 'none'){ alert('افتح الكاميرا أولاً'); return; }
+      const canvas = document.getElementById(kind + '_canvas');
+      const w = video.videoWidth || 640; const h = video.videoHeight || 480;
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      document.getElementById(kind === 'student' ? 'student_photo_data' : 'report_card_data').value = dataUrl;
+      // معاينة الصورة الملتقطة
+      document.getElementById(kind + '_preview').innerHTML = '<img src="' + dataUrl + '" alt="preview" style="max-width:100%; border-radius:10px; margin-top:6px;" />';
+      // إغلاق الكاميرا تلقائياً بعد الالتقاط
+      closeCamera(kind);
+    }
+    function validateFileInput(inp){
+      const f = inp && inp.files && inp.files[0];
+      if(!f) return;
+      if(!(f.type || '').toLowerCase().startsWith('image/')){
+        alert('الملف يجب أن يكون صورة');
+        inp.value = '';
+      }
+    }
+    // Success modal logic
+    function getQueryParam(name){
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    }
+    function openSuccessModal(code){
+      const modal = document.getElementById('success_modal');
+      document.getElementById('code_value').textContent = code;
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
+    function closeSuccessModal(){
+      const modal = document.getElementById('success_modal');
+      modal.style.display = 'none';
+      document.body.style.overflow = '';
+      // إزالة الكود من الرابط حتى لا يظهر مجدداً عند التحديث
+      const url = new URL(window.location.href);
+      url.searchParams.delete('code');
+      window.history.replaceState({}, '', url);
+    }
+    async function copyCode(){
+      const code = document.getElementById('code_value').textContent.trim();
+      try{
+        await navigator.clipboard.writeText(code);
+        const btn = document.getElementById('copy_btn');
+        const prev = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check"></i> تم النسخ';
+        setTimeout(()=> btn.innerHTML = prev, 1500);
+      }catch(e){ alert('تعذر نسخ الكود تلقائياً، يرجى النسخ اليدوي'); }
+    }
+    document.addEventListener('DOMContentLoaded', ()=>{
+      const code = getQueryParam('code');
+      if(code){
+        openSuccessModal(code);
+        // تحديث رابط واتساب إن وجد رقم الإدارة
+        const wa = '{{ admin_whatsapp or "" }}';
+        if(wa){
+          const name = getQueryParam('name') || '';
+          const levelType = getQueryParam('level_type') || '';
+          const classGrade = getQueryParam('class_grade') || '';
+          // عرض البيانات في المودال
+          const meta = document.getElementById('req_meta');
+          if(name || levelType || classGrade){
+            document.getElementById('meta_name').textContent = name || '—';
+            document.getElementById('meta_level').textContent = levelType || '—';
+            document.getElementById('meta_grade').textContent = classGrade || '—';
+            meta.style.display = 'block';
+          }
+          const availUrl = (function(){
+            const base = window.location.origin;
+            const params = new URLSearchParams();
+            if(levelType) params.set('level_type', levelType);
+            if(classGrade) params.set('class_grade', classGrade);
+            return base + '/public/class-availability?' + params.toString();
+          })();
+          const parts = [
+            'مرحباً، هذا طلب تسجيل جديد',
+            name ? ('\nالطالب: ' + name) : '',
+            levelType ? ('\nالنوع: ' + levelType) : '',
+            classGrade ? ('\nالصف: ' + classGrade) : '',
+            '\nرقم الطلب: ' + code,
+            '\n\nعرض الفصول المتاحة: ' + availUrl
+          ].join('');
+          const msg = encodeURIComponent(parts);
+          const link = 'https://wa.me/' + wa + '?text=' + msg;
+          const a = document.getElementById('wa_link');
+          if(a){ a.href = link; }
+        }
+      }
+    });
+  </script>
+  <!-- Success Modal -->
+  <div id="success_modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="success_title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div id="success_title" class="modal-title"><i class="fas fa-badge-check"></i> تم إرسال الطلب بنجاح</div>
+        <button class="close-btn" onclick="closeSuccessModal()"><i class="fas fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">رقم الطلب الخاص بك. يرجى الاحتفاظ به:</p>
+        <div class="code-box">
+          <div class="code-value" id="code_value">00000000</div>
+          <button id="copy_btn" class="copy-btn" type="button" onclick="copyCode()"><i class="fas fa-copy"></i> نسخ</button>
+        </div>
+        <div id="req_meta" style="margin-top:10px; background:#f8fafc; border:1px solid #eef2f7; border-radius:10px; padding:10px; display:none;">
+          <div class="muted">بيانات الطلب:</div>
+          <div style="font-size:14px; line-height:1.8;">
+            <div><strong>الطالب:</strong> <span id="meta_name">—</span></div>
+            <div><strong>النوع:</strong> <span id="meta_level">—</span></div>
+            <div><strong>الصف:</strong> <span id="meta_grade">—</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        {% if admin_whatsapp %}
+        <a id="wa_link" class="wa-btn" href="#" target="_blank" rel="noopener">
+          <i class="fab fa-whatsapp"></i> مراسلة الإدارة عبر واتساب
+        </a>
+        {% else %}
+        <span class="muted">رقم واتساب الإدارة غير متوفر</span>
+        {% endif %}
+        <button class="close-btn" onclick="closeSuccessModal()">اغلاق</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

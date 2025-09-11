@@ -768,6 +768,7 @@
                             <div class="thanks">شكرًا لاختياركم مدرستنا ونتمنى لكم التوفيق والنجاح!</div>
                             <div class="receipt-actions">
                                 <button onclick="printReceipt()" class="btn btn-primary">طباعة الإيصال</button>
+                                <a id="wa_send_modal" class="btn btn-secondary" href="#" target="_blank" rel="noopener" title="إرسال الإشعار واتساب" style="display:none;">إرسال الإشعار واتساب</a>
                                 <button onclick="closeReceiptModal()" class="btn btn-secondary">إغلاق</button>
                             </div>
                         </div>
@@ -853,6 +854,17 @@
                         const cleanClassroom = classroom.replace(/[^\u0621-\u064A\u0660-\u06690-9\s]/g, '');
                         
                         showReceiptModal(studentName, cleanAmount, paymentDate, cleanClassroom);
+                        // تفعيل زر واتساب عبر جلب آخر إيصال لهذا الطالب
+                        const studentId = parseInt(this.getAttribute('data-student-id'));
+                        const waBtn = document.getElementById('wa_send_modal');
+                        if(waBtn){ waBtn.style.display = 'none'; waBtn.href = '#'; }
+                        if(studentId){
+                            fetch(`/api/student/${studentId}/latest-receipt`).then(r=>r.json()).then(data=>{
+                                if(data && data.success && data.wa_url){
+                                    if(waBtn){ waBtn.href = data.wa_url; waBtn.style.display = 'inline-block'; }
+                                }
+                            }).catch(()=>{});
+                        }
                     });
                     
                     console.log('تم إضافة مستمع للصف:', index, 'بيانات الصف:', row.cells[1]?.textContent);

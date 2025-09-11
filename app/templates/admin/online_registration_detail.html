@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تفاصيل طلب التسجيل #{{ rec.id }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        :root { --text:#1f2937; --muted:#6b7280; --card:#ffffff; --brand:#667eea; --ok:#16a34a; --warn:#d97706; --danger:#dc2626; }
+        body { font-family:'Cairo', Arial, sans-serif; margin:0; background:#f1f5f9; color:var(--text); }
+        .container { max-width: 1150px; margin: 20px auto; padding: 0 16px; }
+        .topbar { display:flex; align-items:center; justify-content:space-between; gap: 12px; margin-bottom:16px; flex-wrap: wrap; }
+        .title { display:flex; align-items:center; gap:10px; font-weight:800; font-size:22px; }
+        .btns { display:flex; gap:8px; flex-wrap: wrap; }
+        .btn { display:inline-flex; align-items:center; gap:8px; text-decoration:none; background:#fff; color:#374151; padding:10px 12px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,.05); cursor:pointer; border:0; }
+        .btn:hover { transform: translateY(-1px); }
+        .btn.brand { background: linear-gradient(135deg, #667eea, #5a67d8); color: #fff; }
+        .btn.ok { background:#dcfce7; color:#166534; }
+        .btn.warn { background:#fff7ed; color:#9a3412; }
+        .btn.danger { background:#fee2e2; color:#991b1b; }
+        .card { background:var(--card); border-radius:14px; box-shadow:0 10px 20px rgba(0,0,0,.08); padding:16px; margin-bottom:16px; }
+        .grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:16px; }
+        @media (max-width:768px){ .grid{ grid-template-columns:1fr; } }
+        .field { background:#f8fafc; border-radius:12px; padding:12px 14px; }
+        .label { font-size:12px; color:var(--muted); margin-bottom:6px; }
+        .value { font-weight:700; }
+        .badge { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius: 999px; font-weight:700; font-size:12px; }
+        .badge.new { background:#e0f2fe; color:#0284c7; }
+        .badge.review { background:#fff7ed; color:#d97706; }
+        .badge.done { background:#dcfce7; color:#16a34a; }
+        .notes { white-space: pre-wrap; line-height:1.8; }
+        .form { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+        @media (max-width:768px){ .form{ grid-template-columns:1fr; } }
+        .input, .select, .textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid #e5e7eb; outline:none; background:#fff; }
+        .section-title { display:flex; align-items:center; gap:8px; font-weight:800; margin:0 0 12px; }
+        .row-actions { display:flex; gap:8px; flex-wrap:wrap; }
+        .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.4); display:none; align-items:center; justify-content:center; padding:12px; }
+        .modal { background:#fff; border-radius:16px; max-width:560px; width:100%; box-shadow:0 20px 50px rgba(0,0,0,.25); }
+        .modal-header { padding:14px 16px; border-bottom:1px solid #e5e7eb; display:flex; justify-content:space-between; align-items:center; }
+        .modal-body { padding:16px; display:grid; gap:12px; }
+        .modal-footer { padding:12px 16px; border-top:1px solid #e5e7eb; display:flex; gap:8px; justify-content:flex-end; }
+        .muted { color:var(--muted); font-size:12px; }
+        /* Toast بسيط أعلى يمين الصفحة */
+        #toast {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            background: #166534;
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(0,0,0,.15);
+            display: none;
+            opacity: 0;
+            transition: opacity .35s ease;
+            z-index: 10000;
+            font-weight: 700;
+        }
+        /* أزرار تنقل العارض */
+        .lb-nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255,255,255,0.85);
+            color: #111;
+            border: none;
+            padding: 10px 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0,0,0,.25);
+        }
+        .lb-nav-left { left: 18px; }
+        .lb-nav-right { right: 18px; }
+    </style>
+    <script>
+        async function api(path, opts){
+            const r = await fetch(path, opts||{}); const j = await r.json().catch(()=>({}));
+            if(!r.ok || !j.success){ throw new Error(j.error||('HTTP '+r.status)); }
+            return j;
+        }
+        async function setStatus(id, status){
+            try{ await api('/admin/online-registration/status/'+id, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status}) }); location.reload(); }catch(e){ alert('تعذر تحديث الحالة: '+e.message); }
+        }
+        async function openLatestReceipt(reqId){
+            try{
+                var r = await fetch('/admin/online-registration/'+reqId+'/latest-receipt');
+                var data = await r.json().catch(function(){ return {}; });
+                if(r.ok && data && data.success){
+                    if(data.receipt_link){ window.open(data.receipt_link, '_blank'); }
+                    else if(data.receipt_id){ window.open('/receipt/'+data.receipt_id+'/open', '_blank'); }
+                    else { alert('لا يوجد إيصال مرتبط بعد'); }
+                } else {
+                    alert('تعذر جلب الإيصال: ' + (data && data.error ? data.error : ''));
+                }
+            }catch(e){ alert('خطأ اتصال أثناء جلب الإيصال'); }
+        }
+        async function openLatestReceiptWhatsApp(reqId){
+            try{
+                var r = await fetch('/admin/online-registration/'+reqId+'/latest-receipt');
+                var data = await r.json().catch(function(){ return {}; });
+                if(r.ok && data && data.success && data.wa_url){
+                    window.open(data.wa_url, '_blank');
+                } else {
+                    alert('تعذر تجهيز رسالة واتساب: ' + (data && data.error ? data.error : ''));
+                }
+            }catch(e){ alert('خطأ اتصال أثناء تجهيز واتساب'); }
+        }
+        async function contactGuardianWA(reqId){
+            try{
+                var r = await fetch('/admin/online-registration/' + reqId + '/contact-guardian');
+                var data = await r.json().catch(function(){ return {}; });
+                if(r.ok && data && data.success && data.wa_url){
+                    window.open(data.wa_url, '_blank');
+                } else {
+                    alert('تعذر تجهيز رسالة واتساب لولي الأمر: ' + (data && data.error ? data.error : ''));
+                }
+            }catch(e){ alert('خطأ اتصال أثناء تجهيز واتساب'); }
+        }
+        async function contactAdminWA(reqId){
+            try{
+                var r = await fetch('/admin/online-registration/' + reqId + '/contact-whatsapp');
+                var data = await r.json().catch(function(){ return {}; });
+                if(r.ok && data && data.success && data.wa_url){
+                    window.open(data.wa_url, '_blank');
+                } else {
+                    alert('تعذر تجهيز رسالة واتساب: ' + (data && data.error ? data.error : ''));
+                }
+            }catch(e){ alert('خطأ اتصال أثناء تجهيز واتساب'); }
+        }
+        async function openAcceptModal(id){
+            const m = document.getElementById('acceptModal');
+            m.style.display='flex';
+            const sel = document.getElementById('classroomSelect');
+            sel.innerHTML = '<option value="">جاري التحميل...</option>';
+            try{
+                const data = await api('/admin/online-registration/'+id+'/eligible_classes');
+                sel.innerHTML = '<option value="">اختر الفصل</option>';
+                var classes = (data.classes||[]);
+                if(classes.length === 0){
+                    var opt0 = document.createElement('option');
+                    opt0.value = '';
+                    opt0.textContent = 'لا توجد فصول مطابقة';
+                    sel.appendChild(opt0);
+                } else {
+                    for(var i=0;i<classes.length;i++){
+                        var c = classes[i];
+                        var opt = document.createElement('option');
+                        var seats = Math.max(0, (c.max_students||0) - (c.student_count||0));
+                        opt.value = c.id;
+                        opt.textContent = (c.name || '') + ' — رسوم: ' + (c.fee_k || 0) + ' ألف — المقاعد المتاحة: ' + seats;
+                        sel.appendChild(opt);
+                    }
+                }
+            }catch(e){ sel.innerHTML = '<option value="">تعذر التحميل</option>'; }
+        }
+        function closeModal(){ document.getElementById('acceptModal').style.display='none'; }
+        async function acceptSubmit(reqId){
+            const btn = document.getElementById('acceptBtn');
+            btn.disabled = true; const old = btn.textContent; btn.textContent='جاري الإضافة...';
+            const clsId = document.getElementById('classroomSelect').value;
+            const feesK = document.getElementById('feesAmountK').value;
+            // نافذة مسبقة لتفادي حظر المنبثقات
+            var recWin = null;
+            try { recWin = window.open('about:blank','_blank'); } catch(e) { recWin = null; }
+            if(!clsId){ 
+                // عرض توست خطأ بدل alert
+                try{ var t=document.getElementById('toast'); if(t){ t.style.background='#991b1b'; t.textContent='يرجى اختيار فصل'; t.style.display='block'; setTimeout(function(){ t.style.opacity='1'; }, 30); setTimeout(function(){ t.style.opacity='0'; setTimeout(function(){ t.style.display='none'; }, 400); }, 2500);} }catch(e){}
+                if(recWin){ try{ recWin.close(); }catch(e){} }
+                btn.disabled=false; btn.textContent=old; return; 
+            }
+            try{
+                const data = await api('/admin/online-registration/'+reqId+'/accept', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ classroom_id: clsId, fees_amount_k: feesK }) });
+                closeModal();
+                // فتح الإيصال إن تم إنشاؤه
+                if(data.receipt_id){ 
+                  if(recWin){ try{ recWin.location = '/receipt/'+data.receipt_id+'/open'; recWin = null; }catch(e){ window.open('/receipt/'+data.receipt_id+'/open','_blank'); }
+                  } 
+                }
+                // تحديث الواجهة: الحالة والأزرار
+                try {
+                  var statusCell = document.querySelector('.field .badge.new, .field .badge.review');
+                  if(statusCell){ statusCell.className = 'badge done'; statusCell.textContent = 'مكتمل'; }
+                } catch(e){}
+                try {
+                  var actions = document.querySelector('.row-actions');
+                  if(actions){
+                    actions.innerHTML = '';
+                    var btn1 = document.createElement('button');
+                    btn1.className = 'btn ok';
+                    btn1.innerHTML = '<i class="fas fa-receipt"></i> فتح آخر إيصال';
+                    btn1.onclick = function(){ openLatestReceipt(reqId); };
+                    var btn2 = document.createElement('button');
+                    btn2.className = 'btn';
+                    btn2.innerHTML = '<i class="fab fa-whatsapp"></i> واتساب الإيصال';
+                    btn2.onclick = function(){ openLatestReceiptWhatsApp(reqId); };
+                    actions.appendChild(btn1);
+                    actions.appendChild(btn2);
+                  }
+                } catch(e){}
+                // إظهار إشعار نجاح صغير أعلى الصفحة
+                try {
+                  var t = document.getElementById('toast');
+                  if(t){
+                    t.style.background = '#166534';
+                    t.textContent = 'تم قبول الطلب وإضافة الطالب بنجاح';
+                    t.style.display = 'block';
+                    setTimeout(function(){ t.style.opacity = '1'; }, 30);
+                    setTimeout(function(){ t.style.opacity = '0'; setTimeout(function(){ t.style.display='none'; }, 400); }, 3500);
+                  }
+                } catch(e){}
+            }catch(e){ 
+                try{ var t=document.getElementById('toast'); if(t){ t.style.background='#991b1b'; t.textContent='تعذر قبول الطلب'; t.style.display='block'; setTimeout(function(){ t.style.opacity='1'; }, 30); setTimeout(function(){ t.style.opacity='0'; setTimeout(function(){ t.style.display='none'; }, 400); }, 3000);} }catch(_e){}
+                if(recWin){ try{ recWin.close(); }catch(_){} }
+            }
+            finally{ btn.disabled=false; btn.textContent=old; }
+        }
+        function openImgModal(src){
+            var lb = document.getElementById('imgLightbox');
+            var img = document.getElementById('imgLightboxImg');
+            if(lb && img){
+                // حاول إيجاد الفهرس للصورة في القائمة
+                var idx = -1;
+                for(var i=0;i<imgList.length;i++){ if(imgList[i] === src){ idx = i; break; } }
+                if(idx >= 0){ currentImgIndex = idx; }
+                img.src = src; lb.style.display = 'flex';
+            }
+            return false;
+        }
+        function closeImgModal(){
+            var lb = document.getElementById('imgLightbox');
+            if(lb){ lb.style.display = 'none'; }
+            var img = document.getElementById('imgLightboxImg');
+            if(img){ img.src = ''; }
+        }
+        function showImgByIndex(i){
+            if(!imgList || imgList.length === 0){ return; }
+            if(i < 0){ i = imgList.length - 1; }
+            if(i >= imgList.length){ i = 0; }
+            currentImgIndex = i;
+            var img = document.getElementById('imgLightboxImg');
+            if(img){ img.src = imgList[currentImgIndex]; }
+            var lb = document.getElementById('imgLightbox');
+            if(lb){ lb.style.display = 'flex'; }
+        }
+        function nextImg(){ showImgByIndex(currentImgIndex + 1); }
+        function prevImg(){ showImgByIndex(currentImgIndex - 1); }
+
+        // تحضير قائمة الصور المتاحة من الطلب
+        var imgList = [];
+        {% if rec.student_photo_path %}
+        imgList.push("{{ url_for('static', filename='uploads/' + rec.student_photo_path) }}");
+        {% endif %}
+        {% if rec.report_card_path %}
+        imgList.push("{{ url_for('static', filename='uploads/' + rec.report_card_path) }}");
+        {% endif %}
+        var currentImgIndex = 0;
+
+        // إغلاق بالضغط على الخلفية
+        document.addEventListener('click', function(ev){
+            var lb = document.getElementById('imgLightbox');
+            if(!lb){ return; }
+            if(lb.style.display === 'flex' && ev.target === lb){ closeImgModal(); }
+        });
+        // إغلاق بزر Escape والتنقل بالأسهم
+        document.addEventListener('keydown', function(ev){
+            var lb = document.getElementById('imgLightbox');
+            if(!lb || lb.style.display !== 'flex'){ return; }
+            var k = ev.key || ev.keyCode;
+            if(k === 'Escape' || k === 'Esc' || k === 27){ closeImgModal(); }
+            if(k === 'ArrowRight' || k === 39){ nextImg(); }
+            if(k === 'ArrowLeft' || k === 37){ prevImg(); }
+        });
+    </script>
+</head>
+<body>
+<div id="toast"></div>
+<div class="container">
+    <div class="topbar">
+        <div class="title"><i class="fas fa-id-card"></i> تفاصيل طلب التسجيل #{{ rec.id }}</div>
+        <div class="btns">
+            <a class="btn" href="/admin/online-registration"><i class="fas fa-arrow-right"></i> رجوع للقائمة</a>
+            <a class="btn" href="/admin/dashboard"><i class="fas fa-home"></i> لوحة المدير</a>
+            <a class="btn" href="/admin/students"><i class="fas fa-users"></i> الطلاب</a>
+        </div>
+    </div>
+
+    <!-- معلومات الطلب وعرض الحالة -->
+    <div class="card">
+        <div class="section-title"><i class="fas fa-clipboard-list"></i> بيانات الطلب</div>
+        <div class="grid">
+            <div class="field"><div class="label">اسم الطالب</div><div class="value">{{ rec.student_name }}</div></div>
+            <div class="field"><div class="label">رقم/كود التسجيل</div><div class="value">{{ rec.registration_number or '—' }}</div></div>
+            <div class="field"><div class="label">المستوى</div><div class="value">{{ rec.level_type or '—' }}</div></div>
+            <div class="field"><div class="label">الصف</div><div class="value">{{ rec.class_level or '—' }}</div></div>
+            <div class="field"><div class="label">حالة الطلب</div><div class="value">{% set st=(rec.status or '').lower() %}{% if st=='new' %}<span class="badge new">جديد</span>{% elif st=='review' %}<span class="badge review">قيد المراجعة</span>{% else %}<span class="badge done">مكتمل</span>{% endif %}</div></div>
+            <div class="field"><div class="label">اسم ولي الأمر</div><div class="value">{{ rec.guardian_name or '—' }}</div></div>
+            <div class="field"><div class="label">رقم الهاتف</div><div class="value">{{ rec.phone or '—' }}</div></div>
+            {% if settings %}
+            <div class="field"><div class="label">رقم حساب المدرسة</div><div class="value">{{ settings.bank_account_number or '—' }}</div></div>
+            <div class="field"><div class="label">البنك</div><div class="value">{{ settings.bank_name or '—' }}</div></div>
+            <div class="field"><div class="label">اسم الحساب</div><div class="value">{{ settings.bank_account_holder or '—' }}</div></div>
+            {% if settings.bank_qr_path %}
+            <div class="field" style="text-align:center;">
+                <div class="label">رمز QR للحساب</div>
+                <a href="{{ url_for('static', filename='uploads/' + settings.bank_qr_path) }}" target="_blank" rel="noopener" title="فتح QR في نافذة جديدة">
+                    <img src="{{ url_for('static', filename='uploads/' + settings.bank_qr_path) }}" alt="QR الحساب" style="max-width:100%; max-height:220px; object-fit:contain; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.08);" onerror="this.style.display='none'">
+                </a>
+            </div>
+            {% endif %}
+            {% endif %}
+            <div class="field" style="text-align:center;">
+                <div class="label">صورة الطالب</div>
+                {% if rec.student_photo_path %}
+                    <a href="{{ url_for('static', filename='uploads/' + rec.student_photo_path) }}" onclick="return openImgModal(this.getAttribute('href'));" rel="noopener" title="تكبير الصورة">
+                        <img src="{{ url_for('static', filename='uploads/' + rec.student_photo_path) }}" alt="صورة الطالب" style="max-width:100%; max-height:260px; object-fit:contain; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.08);" onerror="this.style.display='none'">
+                    </a>
+                {% else %}
+                    <div class="muted">لا توجد صورة طالب</div>
+                {% endif %}
+            </div>
+            <div class="field" style="text-align:center;">
+                <div class="label">صورة آخر نتيجة</div>
+                {% if rec.report_card_path %}
+                    <a href="{{ url_for('static', filename='uploads/' + rec.report_card_path) }}" onclick="return openImgModal(this.getAttribute('href'));" rel="noopener" title="تكبير الصورة">
+                        <img src="{{ url_for('static', filename='uploads/' + rec.report_card_path) }}" alt="آخر نتيجة" style="max-width:100%; max-height:260px; object-fit:contain; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.08);" onerror="this.style.display='none'">
+                    </a>
+                {% else %}
+                    <div class="muted">لا توجد صورة نتيجة</div>
+                {% endif %}
+            </div>
+            <div class="field" style="grid-column:1/-1;"><div class="label">ملاحظات</div><div class="notes">{{ rec.notes or '—' }}</div></div>
+            <div class="field"><div class="label">تاريخ الإنشاء</div><div class="value">{{ rec.created_at.strftime('%Y-%m-%d %H:%M') if rec.created_at else '—' }}</div></div>
+            <div class="field"><div class="label">تاريخ التحديث</div><div class="value">{{ rec.updated_at.strftime('%Y-%m-%d %H:%M') if rec.updated_at else '—' }}</div></div>
+        </div>
+        <div class="row-actions" style="margin-top:10px;">
+          <button class="btn warn" onclick="setStatus({{ rec.id }}, 'review')"><i class="fas fa-hourglass-half"></i> تعيين قيد المراجعة</button>
+          <button class="btn" onclick="setStatus({{ rec.id }}, 'new')"><i class="fas fa-rotate-left"></i> إعادة كـ جديد</button>
+          {% if (rec.status or '').lower() != 'done' %}
+          <button class="btn brand" onclick="openAcceptModal({{ rec.id }})"><i class="fas fa-check"></i> قبول الطلب وإضافة الطالب</button>
+          {% else %}
+          <button class="btn ok" onclick="openLatestReceipt({{ rec.id }})"><i class="fas fa-receipt"></i> فتح آخر إيصال</button>
+          <button class="btn" onclick="openLatestReceiptWhatsApp({{ rec.id }})"><i class="fab fa-whatsapp"></i> واتساب الإيصال</button>
+          {% endif %}
+          <button class="btn" onclick="contactAdminWA({{ rec.id }})"><i class="fab fa-whatsapp"></i> مراسلة الإدارة</button>
+          {% if rec.phone %}
+          <button class="btn" onclick="contactGuardianWA({{ rec.id }})"><i class="fab fa-whatsapp"></i> مراسلة ولي الأمر</button>
+          {% endif %}
+        </div>
+    </div>
+
+    <!-- نموذج تعديل سريع -->
+    <div class="card">
+        <div class="section-title"><i class="fas fa-pen"></i> تعديل بيانات الطلب</div>
+        <form class="form" method="post" action="{{ url_for('admin.online_registration_edit', req_id=rec.id) }}">
+            <div>
+                <label class="label">اسم الطالب</label>
+                <input class="input" name="student_name" value="{{ rec.student_name }}" />
+            </div>
+            <div>
+                <label class="label">رقم/كود التسجيل</label>
+                <input class="input" name="registration_number" value="{{ rec.registration_number or '' }}" />
+            </div>
+            <div>
+                <label class="label">المستوى</label>
+                <input class="input" name="level_type" value="{{ rec.level_type or '' }}" placeholder="ابتدائي/متوسط" />
+            </div>
+            <div>
+                <label class="label">الصف</label>
+                <input class="input" name="class_level" value="{{ rec.class_level or '' }}" placeholder="الأول/الثاني ..." />
+            </div>
+            <div>
+                <label class="label">اسم ولي الأمر</label>
+                <input class="input" name="guardian_name" value="{{ rec.guardian_name or '' }}" />
+            </div>
+            <div>
+                <label class="label">رقم الهاتف</label>
+                <input class="input" name="phone" value="{{ rec.phone or '' }}" />
+            </div>
+            <div style="grid-column:1/-1;">
+                <label class="label">ملاحظات</label>
+                <textarea class="textarea" name="notes" rows="3">{{ rec.notes or '' }}</textarea>
+            </div>
+            <div style="grid-column:1/-1; display:flex; gap:8px; justify-content:flex-end;">
+                <button class="btn" type="submit"><i class="fas fa-save"></i> حفظ التعديلات</button>
+            </div>
+        </form>
+    </div>
+
+    
+
+    <!-- نافذة قبول الطلب -->
+    <!-- عارض صور مكبرة (Lightbox) -->
+    <div id="imgLightbox" class="modal-backdrop" style="background: rgba(0,0,0,0.85);">
+        <div class="modal" style="background: transparent; box-shadow:none; max-width: 95vw;">
+            <div class="modal-header" style="border:none;">
+                <button class="btn danger" onclick="closeImgModal()"><i class="fas fa-xmark"></i> إغلاق</button>
+            </div>
+            <div class="modal-body" style="display:flex; justify-content:center; position: relative;">
+                <img id="imgLightboxImg" src="" alt="preview" style="max-width: 92vw; max-height: 82vh; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.4);" />
+                <button type="button" class="lb-nav-btn lb-nav-left" onclick="prevImg()" aria-label="السابق">&#10094;</button>
+                <button type="button" class="lb-nav-btn lb-nav-right" onclick="nextImg()" aria-label="التالي">&#10095;</button>
+            </div>
+        </div>
+    </div>
+    <div id="acceptModal" class="modal-backdrop">
+        <div class="modal">
+            <div class="modal-header">
+                <div><i class="fas fa-user-check"></i> قبول الطلب وإضافة الطالب</div>
+                <button class="btn danger" onclick="closeModal()"><i class="fas fa-xmark"></i> إغلاق</button>
+            </div>
+            <div class="modal-body">
+                <div>
+                    <label class="label">اختر الفصل المناسب</label>
+                    <select id="classroomSelect" class="select"></select>
+                    <div class="muted">يتم عرض الفصول التي تتوافق مع المستوى/الصف المطلوب.</div>
+                </div>
+                <div>
+                    <label class="label">دفعة أولى (اختياري) — ألف جنيه</label>
+                    <input id="feesAmountK" class="input" type="number" step="0.1" min="0" placeholder="مثال: 5 يعني 5000 جنيه" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeModal()">إلغاء</button>
+                <button id="acceptBtn" class="btn ok" onclick="acceptSubmit({{ rec.id }})"><i class="fas fa-user-plus"></i> إضافة الطالب</button>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

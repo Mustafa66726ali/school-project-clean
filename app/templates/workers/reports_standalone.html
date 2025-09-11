@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقارير مالية العمال</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{ --brand:#667eea; --brand2:#764ba2; --ring:#e5e7eb; }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font-family:'Cairo', Arial, sans-serif; background:linear-gradient(135deg, var(--brand) 0%, var(--brand2) 100%); color:#0f172a; min-height:100vh; }
+    .top-navbar{ background:rgba(255,255,255,.95); backdrop-filter:blur(10px); padding:15px 25px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:1000; box-shadow:0 2px 15px rgba(0,0,0,.1);} 
+    .dashboard-btn{ background:linear-gradient(135deg, var(--brand), var(--brand2)); color:#fff; border:none; padding:12px 20px; border-radius:12px; display:inline-flex; align-items:center; gap:8px; cursor:pointer; box-shadow:0 4px 15px rgba(102,126,234,.3); font-weight:600; }
+    .content-wrapper{ padding:30px 20px; display:flex; align-items:flex-start; justify-content:center; }
+    .main-container{ width:100%; max-width:1200px; background:rgba(255,255,255,.95); backdrop-filter:blur(10px); border-radius:20px; box-shadow:0 20px 40px rgba(0,0,0,.1); padding:24px; }
+    .header{ text-align:center; margin-bottom:20px; }
+    .title{ font-size:26px; font-weight:800; background:linear-gradient(135deg, var(--brand), var(--brand2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+    .grid{ display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
+    @media (max-width: 900px){ .grid{ grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 540px){ .grid{ grid-template-columns: 1fr; } }
+    .kpi{ background:#fff; border:1px solid var(--ring); border-radius:14px; padding:14px; box-shadow:0 10px 24px rgba(0,0,0,.06); }
+    .kpi .lbl{ color:#475569; font-size:12px; }
+    .kpi .val{ font-weight:800; font-size:22px; }
+    .section{ margin-top:16px; background:#fff; border:1px solid var(--ring); border-radius:14px; box-shadow:0 10px 24px rgba(0,0,0,.06); }
+    .section h3{ margin:0; padding:14px; border-bottom:1px solid var(--ring); font-size:16px; font-weight:800; }
+    .section .body{ padding:14px; }
+    .chart-card{ background:#fff; border:1px solid var(--ring); border-radius:14px; padding:14px; box-shadow:0 10px 24px rgba(0,0,0,.06); }
+  </style>
+</head>
+<body>
+  <div class="top-navbar">
+    <button class="dashboard-btn" onclick="location.href='/admin/dashboard'"><i class="fas fa-tachometer-alt"></i> لوحة التحكم</button>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <a class="dashboard-btn" style="background:#fff;color:#374151;border:1px solid var(--ring);box-shadow:none;" href="/workers/"><i class="fas fa-users-cog"></i> العمال</a>
+    </div>
+  </div>
+
+  <div class="content-wrapper">
+    <div class="main-container">
+      <div class="header">
+        <div class="title">التقارير المالية للعمال</div>
+        <div style="color:#6c757d">إجماليات وحركات شهرية للرواتب، الحوافز، والسلف</div>
+      </div>
+
+      <div class="grid">
+        <div class="kpi"><div class="lbl">إجمالي الرواتب المدفوعة</div><div class="val">{{ '%.2f'|format(total_salaries) }}</div></div>
+        <div class="kpi"><div class="lbl">إجمالي الحوافز</div><div class="val">{{ '%.2f'|format(total_bonuses) }}</div></div>
+        <div class="kpi"><div class="lbl">إجمالي السلف</div><div class="val">{{ '%.2f'|format(total_advances) }}</div></div>
+        <div class="kpi"><div class="lbl">السلف غير المسددة</div><div class="val">{{ '%.2f'|format(outstanding_advances) }}</div></div>
+      </div>
+
+      <div class="section" style="margin-top:16px;">
+        <h3><i class="fas fa-sack-dollar"></i> الميزانية المتاحة</h3>
+        <div class="body">
+          <div class="kpi"><div class="lbl">المتاح حالياً</div><div class="val">{{ '%.2f'|format(budget) }}</div></div>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:16px;">
+        <div class="chart-card">
+          <div style="font-weight:800;margin-bottom:8px;"><i class="fas fa-chart-line"></i> الرواتب شهرياً</div>
+          <canvas id="salariesChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <div style="font-weight:800;margin-bottom:8px;"><i class="fas fa-chart-area"></i> الحوافز شهرياً</div>
+          <canvas id="bonusesChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <div style="font-weight:800;margin-bottom:8px;"><i class="fas fa-chart-area"></i> السلف شهرياً</div>
+          <canvas id="advancesChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <div style="font-weight:800;margin-bottom:8px;"><i class="fas fa-list"></i> ملاحظات</div>
+          <div style="color:#475569; font-size:13px;">يمكنك تخصيص هذه الصفحة لاحقاً لإضافة جداول تفصيلية للحركات، وتصدير CSV/XLSX.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toSeries(arr){ return (arr||[]).map(it=>({x: it.m, y: it.v})); }
+    const salaries = toSeries({{ salaries_series|tojson }});
+    const bonuses = toSeries({{ bonuses_series|tojson }});
+    const advances = toSeries({{ advances_series|tojson }});
+
+    function lineChart(el, data, color){
+      const ctx=document.getElementById(el).getContext('2d');
+      new Chart(ctx, {
+        type: 'line',
+        data: { labels: data.map(d=>d.x), datasets:[{ label: '', data: data.map(d=>d.y), borderColor: color, backgroundColor: color+'33', fill:true, tension:.3, borderWidth:2 }]},
+        options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true } } }
+      });
+    }
+    lineChart('salariesChart', salaries, '#10b981');
+    lineChart('bonusesChart', bonuses, '#3b82f6');
+    lineChart('advancesChart', advances, '#f59e0b');
+  </script>
+</body>
+</html>

@@ -5,6 +5,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from flask_login import login_required, current_user
 from app import db
 from app.models.financial import Revenue, FinancialSummary, StudentFee, Expense
+from app.models.worker_finance import SchoolBudget, BudgetLedger
 from app.models.classroom import Classroom
 from sqlalchemy import func, extract
 from datetime import datetime, timedelta
@@ -387,8 +388,12 @@ def add_expense_api():
             expense_date=datetime.utcnow()
         )
         
-        # حفظ في قاعدة البيانات
+        # حفظ في قاعدة البيانات + خصم من الميزانية وتسجيل قيد
         db.session.add(new_expense)
+        db.session.flush()  # للحصول على ID المصروف
+        budget = SchoolBudget.get_single()
+        budget.available_amount = (budget.available_amount or 0) - amount
+        db.session.add(BudgetLedger(ref_type='expense', ref_id=new_expense.id, amount=-amount, note=f"Expense: {new_expense.name}"))
         db.session.commit()
         
         return jsonify({
@@ -412,7 +417,10 @@ def delete_expense_api(expense_id):
     try:
         # البحث عن المصروف
         expense = Expense.query.get_or_404(expense_id)
-        # حذف المصروف
+        # إعادة المبلغ إلى الميزانية وعمل قيد عكسي ثم حذف
+        budget = SchoolBudget.get_single()
+        budget.available_amount = (budget.available_amount or 0) + float(expense.amount or 0)
+        db.session.add(BudgetLedger(ref_type='expense_reversal', ref_id=expense.id, amount=float(expense.amount or 0), note=f"Reversal: {expense.name}"))
         db.session.delete(expense)
         db.session.commit()
         return jsonify({
@@ -552,6 +560,9 @@ def update_expense_api(expense_id):
                 'message': 'مبلغ غير صحيح'
             }), 400
         
+        # احسب فرق المبلغ لتعديل الميزانية
+        old_amount = float(expense.amount or 0.0)
+        
         # تحديث بيانات المصروف
         expense.name = data['name'].strip()
         expense.category = data['type'].strip()
@@ -560,6 +571,14 @@ def update_expense_api(expense_id):
         expense.reason = data['reason'].strip()
         expense.notes = data.get('notes', '').strip()
         expense.description = f"{data['name']} - {data['reason']}"
+        
+        # تعديل الميزانية حسب الفارق وتسجيل قيد
+        delta = float(amount) - old_amount
+        if abs(delta) > 1e-9:
+            budget = SchoolBudget.get_single()
+            budget.available_amount = (budget.available_amount or 0) - delta
+            note = 'Expense edit increase' if delta > 0 else 'Expense edit decrease'
+            db.session.add(BudgetLedger(ref_type='expense_edit', ref_id=expense.id, amount=-delta, note=note))
         
         # حفظ في قاعدة البيانات
         db.session.commit()

@@ -266,6 +266,12 @@
         <div class="header">
             <h1><i class="fas fa-list-alt"></i> قائمة جداول الامتحانات</h1>
             <div class="header-actions">
+                <a href="{{ url_for('exam.classroom_dashboard') }}" class="btn btn-secondary">
+                    <i class="fas fa-table"></i> لوحة جدول الفصل
+                </a>
+                <a href="{{ url_for('exam.add_exam_timetable') }}" class="btn btn-primary">
+                    <i class="fas fa-calendar-plus"></i> إضافة جدول امتحان للفصل
+                </a>
                 <a href="{{ url_for('exam.add_exam') }}" class="btn btn-primary">
                     <i class="fas fa-plus"></i> إضافة جدول جديد
                 </a>
@@ -374,7 +380,7 @@
                     </thead>
                     <tbody>
                         {% for exam in exams.items %}
-                        <tr>
+                        <tr data-date="{{ exam.exam_date.strftime('%Y-%m-%d') }}" data-start="{{ exam.start_time.strftime('%H:%M') }}" data-end="{{ exam.end_time.strftime('%H:%M') }}">
                             <td>{{ exam.subject.name }}</td>
                             <td>{{ exam.classroom.name }}</td>
                             <td>{{ exam.exam_date.strftime('%Y/%m/%d') }}</td>
@@ -383,9 +389,7 @@
                             <td>{{ exam.exam_room }}</td>
                             <td>{{ exam.exam_type }}</td>
                             <td>
-                                <span class="status-badge status-{{ exam.status }}">
-                                    {{ exam.status }}
-                                </span>
+                                <span class="status-badge list-status" data-default="{{ exam.status }}">{{ exam.status }}</span>
                             </td>
                             <td>
                                 <div class="action-buttons">
@@ -443,9 +447,17 @@
                 <i class="fas fa-search"></i>
                 <h3>لا توجد نتائج</h3>
                 <p>لم يتم العثور على جداول امتحانات تطابق معايير البحث المحددة</p>
-                <a href="{{ url_for('exam.add_exam') }}" class="btn btn-primary">
-                    <i class="fas fa-plus"></i> إضافة جدول جديد
-                </a>
+                <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                    <a href="{{ url_for('exam.classroom_dashboard') }}" class="btn btn-secondary">
+                        <i class="fas fa-table"></i> لوحة جدول الفصل
+                    </a>
+                    <a href="{{ url_for('exam.add_exam_timetable') }}" class="btn btn-primary">
+                        <i class="fas fa-calendar-plus"></i> إضافة جدول امتحان للفصل
+                    </a>
+                    <a href="{{ url_for('exam.add_exam') }}" class="btn btn-secondary">
+                        <i class="fas fa-plus"></i> إضافة جدول فردي
+                    </a>
+                </div>
             </div>
             {% endif %}
         </div>
@@ -478,6 +490,40 @@
             select.addEventListener('change', function() {
                 this.form.submit();
             });
+        });
+
+        // Dynamic status coloring by current time
+        function computeStatus(dateStr, startStr, endStr, fallback){
+            try {
+                const now = new Date();
+                const yyyy = now.getFullYear();
+                const mm = String(now.getMonth()+1).padStart(2,'0');
+                const dd = String(now.getDate()).padStart(2,'0');
+                const todayStr = `${yyyy}-${mm}-${dd}`;
+                const start = new Date(`${dateStr}T${startStr}`);
+                const end = new Date(`${dateStr}T${endStr}`);
+                if (end < now) return 'تم الامتحان';
+                if (dateStr === todayStr && start <= now && end > now) return 'جاري الامتحان الآن';
+                return 'مجدول';
+            } catch(_) { return fallback || 'مجدول'; }
+        }
+        function applyRowStatuses(){
+            document.querySelectorAll('tbody tr[data-date]').forEach(tr => {
+                const dateStr = tr.getAttribute('data-date');
+                const startStr = tr.getAttribute('data-start');
+                const endStr = tr.getAttribute('data-end');
+                const badge = tr.querySelector('.list-status');
+                if (!badge) return;
+                const st = computeStatus(dateStr, startStr, endStr, badge.getAttribute('data-default'));
+                badge.textContent = st;
+                // recolor inline for consistency with the rest of UI
+                badge.style.background = (st === 'تم الامتحان') ? '#27ae60' : (st.startsWith('جاري') ? '#f39c12' : '#3498db');
+                badge.style.color = '#fff';
+            });
+        }
+        document.addEventListener('DOMContentLoaded', function(){
+            applyRowStatuses();
+            setInterval(applyRowStatuses, 10000);
         });
     </script>
 </body>

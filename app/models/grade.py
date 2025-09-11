@@ -12,6 +12,10 @@ class Grade(db.Model):
 
     score = db.Column(db.Float, nullable=False)
     max_score = db.Column(db.Float, nullable=False, default=100.0)
+    # new fields for pass/evaluation tracking
+    min_required = db.Column(db.Float, nullable=True)
+    pass_status = db.Column(db.String(10), nullable=True)  # 'ناجح' أو 'راسب'
+    evaluation = db.Column(db.String(20), nullable=True)   # تقدير نصي
     notes = db.Column(db.String(200))
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)

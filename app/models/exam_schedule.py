@@ -28,6 +28,9 @@ class ExamSchedule(db.Model):
     syllabus = db.Column(db.Text, comment='المنهج المطلوب')
     allowed_materials = db.Column(db.Text, comment='الأدوات المسموحة')
     notes = db.Column(db.Text, comment='ملاحظات خاصة')
+    # الدرجات
+    min_mark = db.Column(db.Numeric(5,2), nullable=True, comment='الدرجة الصغرى')
+    max_mark = db.Column(db.Numeric(5,2), nullable=True, comment='الدرجة الكبرى')
     
     # معلومات النظام
     created_at = db.Column(db.DateTime, default=datetime.utcnow, comment='تاريخ الإضافة')
@@ -149,6 +152,8 @@ class ExamSchedule(db.Model):
             'status': dynamic_status,  # استخدام الحالة الديناميكية
             'status_color': self.status_color,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M'),
+            'min_mark': float(self.min_mark) if self.min_mark is not None else None,
+            'max_mark': float(self.max_mark) if self.max_mark is not None else None,
             'is_upcoming': self.is_upcoming,
             'is_today': self.is_today
         }

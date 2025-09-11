@@ -745,12 +745,22 @@ document.getElementById('bonusPaymentForm').addEventListener('submit', function(
 });
 
 // سلفية
-document.getElementById('advanceForm').addEventListener('submit', function(e) {
+function bindAdvanceFormOnce() {
+    const form = document.getElementById('advanceForm');
+    if (!form) return;
+    if (form.dataset.bound === '1') return; // avoid double-binding
+    form.dataset.bound = '1';
+    form.addEventListener('submit', onAdvanceFormSubmit);
+}
+
+function onAdvanceFormSubmit(e) {
     e.preventDefault();
+    const form = e.currentTarget || document.getElementById('advanceForm');
     const amountEl = document.getElementById('advanceAmount');
     const descEl = document.getElementById('advanceDescription');
     const amount = amountEl ? amountEl.value : '';
     const description = descEl ? descEl.value : '';
+    const teacherId = getTeacherId();
 
     // تحقق واجهة مرئية قبل الإرسال
     let hasError = false;
@@ -763,19 +773,23 @@ document.getElementById('advanceForm').addEventListener('submit', function(e) {
         hasError = true;
         if (descEl) descEl.classList.add('is-invalid');
     }
+    if (!teacherId) {
+        showAlert('خطأ: لم يتم العثور على معرف المدرس', 'error');
+        return;
+    }
     if (hasError) {
         showAlert('الرجاء إدخال مبلغ صحيح وسبب السلفية', 'warning');
         return;
     }
-    const submitBtn = this.querySelector('button[type="submit"]');
+    const submitBtn = form.querySelector('button[type="submit"]');
     const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
     if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>جارٍ التنفيذ...';
     }
     
-    console.debug('[Advance] POST /teachers/give_advance start');
-    fetch(`/teachers/give_advance/${getTeacherId()}`, {
+    try { console.debug('[Advance] POST /teachers/give_advance start', { teacherId, amount: parseFloat(amount) }); } catch(_) {}
+    fetch(`/teachers/give_advance/${teacherId}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -787,7 +801,7 @@ document.getElementById('advanceForm').addEventListener('submit', function(e) {
         })
     })
     .then(async response => {
-        console.debug('[Advance] Response status:', response.status);
+        try { console.debug('[Advance] Response status:', response.status); } catch(_) {}
         const data = await response.json().catch(() => ({}));
         return { ok: response.ok, data };
     })
@@ -834,7 +848,7 @@ document.getElementById('advanceForm').addEventListener('submit', function(e) {
                 const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
                 modal.hide();
             } catch (_) {}
-            document.getElementById('advanceForm').reset();
+            try { document.getElementById('advanceForm').reset(); } catch(_) {}
 
             // خزّن معلومات آخر سلفة لإظهار لمحة وتمييز بصري عند عرض القائمة
             try {
@@ -859,16 +873,24 @@ document.getElementById('advanceForm').addEventListener('submit', function(e) {
         }
     })
     .catch(error => {
-        console.error('Error:', error);
+        try { console.error('Error:', error); } catch(_) {}
         showAlert('حدث خطأ في الاتصال', 'error');
     })
     .finally(() => {
         if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = originalBtnHtml;
+            submitBtn.innerHTML = originalBtnHtml || 'إعطاء السلفية';
         }
     });
-});
+}
+
+// Bind advance form on DOM ready and when modal is shown (in case of dynamic reloads)
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindAdvanceFormOnce);
+} else {
+    bindAdvanceFormOnce();
+}
+document.getElementById('advanceModal')?.addEventListener('shown.bs.modal', bindAdvanceFormOnce);
 
 // عرض الحوافز
 document.getElementById('viewBonusesModal').addEventListener('show.bs.modal', function() {
@@ -899,21 +921,57 @@ document.getElementById('viewPaymentsModal').addEventListener('show.bs.modal', f
 // عرض السلفيات
 // مساعد: تحميل قائمة السلفيات مع خيار إبراز أحدث سلفة
 function loadAdvancesList(tryHighlight = false) {
-    fetch(`/teacher/${getTeacherId()}/advances`)
-        .then(response => response.text())
-        .then(html => {
-            const container = document.getElementById('advancesContent');
-            if (!container) return;
-            container.innerHTML = html;
-            if (tryHighlight) {
-                highlightLatestAdvance(container);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            const container = document.getElementById('advancesContent');
-            if (container) container.innerHTML = '<p class="text-danger">حدث خطأ في تحميل البيانات</p>';
-        });
+    const container = document.getElementById('advancesContent');
+    if (!container) return;
+    // حالة تحميل مبدئية
+    container.innerHTML = '<div class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin me-2"></i>جارٍ التحميل...</div>';
+
+    fetch(`/teachers/${getTeacherId()}/advances`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+            'Accept': 'text/html'
+        }
+    })
+    .then(response => {
+        // إذا كان هناك إعادة توجيه (مثلاً لصفحة تسجيل الدخول) اعتبرها مشكلة صلاحيات
+        if (response.redirected || response.status === 401 || response.status === 403) {
+            throw new Error('unauthorized');
+        }
+        if (!response.ok) {
+            throw new Error('http_' + response.status);
+        }
+        return response.text();
+    })
+    .then(html => {
+        try { console.debug('[Advances] loaded HTML length:', (html||'').length); } catch(_) {}
+        // إن كان المحتوى يبدو كصفحة دخول، أعرض رسالة واضحة
+        const lower = (html || '').toLowerCase();
+        if (lower.includes('type="password"') || lower.includes('name="password"') || lower.includes('تسجيل الدخول')) {
+            container.innerHTML = '<div class="alert alert-warning m-0"><i class="fas fa-lock me-2"></i>انتهت صلاحية الجلسة. الرجاء إعادة تسجيل الدخول كمسؤول ثم أعد المحاولة.</div>';
+            return;
+        }
+
+        // إن كان المحتوى فارغاً تماماً، أعرض رسالة بدلاً من تركه فارغاً
+        const trimmed = (html || '').trim();
+        if (!trimmed) {
+            container.innerHTML = '<div class="text-center text-muted py-4">لا توجد بيانات سلفيات لعرضها حالياً</div>';
+            return;
+        }
+
+        container.innerHTML = html;
+        if (tryHighlight) {
+            highlightLatestAdvance(container);
+        }
+    })
+    .catch(error => {
+        console.error('Advances load error:', error);
+        if (String(error.message).includes('unauthorized')) {
+            container.innerHTML = '<div class="alert alert-warning m-0"><i class="fas fa-lock me-2"></i>ليس لديك صلاحية لعرض السلفيات. الرجاء إعادة تسجيل الدخول كمسؤول.</div>';
+        } else {
+            container.innerHTML = '<div class="alert alert-danger m-0">حدث خطأ في تحميل بيانات السلفيات. الرجاء المحاولة لاحقاً.</div>';
+        }
+    });
 }
 
 // إبراز آخر سلفة مضافة وإظهار لمحة صغيرة بالأعلى (نافذة جميلة)
@@ -945,9 +1003,52 @@ function highlightLatestAdvance(container) {
 }
 
 // عند فتح مودال السلفيات حمّل القائمة وربما أبرِز آخر سلفة
-document.getElementById('viewAdvancesModal').addEventListener('show.bs.modal', function() {
-    // أبرِز إذا كان لدينا عملية إضافة حديثة
-    const shouldHighlight = !!(window._lastAdvanceAdded && (Date.now() - window._lastAdvanceAdded.t < 45000));
-    loadAdvancesList(shouldHighlight);
-});
+// ربط تحميل السلفيات عند فتح المودال وعند النقر على الزر
+(function bindAdvancesModalHandlers() {
+    try {
+        const modalEl = document.getElementById('viewAdvancesModal');
+        if (!modalEl) return;
+
+        // عند بدء الفتح (قبل العرض)
+        modalEl.addEventListener('show.bs.modal', function() {
+            const teacherId = getTeacherId();
+            const container = document.getElementById('advancesContent');
+            if (!teacherId) {
+                if (container) container.innerHTML = '<div class="alert alert-danger m-0">لم يتم العثور على معرف المدرس. الرجاء تحديث الصفحة.</div>';
+                return;
+            }
+            const shouldHighlight = !!(window._lastAdvanceAdded && (Date.now() - window._lastAdvanceAdded.t < 45000));
+            loadAdvancesList(shouldHighlight);
+        });
+
+        // بعد العرض الكامل: أعد المحاولة إن بقي القسم فارغاً لسبب ما
+        modalEl.addEventListener('shown.bs.modal', function() {
+            const container = document.getElementById('advancesContent');
+            // إن كان فارغاً أو يحتوي فقط على تعليقات/مسافات فسنحاول مرة أخرى
+            const contentText = (container?.textContent || '').trim();
+            if (!contentText) {
+                setTimeout(() => {
+                    const shouldHighlight = !!(window._lastAdvanceAdded && (Date.now() - window._lastAdvanceAdded.t < 45000));
+                    loadAdvancesList(shouldHighlight);
+                }, 250);
+            }
+        });
+
+        // التحميل أيضاً عند النقر على أي زر يفتح هذا المودال
+        document.querySelectorAll('[data-bs-target="#viewAdvancesModal"]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const shouldHighlight = !!(window._lastAdvanceAdded && (Date.now() - window._lastAdvanceAdded.t < 45000));
+                loadAdvancesList(shouldHighlight);
+            });
+        });
+
+        // في حال كان المودال مفتوحاً بالفعل عند تحميل السكربت (حالات نادرة)
+        if (modalEl.classList.contains('show')) {
+            const shouldHighlight = !!(window._lastAdvanceAdded && (Date.now() - window._lastAdvanceAdded.t < 45000));
+            loadAdvancesList(shouldHighlight);
+        }
+    } catch (e) {
+        console.warn('bindAdvancesModalHandlers error', e);
+    }
+})();
 </script>

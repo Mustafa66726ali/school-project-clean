@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ 'إضافة عضو' if not rec else ('تعديل: ' ~ rec.name) }}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    :root { --brand:#4f46e5; --muted:#6b7280; --card:#ffffff; }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font-family:'Cairo', Arial, sans-serif; background:#f5f7fb; color:#0f172a; }
+    .container{ max-width:900px; margin:20px auto; padding:0 16px; }
+    .topbar{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .title{ display:flex; align-items:center; gap:10px; font-size:22px; font-weight:800; }
+    .btn{ display:inline-flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; background:#fff; color:#374151; text-decoration:none; border:0; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,.06); }
+    .btn.primary{ background:var(--brand); color:#fff; }
+    .card{ background:#fff; border-radius:14px; box-shadow:0 10px 20px rgba(0,0,0,.08); padding:14px; }
+    .form{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    @media (max-width:768px){ .form{ grid-template-columns: 1fr; } }
+    .input, .textarea{ width:100%; padding:10px 12px; border-radius:10px; border:1px solid #e5e7eb; outline:none; background:#fff; }
+    .label{ font-size:12px; color:var(--muted); margin-bottom:6px; display:block; }
+    .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .avatar{ height:120px; width:120px; border-radius:50%; object-fit:cover; border:3px solid #a5b4fc; box-shadow:0 8px 18px rgba(79,70,229,.25); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="title"><i class="fas fa-user-pen"></i> {{ 'إضافة عضو' if not rec else ('تعديل: ' ~ rec.name) }}</div>
+      <div class="row">
+        <a class="btn" href="/admin/landing-staff"><i class="fas fa-users"></i> قائمة الطاقم</a>
+        <a class="btn" href="/admin/dashboard"><i class="fas fa-home"></i> لوحة التحكم</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <form class="form" method="post" action="{{ form_action }}" enctype="multipart/form-data">
+        <div>
+          <label class="label">الاسم</label>
+          <input class="input" name="name" value="{{ rec.name if rec else '' }}" required />
+        </div>
+        <div>
+          <label class="label">المسمى الوظيفي</label>
+          <input class="input" name="role_title" value="{{ rec.role_title if rec else '' }}" />
+        </div>
+        <div style="grid-column:1/-1;">
+          <label class="label">نبذة مختصرة</label>
+          <textarea class="textarea" name="bio" rows="3">{{ rec.bio if rec else '' }}</textarea>
+        </div>
+        <div>
+          <label class="label">الترتيب</label>
+          <input class="input" type="number" name="order_index" value="{{ rec.order_index if rec else 0 }}" />
+        </div>
+        <div>
+          <label class="label">الحالة</label>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input id="chkActive" type="checkbox" name="is_active" {{ 'checked' if (rec and rec.is_active) or (not rec) else '' }} />
+            <label for="chkActive">فعال</label>
+          </div>
+        </div>
+        <div>
+          <label class="label">الصورة (اختياري)</label>
+          <input class="input" type="file" name="photo" accept="image/*" onchange="preview(this)" />
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <img id="imgPrev" class="avatar" src="{{ url_for('static', filename=rec.photo_path) if rec and rec.photo_path else '' }}" alt="preview" style="display: {{ 'block' if rec and rec.photo_path else 'none' }};" />
+        </div>
+        <div style="grid-column:1/-1; display:flex; gap:8px; justify-content:flex-end;">
+          <button class="btn" type="reset"><i class="fas fa-rotate-left"></i> إعادة تعيين</button>
+          <button class="btn primary" type="submit"><i class="fas fa-save"></i> حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function preview(input){
+      const f = input.files && input.files[0];
+      if(!f) return;
+      const url = URL.createObjectURL(f);
+      const img = document.getElementById('imgPrev');
+      img.src = url; img.style.display='block';
+    }
+  </script>
+</body>
+</html>

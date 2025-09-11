@@ -16,6 +16,8 @@ from app.models.teacher_notification import TeacherNotification
 from app.models.admin_notification import AdminNotification
 from datetime import datetime, date
 from app.realtime import broadcaster
+from app.models.school_settings import SchoolSettings
+from datetime import timedelta
 
 teacher_bp = Blueprint('teacher', __name__, url_prefix='/teachers')
 
@@ -27,6 +29,13 @@ def add_salary_confirmed(teacher_id):
     try:
         teacher = Teacher.query.get_or_404(teacher_id)
         data = request.get_json()
+        # تحقق من دورة الصرف
+        settings = SchoolSettings.get_or_create()
+        days = int(settings.payroll_cycle_days) if settings and settings.payroll_cycle_days else None
+        if days and settings.payroll_last_distributed_at:
+            next_due = settings.payroll_last_distributed_at + timedelta(days=days)
+            if datetime.utcnow() < next_due:
+                return jsonify({'success': False, 'message': 'لا يمكن صرف المرتب قبل حلول موعد دورة الصرف المحددة'}), 400
         # المبلغ المُرسل يكون بوحدة "ألف" (thousands).
         # نحوله إلى جنيه أولاً ثم نخزنه مضروباً في 1000 داخل قاعدة البيانات.
         salary_thousands = float(data.get('salary_amount', teacher.monthly_salary))  # بالألف
@@ -480,17 +489,69 @@ def view(id):
         available_balance = 0.0
         available_after_advances = 0.0
 
+    # بيانات مالية إضافية لمطابقة صفحة العامل
+    try:
+        from sqlalchemy import func
+        from app.models.teacher_advance import TeacherAdvance
+        from app.models.financial import FinancialSummary
+        advances = TeacherAdvance.query.filter_by(teacher_id=teacher.id).order_by(TeacherAdvance.created_at.desc()).all()
+        last_advance = advances[0] if advances else None
+        budget_available = float(FinancialSummary.get_available_balance() or 0.0)
+    except Exception:
+        advances = []
+        last_advance = None
+        budget_available = 0.0
+
+    def fmt_thousands(n: float) -> str:
+        v = float(n or 0) / 1000.0
+        s = f"{int(v)}" if abs(v - int(v)) < 1e-9 else f"{v:.1f}"
+        return f"{s} ألف"
+    def fmt_pounds(n: float) -> str:
+        try:
+            val = int(round(float(n or 0)))
+        except Exception:
+            val = 0
+        return f"{val:,} جنيه"
+
+    # الرصيد المتاح للمدرس = إجمالي المرتبات المضافة (EmployeeSalary) - متبقي السلفيات - الرواتب المصروفة فعليًا
+    try:
+        from app.models.employee_salary import EmployeeSalary
+        from sqlalchemy import func
+        added_raw = db.session.query(func.coalesce(func.sum(EmployeeSalary.net_salary), 0)).filter(
+            EmployeeSalary.employee_type == 'teacher', EmployeeSalary.employee_id == teacher.id
+        ).scalar() or 0.0
+        added_gbp = float(added_raw) / 1000.0  # مخزن ×1000
+    except Exception:
+        added_gbp = 0.0
+    # مجموع ما صُرف فعليًا من رواتب المدرس (SalaryPayment.amount بالجنيه)
+    from app.models.salary_payment import SalaryPayment
+    total_paid_teacher = db.session.query(func.coalesce(func.sum(SalaryPayment.amount), 0)).filter(
+        SalaryPayment.teacher_id == teacher.id
+    ).scalar() or 0.0
+    teacher_available = max(0.0, added_gbp - float(remaining_advances or 0.0) - float(total_paid_teacher or 0.0))
+
     return render_template(
-        'teachers/view.html',
+        'teachers/view_standalone.html',
         teacher=teacher,
         subjects=subjects,
         subject_classrooms=subject_classrooms,
+        # إجماليات منطق المدرس الحالي
         available_balance=available_balance,
         available_after_advances=available_after_advances,
         total_bonuses=total_bonuses,
         remaining_advances=remaining_advances,
         total_added_salaries=total_added,
         total_paid_expenses=total_paid,
+        # سياق جديد للعرض المستقل
+        advances=advances,
+        last_advance=last_advance,
+        budget_available=budget_available,
+        budget_available_fmt=fmt_thousands(budget_available),
+        total_added_fmt=fmt_thousands(added_gbp),
+        total_bonuses_fmt=fmt_thousands(total_bonuses),
+        remaining_advances_fmt=fmt_thousands(remaining_advances),
+        teacher_available_fmt=fmt_thousands(teacher_available),
+        teacher_available_pounds_fmt=fmt_pounds(teacher_available),
     )
 
 @teacher_bp.route('/pay_salary/<int:id>', methods=['POST'])
@@ -677,9 +738,10 @@ def add_bonus(id):
     teacher = Teacher.query.get_or_404(id)
     
     try:
-        amount = float(request.json.get('amount', 0))
-        reason = request.json.get('reason', '')
-        notes = request.json.get('notes', '')
+        payload = request.get_json(force=True, silent=True) or {}
+        amount = float(payload.get('amount', 0) or 0)
+        reason = (payload.get('reason') or '').strip()
+        notes = (payload.get('notes') or '').strip()
         
         if amount <= 0:
             return jsonify({'success': False, 'message': 'يجب أن يكون مبلغ الحافز أكبر من صفر'})
@@ -735,11 +797,11 @@ def add_bonus(id):
         
         # حساب الأرصدة الجديدة وفق المعادلة النهائية:
         # (المرتبات المضافة + الحوافز) - المصروفات - السلفيات المتبقية
-        available_after_advances = teacher.get_available_added_balance_with_bonuses_after_advances()
-        total_bonuses = teacher.get_total_bonuses()
-        remaining_advances = teacher.get_remaining_advances()
-        total_added = teacher.get_total_added_salary()
-        total_paid = teacher.get_total_paid()
+        available_after_advances = float(teacher.get_available_added_balance_with_bonuses_after_advances() or 0)
+        total_bonuses = float(teacher.get_total_bonuses() or 0)
+        remaining_advances = float(teacher.get_remaining_advances() or 0)
+        total_added = float(teacher.get_total_added_salary() or 0)
+        total_paid = float(teacher.get_total_paid() or 0)
 
         return jsonify({
             'success': True,
@@ -773,8 +835,11 @@ def give_advance(id):
     teacher = Teacher.query.get_or_404(id)
     
     try:
-        amount = float(request.json.get('amount', 0))
-        notes = request.json.get('notes', '')
+        # اجعل القراءة من JSON أكثر متانة تحسباً لاختلاف ترويسة المحتوى
+        payload = request.get_json(force=True, silent=True) or {}
+        # توقع أن المبلغ بوحدة "ألف ج.س" كما في الواجهة
+        amount = float(payload.get('amount', 0) or 0)
+        notes = (payload.get('notes') or '').strip()
         
         if amount <= 0:
             return jsonify({'success': False, 'message': 'يجب أن يكون مبلغ السلفة أكبر من صفر'})
@@ -831,14 +896,14 @@ def give_advance(id):
             db.session.rollback()
         
         # حساب الأرصدة الجديدة وفق منطق المرتبات المُضافة
-        new_balance = teacher.get_available_added_balance_after_advances()
-        total_advances = teacher.get_total_advances()
-        remaining_advances = teacher.get_remaining_advances()
+        new_balance = float(teacher.get_available_added_balance_after_advances() or 0)
+        total_advances = float(teacher.get_total_advances() or 0)
+        remaining_advances = float(teacher.get_remaining_advances() or 0)
         
         return jsonify({
             'success': True,
             'message': f'تم إعطاء سلفة {amount:,.0f} ألف ج.س بنجاح',
-            'new_balance': float(new_balance),
+            'new_balance': new_balance,
             'total_advances': total_advances,
             'remaining_advances': remaining_advances,
             'advance_date': advance.advance_date.strftime('%Y-%m-%d %H:%M')

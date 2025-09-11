@@ -22,3 +22,13 @@ from .notification import Notification
 from .notification_setting import NotificationSetting
 from .school_settings import SchoolSettings
 from .archive import ArchiveBatch, ArchiveSnapshot
+from .online_registration import OnlineRegistration
+from .landing import (
+    LandingPage,
+    LandingActivity,
+    LandingStaff,
+    LandingGallery,
+    LandingService,
+    LandingLevel,
+    LandingExamCard,
+)

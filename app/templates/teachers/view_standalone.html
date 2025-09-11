@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بيانات المدرس | {{ teacher.full_name }}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    :root{ --brand:#667eea; --brand2:#764ba2; --muted:#6b7280; --ring:#e5e7eb; }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font-family:'Cairo', Arial, sans-serif; background:linear-gradient(135deg, var(--brand) 0%, var(--brand2) 100%); color:#0f172a; min-height:100vh; }
+
+    .top-navbar{ background:rgba(255,255,255,0.95); backdrop-filter:blur(10px); padding:15px 25px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:1000; box-shadow:0 2px 15px rgba(0,0,0,.1);} 
+    .dashboard-btn{ background:linear-gradient(135deg, var(--brand), var(--brand2)); color:#fff; border:none; padding:12px 20px; border-radius:12px; display:inline-flex; align-items:center; gap:8px; cursor:pointer; box-shadow:0 4px 15px rgba(102,126,234,.3); font-weight:600; }
+    .actions{ display:flex; gap:8px; align-items:center; }
+    .btn{ display:inline-flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--ring); background:#fff; cursor:pointer; text-decoration:none; color:#374151; }
+    .btn.primary{ background:linear-gradient(135deg, var(--brand), var(--brand2)); color:#fff; border-color:transparent; }
+
+    .content{ padding:30px 20px; display:flex; justify-content:center; }
+    .container{ width:100%; max-width:1100px; background:rgba(255,255,255,0.95); backdrop-filter:blur(10px); border-radius:20px; box-shadow:0 20px 40px rgba(0,0,0,0.1); padding:24px; }
+
+    .profile{ display:flex; gap:16px; align-items:center; }
+    .avatar{ width:110px; height:110px; border-radius:18px; overflow:hidden; border:2px solid var(--ring); background:#f8fafc; display:flex; align-items:center; justify-content:center; }
+    .namecol{ display:flex; flex-direction:column; gap:6px; }
+    .title{ font-size:24px; font-weight:800; }
+    .sub{ color:var(--muted); }
+    .status-badge{ padding:6px 12px; border-radius:999px; font-weight:700; }
+
+    .toolbar{ display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; }
+    .chip-btn{ background:#fff; border:1px solid var(--ring); border-radius:12px; padding:10px 12px; display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+    .chip-btn.primary{ background:linear-gradient(135deg, var(--brand), var(--brand2)); color:#fff; border-color:transparent; }
+
+    .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-top:18px; }
+    @media (max-width: 800px){ .grid{ grid-template-columns: 1fr; } }
+    .card{ background:#fff; border:1px solid var(--ring); border-radius:14px; padding:14px; box-shadow:0 10px 24px rgba(0,0,0,.06); }
+    .card h3{ margin:0 0 10px; font-size:16px; font-weight:800; color:#111827; display:flex; align-items:center; gap:8px; }
+    .info{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    @media (max-width: 640px){ .info{ grid-template-columns: 1fr; } }
+    .item{ background:#f8fafc; border:1px solid var(--ring); border-radius:12px; padding:10px; }
+    .item .lbl{ color:#475569; font-size:12px; }
+    .item .val{ font-weight:800; color:#0f172a; }
+
+    .footer-actions{ margin-top:16px; display:flex; gap:8px; justify-content:flex-end; }
+
+    /* Modal styles */
+    .modal{ position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; padding:16px; z-index:2000; }
+    .modal.active{ display:flex; }
+    .modal-card{ width:100%; max-width:520px; background:#fff; border-radius:16px; border:1px solid var(--ring); box-shadow:0 20px 50px rgba(0,0,0,.2); overflow:hidden; }
+    .modal-head{ padding:14px; border-bottom:1px solid var(--ring); display:flex; align-items:center; justify-content:space-between; font-weight:800; }
+    .modal-body{ padding:14px; display:grid; gap:10px; }
+    .modal-foot{ padding:12px; border-top:1px solid var(--ring); display:flex; gap:8px; justify-content:flex-end; }
+    .input{ padding:12px 14px; border:1px solid var(--ring); border-radius:12px; width:100%; }
+
+    .table-min{ width:100%; border-collapse:collapse; }
+    .table-min th, .table-min td{ padding:10px; border-bottom:1px solid #eef2f7; text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="top-navbar">
+    <button class="dashboard-btn" onclick="location.href='/admin/dashboard'"><i class="fas fa-tachometer-alt"></i> لوحة التحكم</button>
+    <div class="actions">
+      <a class="btn" href="/teachers/"><i class="fas fa-arrow-right"></i> العودة للقائمة</a>
+      <a class="btn primary" href="{{ url_for('teacher.edit', id=teacher.id) }}"><i class="fas fa-edit"></i> تعديل</a>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="container">
+      <div class="profile">
+        <div class="avatar">
+          {% if teacher.photo_filename %}
+            <img src="{{ url_for('static', filename=teacher.photo_filename) }}" alt="صورة المدرس" style="width:100%;height:100%;object-fit:cover;" />
+          {% else %}
+            <img src="https://ui-avatars.com/api/?name={{ (teacher.full_name or 'Teacher')|urlencode }}&background=E5E7EB&color=111827&bold=true" alt="avatar" style="width:100%;height:100%;object-fit:cover;" />
+          {% endif %}
+        </div>
+        <div class="namecol">
+          <div class="title">{{ teacher.full_name }}</div>
+          <div class="sub">رقم المدرس: {{ teacher.teacher_number }}</div>
+          <div>
+            {% if teacher.is_active %}
+              <span class="status-badge" style="background:#dcfce7;color:#166534;">نشط</span>
+            {% else %}
+              <span class="status-badge" style="background:#fee2e2;color:#991b1b;">غير نشط</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Toolbar actions -->
+      <div class="toolbar">
+        <button class="chip-btn primary" id="btnAdvance"><i class="fas fa-sack-dollar"></i> دفع سُلفـة</button>
+        <button class="chip-btn" id="btnListAdv"><i class="fas fa-list"></i> عرض السلفيات</button>
+        <button class="chip-btn" id="btnBonus"><i class="fas fa-gift"></i> دفع حافز</button>
+        <button class="chip-btn" id="btnPay"><i class="fas fa-money-bill-wave"></i> صرف مبلغ</button>
+        <a class="chip-btn" href="{{ url_for('admin.teacher_card', teacher_id=teacher.id) }}" target="_blank"><i class="fas fa-id-card"></i> طباعة البطاقة</a>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3><i class="fas fa-id-card"></i> بيانات أساسية</h3>
+          <div class="info">
+            <div class="item"><div class="lbl">الدرجة العلمية</div><div class="val">{{ teacher.academic_degree or '-' }}</div></div>
+            <div class="item"><div class="lbl">الدرجة التدريسية</div><div class="val">{{ teacher.teaching_grade or '-' }}</div></div>
+            <div class="item"><div class="lbl">نوع العقد</div><div class="val">{{ teacher.contract_type or '-' }}</div></div>
+            <div class="item"><div class="lbl">الراتب الشهري</div><div class="val">{{ teacher.monthly_salary or '-' }}</div></div>
+            <div class="item"><div class="lbl">تاريخ التعيين</div><div class="val">{{ teacher.hire_date.strftime('%Y-%m-%d') if teacher.hire_date else '-' }}</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3><i class="fas fa-address-book"></i> بيانات اتصال</h3>
+          <div class="info">
+            <div class="item"><div class="lbl">الهاتف</div><div class="val">{{ teacher.phone or '-' }}</div></div>
+            <div class="item"><div class="lbl">البريد الإلكتروني</div><div class="val">{{ teacher.email or '-' }}</div></div>
+            <div class="item"><div class="lbl">العنوان</div><div class="val">{{ teacher.address or '-' }}</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Financial summary card -->
+      <div class="card" style="margin-top:14px;">
+        <h3><i class="fas fa-wallet"></i> السجل المالي</h3>
+        <div class="info">
+          <div class="item"><div class="lbl">الرصيد المتاح للمدرس</div><div class="val">{{ teacher_available_fmt }}</div></div>
+          <div class="item"><div class="lbl">إجمالي الرواتب المضافة</div><div class="val">{{ total_added_fmt }}</div></div>
+          <div class="item"><div class="lbl">إجمالي الحوافز</div><div class="val">{{ total_bonuses_fmt }}</div></div>
+          <div class="item"><div class="lbl">السلفيات المتبقية</div><div class="val">{{ remaining_advances_fmt }}</div></div>
+        </div>
+        <div style="color:#64748b; font-size:12px; margin-top:8px;">تنبيه: جميع المبالغ (عمليات المدرس) بوحدة الألف ج.س، ويتم عرضها كـ “ألف”.</div>
+      </div>
+
+      <div class="footer-actions">
+        <a class="btn" href="/teachers/"><i class="fas fa-arrow-right"></i> العودة</a>
+        <a class="btn primary" href="{{ url_for('teacher.edit', id=teacher.id) }}"><i class="fas fa-edit"></i> تعديل</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Advance Modal -->
+  <div class="modal" id="advanceModal">
+    <div class="modal-card">
+      <div class="modal-head"><span><i class="fas fa-sack-dollar"></i> سُلفـة للمدرس</span><button class="btn" id="closeAdvance" style="background:#fff;border:1px solid var(--ring)"><i class="fas fa-times"></i></button></div>
+      <div class="modal-body">
+        <label>المبلغ (بالألف ج.س)</label>
+        <input id="advAmount" class="input" type="number" step="0.01" min="0" />
+        <small id="advHint" style="color:#64748b;">بالجنيه: 0</small>
+        <label>ملاحظة (اختياري)</label>
+        <input id="advNote" class="input" type="text" />
+        <div style="background:#f8fafc;border:1px solid var(--ring);border-radius:10px;padding:10px;">
+          {% if last_advance %}
+            آخر سُلفـة: {{ '%.0f'|format(last_advance.amount) }} ألف — بتاريخ {{ last_advance.advance_date.strftime('%Y-%m-%d %H:%M') if last_advance.advance_date else '' }}
+          {% else %}
+            لا توجد سلفيات سابقة.
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="cancelAdvance">إلغاء</button>
+        <button type="button" class="btn primary" id="confirmAdvance">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Advances List Modal -->
+  <div class="modal" id="advancesListModal">
+    <div class="modal-card">
+      <div class="modal-head"><span><i class="fas fa-list"></i> قائمة السلفيات</span><button class="btn" id="closeAdvList" style="background:#fff;border:1px solid var(--ring)"><i class="fas fa-times"></i></button></div>
+      <div class="modal-body">
+        {% if advances and advances|length > 0 %}
+        <table class="table-min">
+          <thead>
+            <tr><th>#</th><th>المبلغ</th><th>المتبقي</th><th>التاريخ</th></tr>
+          </thead>
+          <tbody>
+            {% for a in advances %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>{{ '%.0f'|format(a.amount or 0) }} ألف</td>
+              <td>{{ '%.0f'|format(a.remaining_amount or 0) }} ألف</td>
+              <td>{{ a.advance_date.strftime('%Y-%m-%d %H:%M') if a.advance_date else '' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+          لا توجد سلفيات مسجلة.
+        {% endif %}
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="closeAdvList2">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bonus Modal -->
+  <div class="modal" id="bonusModal">
+    <div class="modal-card">
+      <div class="modal-head"><span><i class="fas fa-gift"></i> حافز للمدرس</span><button class="btn" id="closeBonus" style="background:#fff;border:1px solid var(--ring)"><i class="fas fa-times"></i></button></div>
+      <div class="modal-body">
+        <label>المبلغ (بالألف ج.س)</label>
+        <input id="bonusAmount" class="input" type="number" step="0.01" min="0" />
+        <small id="bonusHint" style="color:#64748b;">بالجنيه: 0</small>
+        <label>السبب</label>
+        <input id="bonusReason" class="input" type="text" />
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="cancelBonus">إلغاء</button>
+        <button type="button" class="btn primary" id="confirmBonus">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pay From Available Modal -->
+  <div class="modal" id="payModal">
+    <div class="modal-card">
+      <div class="modal-head"><span><i class="fas fa-money-bill-wave"></i> صرف مبلغ من الرصيد المتاح</span><button class="btn" id="closePay" style="background:#fff;border:1px solid var(--ring)"><i class="fas fa-times"></i></button></div>
+      <div class="modal-body">
+        <div class="info" style="margin-bottom:8px;">
+          <div class="item"><div class="lbl">الرصيد المتاح</div><div class="val">{{ teacher_available_fmt }} <span style="color:#64748b; font-weight:600;">({{ teacher_available_pounds_fmt }})</span></div></div>
+        </div>
+        <label>المبلغ (بالألف ج.س)</label>
+        <input id="payAmount" class="input" type="number" step="0.01" min="0" />
+        <small id="payHint" style="color:#64748b;">بالجنيه: 0</small>
+        <label>ملاحظات (اختياري)</label>
+        <input id="payNotes" class="input" type="text" />
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="cancelPay">إلغاء</button>
+        <button type="button" class="btn primary" id="confirmPay">تأكيد الصرف</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function bindModal(btnId, modalId, closeIds){
+      const btn = document.getElementById(btnId);
+      const modal = document.getElementById(modalId);
+      const closers = closeIds.map(id=> document.getElementById(id)).filter(Boolean);
+      if(btn && modal){ btn.addEventListener('click', ()=> modal.classList.add('active')); }
+      closers.forEach(c=> c && c.addEventListener('click', ()=> modal.classList.remove('active')));
+      modal && modal.addEventListener('click', (e)=>{ if(e.target===modal){ modal.classList.remove('active'); } });
+    }
+    function formatEGP(n){
+      const v = Math.round((parseFloat(n||0) || 0) * 1000);
+      return v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' جنيه';
+    }
+    async function postJSON(url, payload){
+      const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload||{})});
+      return res.json();
+    }
+    document.addEventListener('DOMContentLoaded', function(){
+      bindModal('btnAdvance','advanceModal',['closeAdvance','cancelAdvance']);
+      bindModal('btnListAdv','advancesListModal',['closeAdvList','closeAdvList2']);
+      bindModal('btnBonus','bonusModal',['closeBonus','cancelBonus']);
+      bindModal('btnPay','payModal',['closePay','cancelPay']);
+      // صرف المرتب الفردي معطل - التوزيع الجماعي فقط من لوحة التحكم
+
+      const advInput=document.getElementById('advAmount');
+      const advHint=document.getElementById('advHint');
+      advInput && advInput.addEventListener('input', ()=>{ advHint.textContent='بالجنيه: ' + formatEGP(advInput.value); });
+
+      const bonusInput=document.getElementById('bonusAmount');
+      const bonusHint=document.getElementById('bonusHint');
+      bonusInput && bonusInput.addEventListener('input', ()=>{ bonusHint.textContent='بالجنيه: ' + formatEGP(bonusInput.value); });
+
+      const payInput=document.getElementById('payAmount');
+      const payHint=document.getElementById('payHint');
+      payInput && payInput.addEventListener('input', ()=>{ payHint.textContent='بالجنيه: ' + formatEGP(payInput.value); });
+
+      // Actions
+      document.getElementById('confirmAdvance')?.addEventListener('click', async ()=>{
+        const amount = parseFloat(advInput.value||0);
+        const notes = (document.getElementById('advNote').value||'');
+        if(!amount || amount<=0){ alert('يرجى إدخال مبلغ صحيح'); return; }
+        const r = await postJSON(`/teachers/give_advance/{{ teacher.id }}`, { amount, notes });
+        if(r && r.success){ location.reload(); } else { alert(r.message||'خطأ'); }
+      });
+      document.getElementById('confirmBonus')?.addEventListener('click', async ()=>{
+        const amount = parseFloat(bonusInput.value||0);
+        const reason = (document.getElementById('bonusReason').value||'');
+        if(!amount || amount<=0){ alert('يرجى إدخال مبلغ صحيح'); return; }
+        const r = await postJSON(`/teachers/add_bonus/{{ teacher.id }}`, { amount, reason });
+        if(r && r.success){ location.reload(); } else { alert(r.message||'خطأ'); }
+      });
+      document.getElementById('confirmPay')?.addEventListener('click', async ()=>{
+        const amount = parseFloat(payInput.value||0);
+        const notes = (document.getElementById('payNotes').value||'');
+        if(!amount || amount<=0){ alert('يرجى إدخال مبلغ صحيح'); return; }
+        const r = await postJSON(`/teachers/pay_salary/{{ teacher.id }}`, { amount, notes });
+        if(r && r.success){ location.reload(); } else { alert(r.message||'لا يوجد رصيد متاح كافٍ'); }
+      });
+    });
+  </script>
+</body>
+</html>

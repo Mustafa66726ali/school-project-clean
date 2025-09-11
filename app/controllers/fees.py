@@ -17,22 +17,23 @@ def pay_fees(student_id):
     student = Student.query.get_or_404(student_id)
     if amount <= 0:
         return jsonify({'success': False, 'message': 'المبلغ غير صالح'}), 400
-    # تحديث مبلغ الرسوم
+    # تحديث مبلغ الرسوم (بالجنيه)
     student.fees_amount = (student.fees_amount or 0) + amount
-    # رسوم الفصل
-    class_fee = student.class_fee or 0
-    # تحديث المتبقي
-    student.remaining_fee = max(class_fee - (student.fees_amount or 0), 0)
+    # رسوم الفصل مخزنة كوحدة "ألف جنيه" في students.class_fee (Integer)
+    class_fee_k = student.class_fee or 0
+    class_fee = float(class_fee_k) * 1000.0  # حوّل للجنيه للمقارنة والحساب الصحيح
+    # تحديث المتبقي (بالجنيه)
+    student.remaining_fee = max(class_fee - float(student.fees_amount or 0), 0.0)
     # النسبة المدفوعة
     if class_fee > 0:
-        student.paid_percent = round((student.fees_amount or 0) / class_fee * 100, 2)
+        student.paid_percent = round(float(student.fees_amount or 0) / class_fee * 100.0, 2)
     else:
         student.paid_percent = 0
     # حالة السداد
-    if (student.fees_amount or 0) >= class_fee and class_fee > 0:
+    if float(student.fees_amount or 0) >= class_fee and class_fee > 0:
         student.fees_paid = True
         student.fees_amount = class_fee  # لا تتجاوز الرسوم
-        student.remaining_fee = 0
+        student.remaining_fee = 0.0
         student.paid_percent = 100
     else:
         student.fees_paid = False
@@ -50,7 +51,13 @@ def pay_fees(student_id):
     from app.models.financial import Receipt
     from flask_login import current_user
     now = datetime.now()
-    school_name = "مدرسة المستقبل النموذجية"
+    # اسم المدرسة من الإعدادات العامة
+    try:
+        from app.models.school_settings import SchoolSettings
+        settings = SchoolSettings.get_cached()
+        school_name = (getattr(settings, 'school_name', None) or '').strip() or "مدرستي الذكية"
+    except Exception:
+        school_name = "مدرستي الذكية"
     signature = current_user.username if hasattr(current_user, 'username') else 'الإدارة'
     receipt_number = f"R-{now.strftime('%Y%m%d-%H%M%S')}-{student.id}"
     receipt = Receipt(
@@ -59,7 +66,7 @@ def pay_fees(student_id):
         classroom_name=student.classroom.name if student.classroom else '',
         amount=amount,
         total_paid=student.fees_amount,
-        total_fees=class_fee,
+        total_fees=class_fee,  # إجمالي الرسوم بالجنيه
         remaining_amount=student.remaining_fee,
         receipt_number=receipt_number,
         payment_date=now,

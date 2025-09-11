@@ -1,6 +1,11 @@
-from flask import Blueprint, render_template, session, redirect, url_for, flash, request, send_file, current_app, Response
+from flask import (
+    Blueprint, render_template, request, redirect, url_for, flash,
+    send_file, jsonify, current_app, Response
+)
 from flask_login import login_required, current_user
-from app.models import Student
+from app.models import (
+    Student, LandingPage, LandingActivity, LandingStaff, LandingGallery
+)
 from functools import wraps
 from werkzeug.utils import secure_filename
 import os
@@ -9,10 +14,16 @@ from PIL import Image
 from itsdangerous import URLSafeTimedSerializer
 import segno
 from app.models.school_settings import SchoolSettings
+from app.models.teacher import Teacher
+from app.models.worker import Worker
+from app.models.employee_salary import EmployeeSalary
+from app.models.worker_finance import SchoolBudget, BudgetLedger
+from datetime import datetime, timedelta
 
 admin_bp = Blueprint('admin', __name__)
 
 from app.models import Subject, Classroom
+from app.models.landing import LandingPage, LandingActivity, LandingStaff, LandingGallery
 from app import db
 
 # تم حذف الدالة المكررة - ستبقى الدالة الأصلية في نهاية الملف
@@ -23,6 +34,11 @@ from datetime import datetime
 from app.models.admin_notification import AdminNotification
 from app.models.attendance import Attendance
 from app.services.promotion_service import PromotionService
+from app.services.whatsapp_bot_service import (
+    build_class_availability_message,
+    parse_level_and_grade_from_text,
+    send_whatsapp_reply,
+)
 
 
 def admin_required(f):
@@ -33,6 +49,111 @@ def admin_required(f):
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
     return decorated_function
+
+# ===================== صفحة الإعدادات (دورة صرف المرتبات) =====================
+@admin_bp.route('/admin/settings', methods=['GET'], endpoint='settings')
+@admin_required
+def settings_page():
+    settings = SchoolSettings.get_or_create()
+    return render_template('admin/settings.html', settings=settings)
+
+@admin_bp.route('/admin/settings/payroll', methods=['POST'], endpoint='settings_payroll')
+@admin_required
+def settings_payroll_update():
+    s = SchoolSettings.get_or_create()
+    try:
+        days = int(request.form.get('payroll_cycle_days') or 0)
+        s.payroll_cycle_days = days if days > 0 else None
+        # لا نغيّر last_distributed هنا
+        db.session.commit()
+        flash('تم تحديث إعداد دورة صرف المرتبات بنجاح', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash('خطأ عند تحديث الإعداد: ' + str(e), 'danger')
+    return redirect(url_for('admin.settings'))
+
+@admin_bp.route('/admin/settings/distribute_salaries', methods=['POST'], endpoint='distribute_salaries')
+@admin_required
+def distribute_salaries():
+    s = SchoolSettings.get_or_create()
+    now = datetime.utcnow()
+    # تحقق من الدورة
+    if s.payroll_cycle_days and s.payroll_last_distributed_at:
+        next_due = s.payroll_last_distributed_at + timedelta(days=int(s.payroll_cycle_days))
+        if now < next_due:
+            flash('لا يمكن التوزيع قبل حلول موعد الدورة التالية', 'warning')
+            return redirect(url_for('admin.settings'))
+    # حساب الإجمالي والتحقق من الميزانية
+    teachers = Teacher.query.filter_by(is_active=True).all()
+    workers = Worker.query.filter_by(is_active=True).all()
+    total_pounds = 0.0
+    # نجمع مرتبات بالألف -> نحول للجنيه
+    for t in teachers:
+        if t.monthly_salary and float(t.monthly_salary) > 0:
+            total_pounds += float(t.monthly_salary) * 1000.0
+    for w in workers:
+        if w.monthly_salary and float(w.monthly_salary) > 0:
+            total_pounds += float(w.monthly_salary) * 1000.0
+
+    budget = SchoolBudget.get_single()
+    force_negative = (request.form.get('force_negative') in ('on', '1', 'true', 'True'))
+    if float(budget.available_amount or 0) < total_pounds and not force_negative:
+        shortfall = total_pounds - float(budget.available_amount or 0)
+        flash(f'الرصيد المتاح لا يكفي لتوزيع جميع المرتبات. العجز: {shortfall:,.0f} جنيه. يمكنك السماح بالتوزيع رغم العجز بتفعيل خيار السماح بالسالب.', 'warning')
+        return redirect(url_for('admin.settings'))
+
+    # تنفيذ: إنشاء سجلات EmployeeSalary للجميع وخصم المجموع من الميزانية
+    created_count = 0
+    try:
+        for t in teachers:
+            if t.monthly_salary and float(t.monthly_salary) > 0:
+                amount_thousands = float(t.monthly_salary)
+                pounds = amount_thousands * 1000.0
+                es = EmployeeSalary(
+                    employee_name=t.full_name,
+                    employee_type='teacher',
+                    employee_id=t.id,
+                    base_salary=pounds * 1000.0,
+                    advances_deducted=0,
+                    net_salary=pounds * 1000.0,
+                    notes='توزيع مرتب دوري',
+                    created_by=current_user.id,
+                    payment_date=now
+                )
+                db.session.add(es)
+                created_count += 1
+        for w in workers:
+            if w.monthly_salary and float(w.monthly_salary) > 0:
+                amount_thousands = float(w.monthly_salary)
+                pounds = amount_thousands * 1000.0
+                es = EmployeeSalary(
+                    employee_name=w.full_name,
+                    employee_type='worker',
+                    employee_id=w.id,
+                    base_salary=pounds * 1000.0,
+                    advances_deducted=0,
+                    net_salary=pounds * 1000.0,
+                    notes='توزيع مرتب دوري',
+                    created_by=current_user.id,
+                    payment_date=now
+                )
+                db.session.add(es)
+                created_count += 1
+        db.session.flush()
+        # خصم الإجمالي مرة واحدة من الميزانية وتوثيقه (يسمح بالسالب إذا كان force_negative)
+        budget.available_amount = (budget.available_amount or 0) - total_pounds
+        db.session.add(BudgetLedger(ref_type='salary_distribution', ref_id=None, amount=-total_pounds, note=f'Payroll distribution {now:%Y-%m-%d}'))
+        # تحديث آخر توزيع
+        s.payroll_last_distributed_at = now
+        db.session.commit()
+        msg = f'تم توزيع المرتبات لعدد {created_count} من الموظفين، وتم خصم الإجمالي من الميزانية.'
+        if force_negative and float(budget.available_amount) < 0:
+            msg += f' تنبيه: الميزانية أصبحت سالبة ({float(budget.available_amount):,.0f} جنيه).'
+        flash(msg, 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash('فشل توزيع المرتبات: ' + str(e), 'danger')
+    return redirect(url_for('admin.settings'))
 
 # ===================== بطاقة الطالب: QR للتحقق =====================
 @admin_bp.route('/admin/student/<int:student_id>/qr.svg', endpoint='student_qr')
@@ -77,14 +198,12 @@ def student_card_duplex(student_id):
 @admin_bp.route('/admin/teacher/<int:teacher_id>/qr.svg', endpoint='teacher_qr')
 @admin_required
 def teacher_qr(teacher_id):
-    """توليد QR بصيغة SVG يحتوي رابط تحقق موقّع للمدرّس."""
+    """توليد QR بصيغة SVG يشير إلى صفحة بطاقة المدرس (رابط فريد لكل مدرس)."""
     from app.models.teacher import Teacher
     t = Teacher.query.get_or_404(teacher_id)
-    secret = current_app.config.get('SECRET_KEY', 'dev-secret')
-    s = URLSafeTimedSerializer(secret, salt='teacher-verify')
-    token = s.dumps({'tid': int(t.id)})
-    verify_url = url_for('verify.teacher', token=token, _external=True)
-    qr = segno.make(verify_url, error='q')
+    # استخدم رابط بطاقة المدرس كهدف للـ QR لضمان وجود المسار
+    target_url = url_for('admin.teacher_card', teacher_id=t.id, _external=True)
+    qr = segno.make(target_url, error='q')
     buf = io.BytesIO()
     qr.save(buf, kind='svg', scale=4, border=1)
     svg_bytes = buf.getvalue()
@@ -100,6 +219,12 @@ def teacher_card(teacher_id):
         flash('المدرّس غير موجود', 'danger')
         return redirect(url_for('teacher.index'))
     settings = SchoolSettings.get_cached()
+    import time as _time
+    cache_bust = int(_time.time())
+    import time as _time
+    cache_bust = int(_time.time())
+    import time as _time
+    cache_bust = int(_time.time())
     return render_template('admin/teacher_card.html', teacher=teacher, school_settings=settings)
 
 # ===================== بطاقة المدرس: معاينة وطباعة وجهين =====================
@@ -490,8 +615,15 @@ def school_settings():
         settings.school_name = (request.form.get('school_name') or '').strip() or settings.school_name
         settings.slogan = (request.form.get('slogan') or '').strip() or None
         settings.admin_phone = (request.form.get('admin_phone') or '').strip() or None
+        settings.admin_whatsapp = (request.form.get('admin_whatsapp') or '').strip() or settings.admin_whatsapp
         settings.admin_email = (request.form.get('admin_email') or '').strip() or None
+        settings.admin_whatsapp_bot = (request.form.get('admin_whatsapp_bot') or '').strip() or settings.admin_whatsapp_bot
         settings.principal_name = (request.form.get('principal_name') or '').strip() or None
+        
+        # حقول البنك الجديدة
+        settings.bank_account_number = (request.form.get('bank_account_number') or '').strip() or None
+        settings.bank_name = (request.form.get('bank_name') or '').strip() or None
+        settings.bank_account_holder = (request.form.get('bank_account_holder') or '').strip() or None
         # تواريخ العام الدراسي
         from datetime import datetime as _dt
         start_str = (request.form.get('academic_year_start') or '').strip()
@@ -533,6 +665,13 @@ def school_settings():
         sign_url = _save_file('principal_signature', 'principal_signature')
         if sign_url:
             settings.principal_signature_path = sign_url
+        
+        # رفع صورة QR للحساب البنكي
+        qr_url = _save_file('bank_qr', 'bank_qr')
+        if qr_url:
+            # حفظ المسار النسبي فقط (بدون url_for)
+            rel_path = qr_url.replace('/static/', '')
+            settings.bank_qr_path = rel_path
 
         try:
             db.session.add(settings)
@@ -564,6 +703,1130 @@ def archive_index():
         flash('تعذّر تحميل دفعات الأرشيف. يرجى التأكد من ترقية قاعدة البيانات (migrations).', 'danger')
     return render_template('admin/archive.html', batches=batches)
 
+# ===================== إعدادات صفحة الهبوط =====================
+@admin_bp.route('/admin/landing', methods=['GET', 'POST'])
+@admin_required
+def landing_settings():
+    """عرض وتحديث إعدادات صفحة الهبوط (الألوان، البطل، الأزرار، إظهار الأقسام)."""
+    lp = LandingPage.query.order_by(LandingPage.id.asc()).first()
+    if not lp:
+        lp = LandingPage(
+            hero_title='مرحبًا بكم في مدرستنا',
+            cta_register_text='التسجيل الإلكتروني',
+            cta_results_text='الاستعلام عن النتائج',
+            theme_primary_color='#4F46E5',
+            theme_secondary_color='#06B6D4',
+            theme_accent_color='#F59E0B',
+            theme_bg_color='#F3F4F6',
+        )
+        db.session.add(lp)
+        db.session.flush()
+
+    if request.method == 'POST':
+        # نصوص وأزرار
+        lp.hero_title = (request.form.get('hero_title') or '').strip() or None
+        lp.hero_subtitle = (request.form.get('hero_subtitle') or '').strip() or None
+        lp.cta_register_text = (request.form.get('cta_register_text') or '').strip() or None
+        lp.cta_register_link = (request.form.get('cta_register_link') or '').strip() or None
+        lp.cta_results_text = (request.form.get('cta_results_text') or '').strip() or None
+        lp.cta_results_link = (request.form.get('cta_results_link') or '').strip() or None
+
+        # ألوان الثيم
+        lp.theme_primary_color = (request.form.get('theme_primary_color') or '').strip() or lp.theme_primary_color
+        lp.theme_secondary_color = (request.form.get('theme_secondary_color') or '').strip() or lp.theme_secondary_color
+        lp.theme_accent_color = (request.form.get('theme_accent_color') or '').strip() or lp.theme_accent_color
+        lp.theme_bg_color = (request.form.get('theme_bg_color') or '').strip() or lp.theme_bg_color
+
+        # روابط الجداول الدراسية والامتحانات
+        lp.timetable_basic_link = (request.form.get('timetable_basic_link') or '').strip() or None
+        lp.timetable_middle_link = (request.form.get('timetable_middle_link') or '').strip() or None
+        lp.timetable_high_link = (request.form.get('timetable_high_link') or '').strip() or None
+        lp.exam_basic_link = (request.form.get('exam_basic_link') or '').strip() or None
+        lp.exam_middle_link = (request.form.get('exam_middle_link') or '').strip() or None
+        lp.exam_high_link = (request.form.get('exam_high_link') or '').strip() or None
+
+        # تبديل إظهار الأقسام
+        lp.show_activities = True if request.form.get('show_activities') == 'on' else False
+        lp.show_timetables = True if request.form.get('show_timetables') == 'on' else False
+        lp.show_exam_schedules = True if request.form.get('show_exam_schedules') == 'on' else False
+        lp.show_about = True if request.form.get('show_about') == 'on' else False
+        lp.show_staff = True if request.form.get('show_staff') == 'on' else False
+        lp.show_quick_ctas = True if request.form.get('show_quick_ctas') == 'on' else False
+        lp.show_gallery = True if request.form.get('show_gallery') == 'on' else False
+        lp.show_bank_footer = True if request.form.get('show_bank_footer') == 'on' else False
+        lp.show_services = True if request.form.get('show_services') == 'on' else False
+        lp.show_levels = True if request.form.get('show_levels') == 'on' else False
+
+        # قسم من نحن
+        lp.about_text = (request.form.get('about_text') or '').strip() or None
+        lp.about_youtube_url = (request.form.get('about_youtube_url') or '').strip() or None
+        # خريطة تواصل (Google Maps Embed)
+        lp.contact_map_embed = (request.form.get('contact_map_embed') or '').strip() or None
+
+        # رفع الملفات (شعار وبانر وصورة قسم من نحن) — يحفظ مسارات نسبية تحت static/uploads/landing
+        def _save_file(field_name: str, subdir: str):
+            file = request.files.get(field_name)
+            if file and file.filename:
+                filename = secure_filename(file.filename)
+                ext = (os.path.splitext(filename)[1] or '').lower()
+                allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'}
+                if ext not in allowed:
+                    flash('نوع ملف غير مدعوم', 'danger')
+                    return None
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'landing', subdir)
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                safe_name = f"{subdir}_{ts}{ext}"
+                save_path = os.path.join(upload_dir, safe_name)
+                file.save(save_path)
+                rel_path = f"uploads/landing/{subdir}/{safe_name}"
+                return rel_path
+            return None
+
+        from datetime import datetime as _dt_2
+        logo_rel = _save_file('school_logo', 'logo')
+        if logo_rel:
+            lp.school_logo_path = logo_rel
+        hero_rel = _save_file('hero_image', 'hero')
+        if hero_rel:
+            lp.hero_image_path = hero_rel
+        about_rel = _save_file('about_image', 'about')
+        if about_rel:
+            lp.about_image_path = about_rel
+
+        try:
+            db.session.add(lp)
+            db.session.commit()
+            flash('تم حفظ إعدادات صفحة الهبوط بنجاح', 'success')
+            return redirect(url_for('admin.landing_settings'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'تعذّر حفظ إعدادات صفحة الهبوط: {e}', 'danger')
+
+    return render_template('admin/landing_settings.html', lp=lp)
+
+# ===================== إدارة معرض صور/فيديو الهبوط =====================
+@admin_bp.route('/admin/landing/gallery', methods=['GET', 'POST'])
+@admin_required
+def landing_gallery():
+    if request.method == 'POST':
+        gid = (request.form.get('id') or '').strip()
+        title = (request.form.get('title') or '').strip() or None
+        youtube_url = (request.form.get('youtube_url') or '').strip() or None
+        order_index = int(request.form.get('order_index') or 0)
+        is_active = True if request.form.get('is_active') == 'on' else False
+
+        if gid:
+            item = LandingGallery.query.get(int(gid))
+            if not item:
+                flash('العنصر المطلوب غير موجود', 'warning')
+                return redirect(url_for('admin.landing_gallery'))
+        else:
+            item = LandingGallery()
+            db.session.add(item)
+
+        item.title = title
+        item.youtube_url = youtube_url
+        item.order_index = order_index
+        item.is_active = is_active
+
+        # رفع صورة اختيارية
+        file = request.files.get('image')
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع صورة غير مدعوم', 'danger')
+            else:
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'landing', 'gallery')
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                save_name = f"gallery_{ts}{ext}"
+                file.save(os.path.join(upload_dir, save_name))
+                item.image_path = f"uploads/landing/gallery/{save_name}"
+
+        try:
+            db.session.commit()
+            flash('تم حفظ عنصر المعرض', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'تعذّر الحفظ: {e}', 'danger')
+        return redirect(url_for('admin.landing_gallery'))
+
+    items = LandingGallery.query.order_by(LandingGallery.order_index.asc(), LandingGallery.id.asc()).all()
+    return render_template('admin/landing_gallery.html', items=items)
+
+@admin_bp.route('/admin/landing/gallery/<int:gid>/delete', methods=['POST'])
+@admin_required
+def landing_gallery_delete(gid: int):
+    try:
+        item = LandingGallery.query.get_or_404(gid)
+        db.session.delete(item)
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+# ===================== إدارة فعاليات صفحة الهبوط =====================
+@admin_bp.route('/admin/landing/activities', methods=['GET', 'POST'])
+@admin_required
+def landing_activities():
+    """قائمة/إضافة/تعديل فعاليات الهبوط (بطاقات صورة/رابط يوتيوب/نص)."""
+    # إضافة/تعديل
+    if request.method == 'POST':
+        act_id = (request.form.get('id') or '').strip()
+        title = (request.form.get('title') or '').strip()
+        body_text = (request.form.get('body_text') or '').strip() or None
+        youtube_url = (request.form.get('youtube_url') or '').strip() or None
+        order_index = int(request.form.get('order_index') or 0)
+        is_active = True if request.form.get('is_active') == 'on' else False
+
+        if act_id:
+            act = LandingActivity.query.get(int(act_id))
+            if not act:
+                flash('العنصر المطلوب غير موجود', 'warning')
+                return redirect(url_for('admin.landing_activities'))
+        else:
+            act = LandingActivity(title=title)
+            db.session.add(act)
+
+        act.title = title or act.title
+        act.body_text = body_text
+        act.youtube_url = youtube_url
+        act.category = (request.form.get('category') or '').strip() or None
+        act.order_index = order_index
+        act.is_active = is_active
+
+        # رفع صورة
+        file = request.files.get('image')
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع صورة غير مدعوم', 'danger')
+            else:
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'landing', 'activities')
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                save_name = f"act_{ts}{ext}"
+                file.save(os.path.join(upload_dir, save_name))
+                act.image_path = f"uploads/landing/activities/{save_name}"
+
+        try:
+            db.session.commit()
+            flash('تم حفظ بيانات الفعالية', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'تعذّر الحفظ: {e}', 'danger')
+        return redirect(url_for('admin.landing_activities'))
+
+    items = LandingActivity.query.order_by(LandingActivity.order_index.asc(), LandingActivity.id.asc()).all()
+    return render_template('admin/landing_activities.html', items=items)
+
+@admin_bp.route('/admin/landing/activities/<int:act_id>/delete', methods=['POST'])
+@admin_required
+def landing_activities_delete(act_id: int):
+    try:
+        act = LandingActivity.query.get_or_404(act_id)
+        db.session.delete(act)
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+# ===================== إدارة طاقم المدرسة (صفحة الهبوط) =====================
+@admin_bp.route('/admin/landing/staff', methods=['GET', 'POST'])
+@admin_required
+def landing_staff():
+    if request.method == 'POST':
+        st_id = (request.form.get('id') or '').strip()
+        name = (request.form.get('name') or '').strip()
+        role_title = (request.form.get('role_title') or '').strip() or None
+        bio = (request.form.get('bio') or '').strip() or None
+        order_index = int(request.form.get('order_index') or 0)
+        is_active = True if request.form.get('is_active') == 'on' else False
+
+        if st_id:
+            st = LandingStaff.query.get(int(st_id))
+            if not st:
+                flash('العنصر المطلوب غير موجود', 'warning')
+                return redirect(url_for('admin.landing_staff'))
+        else:
+            st = LandingStaff(name=name)
+            db.session.add(st)
+
+        st.name = name or st.name
+        st.role_title = role_title
+        st.bio = bio
+        st.order_index = order_index
+        st.is_active = is_active
+
+        # رفع صورة
+        file = request.files.get('photo')
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع صورة غير مدعوم', 'danger')
+            else:
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'landing', 'staff')
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                save_name = f"staff_{ts}{ext}"
+                file.save(os.path.join(upload_dir, save_name))
+                st.photo_path = f"uploads/landing/staff/{save_name}"
+
+        try:
+            db.session.commit()
+            flash('تم حفظ بيانات العضو', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'تعذّر الحفظ: {e}', 'danger')
+        return redirect(url_for('admin.landing_staff'))
+
+    items = LandingStaff.query.order_by(LandingStaff.order_index.asc(), LandingStaff.id.asc()).all()
+    return render_template('admin/landing_staff.html', items=items)
+
+@admin_bp.route('/admin/landing/staff/<int:st_id>/delete', methods=['POST'])
+@admin_required
+def landing_staff_delete_legacy(st_id: int):
+    try:
+        st = LandingStaff.query.get_or_404(st_id)
+        db.session.delete(st)
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+# ===================== الصفحة العامة: الهبوط =====================
+@admin_bp.route('/landing')
+def landing_public():
+    lp = LandingPage.query.order_by(LandingPage.id.asc()).first()
+    # datasets
+    activities_q = LandingActivity.query.filter_by(is_active=True).order_by(LandingActivity.order_index.asc())
+    activities = activities_q.limit(24).all()
+    staff = LandingStaff.query.filter_by(is_active=True).order_by(LandingStaff.order_index.asc()).limit(20).all()
+    gallery = LandingGallery.query.filter_by(is_active=True).order_by(LandingGallery.order_index.asc()).limit(12).all()
+    # new sections
+    from app.models import LandingService, LandingLevel, LandingExamCard
+    services = LandingService.query.filter_by(is_active=True).order_by(LandingService.order_index.asc()).limit(12).all()
+    levels = LandingLevel.query.filter_by(is_active=True).order_by(LandingLevel.order_index.asc()).limit(12).all()
+    exam_cards = LandingExamCard.query.filter_by(is_active=True).order_by(LandingExamCard.order_index.asc()).limit(18).all()
+    # فصول لعرض صور جداولها مباشرة في صفحة الهبوط
+    from app.models.classroom import Classroom
+    from app.models.exam_schedule import ExamSchedule
+    public_classrooms = (
+        db.session.query(Classroom)
+        .join(ExamSchedule, ExamSchedule.classroom_id == Classroom.id)
+        .group_by(Classroom.id)
+        .order_by(Classroom.name.asc())
+        .all()
+    )
+    settings = SchoolSettings.get_cached()
+    # استخدم قيمة زمنية لتحديث الصور فوراً وتجاوز كاش المتصفح
+    import time as _time
+    cache_bust = int(_time.time())
+    return render_template(
+        'landing/index.html',
+        lp=lp,
+        activities=activities,
+        staff=staff,
+        gallery=gallery,
+        services=services,
+        levels=levels,
+        exam_cards=exam_cards,
+        public_classrooms=public_classrooms,
+        settings=settings,
+        cache_bust=cache_bust,
+    )
+
+# ===================== إدارة خدمات صفحة الهبوط =====================
+@admin_bp.route('/admin/landing/services', methods=['GET', 'POST'])
+@admin_required
+def landing_services():
+    from app.models import LandingService
+    if request.method == 'POST':
+        sid = (request.form.get('id') or '').strip()
+        title = (request.form.get('title') or '').strip()
+        body_text = (request.form.get('body_text') or '').strip() or None
+        icon_class = (request.form.get('icon_class') or '').strip() or None
+        link_url = (request.form.get('link_url') or '').strip() or None
+        order_index = int(request.form.get('order_index') or 0)
+        is_active = True if request.form.get('is_active') == 'on' else False
+
+        if sid:
+            item = LandingService.query.get(int(sid))
+            if not item:
+                flash('العنصر المطلوب غير موجود', 'warning')
+                return redirect(url_for('admin.landing_services'))
+        else:
+            item = LandingService(title=title)
+            db.session.add(item)
+
+        item.title = title or item.title
+        item.body_text = body_text
+        item.icon_class = icon_class
+        item.link_url = link_url
+        item.order_index = order_index
+        item.is_active = is_active
+
+        # رفع صورة اختيارية
+        file = request.files.get('image')
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع صورة غير مدعوم', 'danger')
+            else:
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'landing', 'services')
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                save_name = f"service_{ts}{ext}"
+                file.save(os.path.join(upload_dir, save_name))
+                item.image_path = f"uploads/landing/services/{save_name}"
+
+        try:
+            db.session.commit()
+            flash('تم حفظ الخدمة', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'تعذّر الحفظ: {e}', 'danger')
+        return redirect(url_for('admin.landing_services'))
+
+    items = LandingService.query.order_by(LandingService.order_index.asc(), LandingService.id.asc()).all()
+    return render_template('admin/landing_services.html', items=items)
+
+@admin_bp.route('/admin/landing/services/<int:sid>/delete', methods=['POST'])
+@admin_required
+def landing_services_delete(sid: int):
+    from app.models import LandingService
+    try:
+        item = LandingService.query.get_or_404(sid)
+        db.session.delete(item)
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+# ===================== إدارة مستويات صفحة الهبوط =====================
+@admin_bp.route('/admin/landing/levels', methods=['GET', 'POST'])
+@admin_required
+def landing_levels():
+    from app.models import LandingLevel
+    if request.method == 'POST':
+        lid = (request.form.get('id') or '').strip()
+        name = (request.form.get('name') or '').strip()
+        body_text = (request.form.get('body_text') or '').strip() or None
+        link_url = (request.form.get('link_url') or '').strip() or None
+        order_index = int(request.form.get('order_index') or 0)
+        is_active = True if request.form.get('is_active') == 'on' else False
+
+        if lid:
+            item = LandingLevel.query.get(int(lid))
+            if not item:
+                flash('العنصر المطلوب غير موجود', 'warning')
+                return redirect(url_for('admin.landing_levels'))
+        else:
+            item = LandingLevel(name=name)
+            db.session.add(item)
+
+        item.name = name or item.name
+        item.body_text = body_text
+        item.link_url = link_url
+        item.order_index = order_index
+        item.is_active = is_active
+
+        # رفع صورة اختيارية
+        file = request.files.get('image')
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع صورة غير مدعوم', 'danger')
+            else:
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'landing', 'levels')
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                save_name = f"level_{ts}{ext}"
+                file.save(os.path.join(upload_dir, save_name))
+                item.image_path = f"uploads/landing/levels/{save_name}"
+
+        try:
+            db.session.commit()
+            flash('تم حفظ المستوى', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'تعذّر الحفظ: {e}', 'danger')
+        return redirect(url_for('admin.landing_levels'))
+
+    items = LandingLevel.query.order_by(LandingLevel.order_index.asc(), LandingLevel.id.asc()).all()
+    return render_template('admin/landing_levels.html', items=items)
+
+@admin_bp.route('/admin/landing/levels/<int:lid>/delete', methods=['POST'])
+@admin_required
+def landing_levels_delete(lid: int):
+    from app.models import LandingLevel
+    try:
+        item = LandingLevel.query.get_or_404(lid)
+        db.session.delete(item)
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+# ===================== إدارة بطاقات الجداول (امتحانات/اختبارات) =====================
+@admin_bp.route('/admin/landing/exam-cards', methods=['GET', 'POST'])
+@admin_required
+def landing_exam_cards():
+    from app.models import LandingExamCard
+    if request.method == 'POST':
+        eid = (request.form.get('id') or '').strip()
+        title = (request.form.get('title') or '').strip()
+        description = (request.form.get('description') or '').strip() or None
+        stage = (request.form.get('stage') or '').strip() or None
+        link_url = (request.form.get('link_url') or '').strip() or None
+        card_type = (request.form.get('card_type') or 'exam').strip() or 'exam'
+        order_index = int(request.form.get('order_index') or 0)
+        is_active = True if request.form.get('is_active') == 'on' else False
+
+        if eid:
+            item = LandingExamCard.query.get(int(eid))
+            if not item:
+                flash('العنصر المطلوب غير موجود', 'warning')
+                return redirect(url_for('admin.landing_exam_cards'))
+        else:
+            item = LandingExamCard(title=title)
+            db.session.add(item)
+
+        item.title = title or item.title
+        item.description = description
+        item.stage = stage
+        item.link_url = link_url
+        item.card_type = card_type
+        item.order_index = order_index
+        item.is_active = is_active
+
+        # رفع صورة مطلوبة للبطاقة
+        file = request.files.get('image')
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            ext = (os.path.splitext(filename)[1] or '').lower()
+            allowed = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
+            if ext not in allowed:
+                flash('نوع صورة غير مدعوم', 'danger')
+            else:
+                static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+                upload_dir = os.path.join(static_dir, 'uploads', 'landing', 'exam_cards')
+                os.makedirs(upload_dir, exist_ok=True)
+                ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+                save_name = f"exam_{ts}{ext}"
+                file.save(os.path.join(upload_dir, save_name))
+                item.image_path = f"uploads/landing/exam_cards/{save_name}"
+
+        try:
+            db.session.commit()
+            flash('تم حفظ البطاقة', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'تعذّر الحفظ: {e}', 'danger')
+        return redirect(url_for('admin.landing_exam_cards'))
+
+    items = LandingExamCard.query.order_by(LandingExamCard.order_index.asc(), LandingExamCard.id.asc()).all()
+    return render_template('admin/landing_exam_cards.html', items=items)
+
+@admin_bp.route('/admin/landing/exam-cards/<int:eid>/delete', methods=['POST'])
+@admin_required
+def landing_exam_cards_delete(eid: int):
+    from app.models import LandingExamCard
+    try:
+        item = LandingExamCard.query.get_or_404(eid)
+        db.session.delete(item)
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+# ===================== التسجيل أونلاين: لوحة الإدارة =====================
+@admin_bp.route('/admin/online-registration')
+@admin_required
+def online_registration_admin():
+    """لوحة التحكم لإدارة طلبات التسجيل أونلاين مع بحث وفلاتر.
+    تربط البيانات بنموذج OnlineRegistration إن توفر الجدول؛ وإلا تعرض بيانات مبدئية.
+    """
+    # مدخلات البحث والفلترة
+    q = (request.args.get('q') or '').strip()
+    classroom = (request.args.get('classroom') or '').strip()
+    status_in = (request.args.get('status') or '').strip().lower()
+
+    # تطبيع الحالة: دعم العربية والإنجليزية
+    status_map = {
+        'جديد': 'new', 'new': 'new',
+        'قيد المراجعة': 'review', 'review': 'review',
+        'مكتمل': 'done', 'done': 'done'
+    }
+    status_norm = status_map.get(status_in, '') if status_in else ''
+
+    # محاولة الجلب من قاعدة البيانات إن توفر النموذج والجدول
+    requests_list = []
+    class_filters = []
+    stats = {'total': 0, 'new': 0, 'review': 0, 'done': 0}
+    try:
+        from app.models.online_registration import OnlineRegistration
+        # بناء الاستعلام
+        query = OnlineRegistration.query
+        if q:
+            # بحث بالاسم أو رقم التسجيل أو رقم الطلب
+            from sqlalchemy import or_
+            clauses = [OnlineRegistration.student_name.ilike(f"%{q}%")]
+            clauses.append(OnlineRegistration.registration_number.ilike(f"%{q}%"))
+            try:
+                q_id = int(q)
+                clauses.append(OnlineRegistration.id == q_id)
+            except Exception:
+                pass
+            query = query.filter(or_(*clauses))
+        if classroom:
+            query = query.filter(OnlineRegistration.class_level == classroom)
+        if status_norm:
+            query = query.filter(OnlineRegistration.status == status_norm)
+
+        query = query.order_by(OnlineRegistration.created_at.desc())
+        requests_list = query.limit(300).all()
+
+        # إحصائيات سريعة
+        try:
+            from sqlalchemy import func
+            stats['total'] = OnlineRegistration.query.count()
+            stats['new'] = OnlineRegistration.query.filter(OnlineRegistration.status == 'new').count()
+            stats['review'] = OnlineRegistration.query.filter(OnlineRegistration.status == 'review').count()
+            stats['done'] = OnlineRegistration.query.filter(OnlineRegistration.status == 'done').count()
+        except Exception:
+            # fallback: احسب من القائمة الحالية
+            all_rows = OnlineRegistration.query.all()
+            stats['total'] = len(all_rows)
+            for r in all_rows:
+                s = (r.status or '').lower()
+                if s in stats:
+                    stats[s] += 1
+
+        # قائمة الفصول المتاحة من البيانات الفعلية
+        try:
+            from sqlalchemy import distinct
+            class_filters = [row[0] for row in OnlineRegistration.query.with_entities(distinct(OnlineRegistration.class_level)).all() if row[0]]
+            # ترتيب أبجدي بسيط
+            class_filters.sort()
+        except Exception:
+            class_filters = []
+
+        # تصدير CSV عند الطلب
+        if (request.args.get('export') or '').lower() == 'csv':
+            from flask import Response
+            import csv, io
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(['id', 'registration_number', 'student_name', 'class_level', 'status', 'guardian_name', 'phone', 'created_at'])
+            for r in requests_list:
+                writer.writerow([
+                    getattr(r, 'id', ''),
+                    getattr(r, 'registration_number', ''),
+                    getattr(r, 'student_name', ''),
+                    getattr(r, 'class_level', ''),
+                    getattr(r, 'status', ''),
+                    getattr(r, 'guardian_name', ''),
+                    getattr(r, 'phone', ''),
+                    r.created_at.strftime('%Y-%m-%d %H:%M') if getattr(r, 'created_at', None) else ''
+                ])
+            csv_data = buf.getvalue()
+            return Response(csv_data, mimetype='text/csv', headers={
+                'Content-Disposition': 'attachment; filename=online_registrations.csv'
+            })
+
+    except Exception:
+        # fallback: جدول غير موجود أو أي خطأ — استخدم بيانات مبدئية لعرض التصميم
+        requests_list = [
+            { 'id': 1001, 'student_name': 'محمد أحمد', 'class_level': 'الأول أساس', 'status': 'new' },
+            { 'id': 1002, 'student_name': 'سارة علي', 'class_level': 'الثاني أساس', 'status': 'review' },
+            { 'id': 1003, 'student_name': 'آدم يوسف', 'class_level': 'الأول متوسط', 'status': 'done' },
+        ]
+        class_filters = ['الأول أساس', 'الثاني أساس', 'الثالث أساس', 'الأول متوسط', 'الثاني متوسط']
+        stats['total'] = len(requests_list)
+        for r in requests_list:
+            s = (r.get('status') or '').lower()
+            if s in stats:
+                stats[s] += 1
+
+    from app.models.school_settings import SchoolSettings
+    settings = None
+    try:
+        settings = SchoolSettings.get_cached()
+    except Exception:
+        settings = None
+    return render_template('admin/online_registration.html', requests_list=requests_list, class_filters=class_filters, stats=stats, settings=settings)
+
+@admin_bp.route('/admin/online-registration/<int:req_id>')
+@admin_required
+def online_registration_detail(req_id: int):
+    """صفحة تفاصيل طلب تسجيل."""
+    try:
+        from app.models.online_registration import OnlineRegistration
+        from app.models.school_settings import SchoolSettings
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        settings = SchoolSettings.get_cached()
+        return render_template('admin/online_registration_detail.html', rec=rec, settings=settings)
+    except Exception as e:
+        # في حال عدم توفر الجدول بعد
+        flash('تعذر فتح تفاصيل الطلب (هل تم إنشاء جدول التسجيلات؟): %s' % str(e), 'warning')
+        return redirect(url_for('admin.online_registration_admin'))
+
+# ==== الفصول المطابقة لطلب أونلاين ====
+@admin_bp.route('/admin/online-registration/<int:req_id>/eligible_classes')
+@admin_required
+def online_registration_eligible_classes(req_id: int):
+    try:
+        from app.models.online_registration import OnlineRegistration
+        from app.models import Classroom
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        base_q = Classroom.query
+        from sqlalchemy import or_
+        # المحاولة 1: مطابقة النوع والصف بدقة/بالاسم
+        q1 = base_q
+        if rec.level_type:
+            q1 = q1.filter(Classroom.type == rec.level_type)
+        if rec.class_level:
+            q1 = q1.filter(or_(Classroom.grade == rec.class_level, Classroom.name.ilike(f"%{rec.class_level}%")))
+        rows = q1.order_by(Classroom.name.asc()).all()
+        # المحاولة 2: إن لم نجد، طابق الصف فقط
+        if not rows and rec.class_level:
+            q2 = base_q.filter(or_(Classroom.grade == rec.class_level, Classroom.name.ilike(f"%{rec.class_level}%")))
+            rows = q2.order_by(Classroom.name.asc()).all()
+        # المحاولة 3: إن لم نجد، طابق النوع فقط
+        if not rows and rec.level_type:
+            q3 = base_q.filter(Classroom.type == rec.level_type)
+            rows = q3.order_by(Classroom.name.asc()).all()
+        # المحاولة 4: كملاذ أخير، جميع الفصول
+        if not rows:
+            rows = base_q.order_by(Classroom.name.asc()).all()
+        out = [
+            {
+                'id': c.id,
+                'name': c.name,
+                'type': c.type,
+                'grade': c.grade,
+                'fee_k': int(c.fee or 0),
+                'max_students': int(c.max_students or 0),
+                'student_count': int(c.student_count or 0),
+            }
+            for c in rows
+        ]
+        # فرز اختياري: المتاحة مقاعدها أولاً
+        out.sort(key=lambda x: (0 if (x['max_students'] - x['student_count']) > 0 else 1, x['name']))
+        return jsonify({'success': True, 'classes': out})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# ==== رابط مراسلة الإدارة ببيانات الطلب (واتساب) ====
+@admin_bp.route('/admin/online-registration/<int:req_id>/contact-whatsapp')
+@admin_required
+def online_registration_contact_whatsapp(req_id: int):
+    """تجهيز رسالة واتساب تحتوي بيانات الطلب لإرسالها إلى رقم الإدارة إن وُجد."""
+    try:
+        from urllib.parse import quote, urlencode
+        from app.models.online_registration import OnlineRegistration
+        from app.models.school_settings import SchoolSettings
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        settings = None
+        try:
+            settings = SchoolSettings.get_cached()
+        except Exception:
+            settings = None
+        import os
+        admin_wa = (getattr(settings, 'admin_whatsapp', None) or '').strip()
+        # طبيع رقم الواتساب إلى أرقام فقط (مع دعم كود دولة افتراضي)
+        norm_phone = ''.join([c for c in admin_wa if c.isdigit() or c == '+']).lstrip('+')
+        if norm_phone.startswith('0') and os.getenv('WHATSAPP_DEFAULT_CC'):
+            norm_phone = os.getenv('WHATSAPP_DEFAULT_CC').lstrip('+') + norm_phone.lstrip('0')
+        school_name = (getattr(settings, 'school_name', None) or '').strip() or 'المدرسة'
+
+        lines = []
+        lines.append('طلب تسجيل أونلاين جديد')
+        lines.append('المدرسة: ' + school_name)
+        lines.append('اسم الطالب: ' + (rec.student_name or ''))
+        if rec.registration_number:
+            lines.append('رقم الطلب: ' + str(rec.registration_number))
+        else:
+            lines.append('رقم الطلب الداخلي: #' + str(rec.id))
+        if getattr(rec, 'level_type', None):
+            lines.append('المستوى: ' + str(rec.level_type))
+        if getattr(rec, 'class_level', None):
+            lines.append('الصف: ' + str(rec.class_level))
+        if getattr(rec, 'guardian_name', None):
+            lines.append('ولي الأمر: ' + str(rec.guardian_name))
+        if getattr(rec, 'phone', None):
+            lines.append('رقم الهاتف: ' + str(rec.phone))
+
+        text_raw = '\n'.join(lines)
+        if norm_phone:
+            wa_url = 'https://api.whatsapp.com/send?' + urlencode({'phone': norm_phone, 'text': text_raw})
+        else:
+            wa_url = 'https://api.whatsapp.com/send?' + urlencode({'text': text_raw})
+        return jsonify({'success': True, 'wa_url': wa_url})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# ==== رابط مراسلة ولي الأمر ببيانات الطلب (واتساب مباشر) ====
+@admin_bp.route('/admin/online-registration/<int:req_id>/contact-guardian')
+@admin_required
+def online_registration_contact_guardian(req_id: int):
+    """تجهيز رابط واتساب لمراسلة ولي الأمر مباشرة مع تضمين بيانات الطلب."""
+    try:
+        from urllib.parse import urlencode
+        from app.models.online_registration import OnlineRegistration
+        from app.models.school_settings import SchoolSettings
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        if not getattr(rec, 'phone', None):
+            return jsonify({'success': False, 'error': 'no_guardian_phone'}), 400
+        # طبّع رقم ولي الأمر
+        import os
+        guardian_raw = (rec.phone or '').strip()
+        guardian_phone = ''.join([c for c in guardian_raw if c.isdigit() or c == '+']).lstrip('+')
+        if guardian_phone.startswith('0') and os.getenv('WHATSAPP_DEFAULT_CC'):
+            guardian_phone = os.getenv('WHATSAPP_DEFAULT_CC').lstrip('+') + guardian_phone.lstrip('0')
+        # نبني الرسالة
+        try:
+            settings = SchoolSettings.get_cached()
+            school_name = (getattr(settings, 'school_name', None) or '').strip() or 'المدرسة'
+        except Exception:
+            school_name = 'المدرسة'
+        lines = []
+        lines.append('مرحباً، هذه رسالة من إدارة ' + school_name)
+        lines.append('تم استلام طلب تسجيل جديد')
+        lines.append('اسم الطالب: ' + (rec.student_name or ''))
+        if rec.registration_number:
+            lines.append('رقم الطلب: ' + str(rec.registration_number))
+        else:
+            lines.append('رقم الطلب الداخلي: #' + str(rec.id))
+        if getattr(rec, 'level_type', None):
+            lines.append('المستوى: ' + str(rec.level_type))
+        if getattr(rec, 'class_level', None):
+            lines.append('الصف: ' + str(rec.class_level))
+        lines.append('سنقوم بالتواصل معكم قريباً لاستكمال الإجراءات')
+        text_raw = '\n'.join(lines)
+        wa_url = 'https://api.whatsapp.com/send?' + urlencode({'phone': guardian_phone, 'text': text_raw})
+        return jsonify({'success': True, 'wa_url': wa_url})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# ==== قبول الطلب: إنشاء الطالب وإضافته للفصل وإصدار إيصال اختياري ====
+@admin_bp.route('/admin/online-registration/<int:req_id>/accept', methods=['POST'])
+@admin_required
+def online_registration_accept(req_id: int):
+    try:
+        from app.models.online_registration import OnlineRegistration
+        from app.models import Student, Classroom
+        from app.models.financial import StudentFee, Receipt
+        from flask_login import current_user
+        from datetime import datetime
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        data = request.get_json() if request.is_json else request.form
+        classroom_id = int((data.get('classroom_id') or 0))
+        fees_amount_k = float((data.get('fees_amount_k') or 0) or 0)
+        if classroom_id <= 0:
+            return jsonify({'success': False, 'error': 'invalid_class'}), 400
+        cls = Classroom.query.get_or_404(classroom_id)
+        # إنشاء الطالب
+        stu = Student(
+            name=rec.student_name,
+            classroom_id=cls.id,
+            guardian_phone=rec.phone,
+            registration_method='online',
+            class_fee=int(cls.fee or 0),  # بالآلاف كما في النموذج
+            fees_amount=0.0,
+            remaining_fee=float(int(cls.fee or 0) * 1000.0),
+            paid_percent=0.0,
+            fees_paid=False,
+        )
+        db.session.add(stu)
+        # زيادة عداد الفصل
+        cls.student_count = int((cls.student_count or 0) + 1)
+        # تهيئة قبول بدون دفع أو مع دفع أولي
+        receipt_id = None
+        if fees_amount_k > 0:
+            amount = float(fees_amount_k) * 1000.0
+            # تحديث حقول الطالب بالجنيه
+            stu.fees_amount = float(stu.fees_amount or 0) + amount
+            class_fee = float(stu.class_fee or 0) * 1000.0
+            stu.remaining_fee = max(class_fee - float(stu.fees_amount or 0), 0.0)
+            if class_fee > 0:
+                stu.paid_percent = round(min(100.0, float(stu.fees_amount or 0) / class_fee * 100.0), 2)
+            else:
+                stu.paid_percent = 0.0
+            if float(stu.fees_amount or 0) >= class_fee and class_fee > 0:
+                stu.fees_paid = True
+                stu.fees_amount = class_fee
+                stu.remaining_fee = 0.0
+                stu.paid_percent = 100.0
+            # سجل دفع
+            fee_record = StudentFee(
+                student=stu,
+                amount=amount,
+                is_paid=True,
+                payment_date=datetime.now(),
+                fee_type='رسوم تسجيل',
+                description=f'دفعة أولى من قبول طلب أونلاين #{rec.id}'
+            )
+            db.session.add(fee_record)
+            # إيصال
+            try:
+                from app.models.school_settings import SchoolSettings
+                settings = SchoolSettings.get_cached()
+                school_name = (getattr(settings, 'school_name', None) or '').strip() or "مدرستي الذكية"
+            except Exception:
+                school_name = "مدرستي الذكية"
+            now = datetime.now()
+            signature = current_user.username if hasattr(current_user, 'username') else 'الإدارة'
+            receipt_number = f"R-{now.strftime('%Y%m%d-%H%M%S')}-{rec.id}"
+            receipt = Receipt(
+                student=stu,
+                student_name=stu.name,
+                classroom_name=cls.name,
+                amount=amount,
+                total_paid=stu.fees_amount,
+                total_fees=class_fee,
+                remaining_amount=stu.remaining_fee,
+                receipt_number=receipt_number,
+                payment_date=now,
+                school_name=school_name,
+                signature=signature
+            )
+            db.session.add(receipt)
+            db.session.flush()  # للحصول على id
+            receipt_id = receipt.id
+        # تحديث حالة الطلب إلى مكتمل
+        rec.status = 'done'
+        db.session.commit()
+        return jsonify({'success': True, 'student_id': stu.id, 'classroom_id': cls.id, 'receipt_id': receipt_id})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@admin_bp.route('/admin/online-registration/<int:req_id>/latest-receipt')
+@admin_required
+def online_registration_latest_receipt(req_id: int):
+    """إيجاد أحدث إيصال لطالب مرتبط بالطلب عبر رقم الهاتف، وإرجاع رابط واتساب والمعاينة."""
+    try:
+        from app.models.online_registration import OnlineRegistration
+        from app.models import Student
+        from app.models.financial import Receipt
+        from app.models.school_settings import SchoolSettings
+        from urllib.parse import quote
+        from flask import url_for
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        phone = (rec.phone or '').strip()
+        if not phone:
+            return jsonify({'success': False, 'error': 'no_phone'}), 400
+        # طابق حسب رقم ولي الأمر
+        student = Student.query.filter(Student.guardian_phone == phone).order_by(Student.id.desc()).first()
+        if not student:
+            return jsonify({'success': False, 'error': 'student_not_found'}), 404
+        # أحدث إيصال للطالب
+        receipt = Receipt.query.filter(Receipt.student_id == student.id).order_by(Receipt.id.desc()).first()
+        if not receipt:
+            return jsonify({'success': True, 'student_id': student.id, 'has_receipt': False})
+        # روابط المعاينة والطباعة
+        receipt_id = receipt.id
+        receipt_link = url_for('receipt.show_receipt_popup', receipt_id=receipt_id, _external=True)
+        # بناء رسالة واتساب بسيطة
+        school_name = (SchoolSettings.get_cached().school_name if hasattr(SchoolSettings, 'get_cached') else None) or 'المدرسة'
+        lines = []
+        lines.append('إيصال دفع الرسوم')
+        lines.append('المدرسة: ' + str(school_name))
+        # استخدم اسم الطالب من الإيصال لضمان التطابق مع لحظة الإصدار
+        lines.append('الطالب: ' + (getattr(receipt, 'student_name', None) or getattr(student, 'name', '') or ''))
+        if getattr(receipt, 'classroom_name', None):
+            lines.append('الفصل: ' + str(receipt.classroom_name))
+        try:
+            paid_amount = int(getattr(receipt, 'amount', 0) or 0)
+        except Exception:
+            paid_amount = getattr(receipt, 'amount', 0) or 0
+        lines.append('المبلغ المدفوع: ' + str(paid_amount) + ' جنيه')
+        # الإجماليات
+        total_fees = getattr(receipt, 'total_fees', 0) or 0
+        total_paid = getattr(receipt, 'total_paid', 0) or 0
+        remaining_amount = getattr(receipt, 'remaining_amount', 0) or 0
+        if total_fees:
+            lines.append('إجمالي الرسوم: ' + str(int(total_fees)) + ' جنيه')
+        lines.append('إجمالي المدفوع حتى الآن: ' + str(int(total_paid)) + ' جنيه')
+        lines.append('المبلغ المتبقي: ' + str(int(remaining_amount)) + ' جنيه')
+        # تاريخ الدفع حسب payment_date في الإيصال، وإلا created_at
+        if getattr(receipt, 'payment_date', None):
+            try:
+                dt = receipt.payment_date.strftime('%Y-%m-%d %H:%M')
+                lines.append('التاريخ: ' + dt)
+            except Exception:
+                pass
+        elif getattr(receipt, 'created_at', None):
+            try:
+                dt = receipt.created_at.strftime('%Y-%m-%d %H:%M')
+                lines.append('التاريخ: ' + dt)
+            except Exception:
+                pass
+        if getattr(receipt, 'receipt_number', None):
+            lines.append('رقم الإيصال: ' + str(receipt.receipt_number))
+        if getattr(receipt, 'signature', None):
+            lines.append('المسؤول: ' + str(receipt.signature))
+        # معلومات البنك من الإعدادات
+        try:
+            settings = SchoolSettings.get_cached()
+        except Exception:
+            settings = None
+        if settings:
+            if getattr(settings, 'bank_account_number', None):
+                lines.append('رقم الحساب: ' + str(settings.bank_account_number))
+            if getattr(settings, 'bank_name', None):
+                lines.append('البنك: ' + str(settings.bank_name))
+            if getattr(settings, 'bank_account_holder', None):
+                lines.append('اسم الحساب: ' + str(settings.bank_account_holder))
+        lines.append('رابط الإيصال: ' + receipt_link)
+        wa_text = quote("\n".join(lines))
+        wa_url = 'https://wa.me/?text=' + wa_text
+        return jsonify({
+            'success': True,
+            'student_id': student.id,
+            'receipt_id': receipt_id,
+            'receipt_link': receipt_link,
+            'wa_url': wa_url,
+            'has_receipt': True,
+            'details': {
+                'student_name': getattr(receipt, 'student_name', None) or getattr(student, 'name', '') or '',
+                'classroom_name': getattr(receipt, 'classroom_name', None),
+                'paid_amount': int(paid_amount),
+                'total_fees': int(total_fees) if total_fees else 0,
+                'total_paid': int(total_paid) if total_paid else int(paid_amount),
+                'remaining_amount': int(remaining_amount) if remaining_amount else 0,
+                'payment_date': receipt.payment_date.strftime('%Y-%m-%d %H:%M') if getattr(receipt, 'payment_date', None) else None,
+                'receipt_number': getattr(receipt, 'receipt_number', None),
+                'signature': getattr(receipt, 'signature', None),
+                'bank_account_number': getattr(settings, 'bank_account_number', None) if settings else None,
+                'bank_name': getattr(settings, 'bank_name', None) if settings else None,
+                'bank_account_holder': getattr(settings, 'bank_account_holder', None) if settings else None,
+            }
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# ========== إدارة التسجيل أونلاين (إنشاء/تعديل/حذف/تحديث حالة) ==========
+@admin_bp.route('/admin/online-registration/add', methods=['GET', 'POST'])
+@admin_required
+def online_registration_add():
+    try:
+        from app.models.online_registration import OnlineRegistration
+        if request.method == 'POST':
+            name = (request.form.get('student_name') or '').strip()
+            class_level = (request.form.get('class_level') or '').strip() or None
+            reg_no = (request.form.get('registration_number') or '').strip() or None
+            guardian_name = (request.form.get('guardian_name') or '').strip() or None
+            phone = (request.form.get('phone') or '').strip() or None
+            notes = (request.form.get('notes') or '').strip() or None
+            status = (request.form.get('status') or 'new').strip().lower()
+            if not name:
+                flash('يرجى إدخال اسم الطالب', 'warning')
+            else:
+                rec = OnlineRegistration(
+                    student_name=name,
+                    class_level=class_level,
+                    registration_number=reg_no,
+                    guardian_name=guardian_name,
+                    phone=phone,
+                    notes=notes,
+                    status=status if status in ('new','review','done') else 'new'
+                )
+                db.session.add(rec)
+                db.session.commit()
+                flash('تم إضافة طلب التسجيل بنجاح', 'success')
+                return redirect(url_for('admin.online_registration_admin'))
+        # GET
+        return render_template('admin/online_registration_form.html', rec=None, form_action=url_for('admin.online_registration_add'))
+    except Exception as e:
+        db.session.rollback()
+        flash('تعذر معالجة الطلب: ' + str(e), 'danger')
+        return redirect(url_for('admin.online_registration_admin'))
+
+@admin_bp.route('/admin/online-registration/edit/<int:req_id>', methods=['GET', 'POST'])
+@admin_required
+def online_registration_edit(req_id: int):
+    try:
+        from app.models.online_registration import OnlineRegistration
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        if request.method == 'POST':
+            name = (request.form.get('student_name') or '').strip()
+            if not name:
+                flash('يرجى إدخال اسم الطالب', 'warning')
+            else:
+                rec.student_name = name
+                rec.class_level = (request.form.get('class_level') or '').strip() or None
+                rec.registration_number = (request.form.get('registration_number') or '').strip() or None
+                rec.guardian_name = (request.form.get('guardian_name') or '').strip() or None
+                rec.phone = (request.form.get('phone') or '').strip() or None
+                rec.notes = (request.form.get('notes') or '').strip() or None
+                status = (request.form.get('status') or '').strip().lower()
+                if status in ('new','review','done'):
+                    rec.status = status
+                db.session.commit()
+                flash('تم تحديث الطلب بنجاح', 'success')
+                return redirect(url_for('admin.online_registration_admin'))
+        return render_template('admin/online_registration_form.html', rec=rec, form_action=url_for('admin.online_registration_edit', req_id=req_id))
+    except Exception as e:
+        db.session.rollback()
+        flash('تعذر تعديل الطلب: ' + str(e), 'danger')
+        return redirect(url_for('admin.online_registration_admin'))
+
+@admin_bp.route('/admin/online-registration/delete/<int:req_id>', methods=['POST'])
+@admin_required
+def online_registration_delete(req_id: int):
+    try:
+        from app.models.online_registration import OnlineRegistration
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        db.session.delete(rec)
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+@admin_bp.route('/admin/online-registration/status/<int:req_id>', methods=['POST'])
+@admin_required
+def online_registration_status(req_id: int):
+    try:
+        from app.models.online_registration import OnlineRegistration
+        rec = OnlineRegistration.query.get_or_404(req_id)
+        new_status = (request.json.get('status') if request.is_json else request.form.get('status')) or ''
+        new_status = new_status.strip().lower()
+        if new_status not in ('new','review','done'):
+            return jsonify({'success': False, 'error': 'حالة غير صالحة'}), 400
+        rec.status = new_status
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 400
+
 # تفاصيل دفعة أرشيف محددة
 @admin_bp.route('/admin/archive/<int:batch_id>')
 @admin_required
@@ -580,6 +1843,158 @@ def archive_show(batch_id: int):
         can_rollback = False
     return render_template('admin/archive_show.html', batch=batch, snaps=snaps, can_rollback=can_rollback)
 
+# ===================== صفحة التسجيل أونلاين العامة (بدون صلاحيات) =====================
+@admin_bp.route('/online/register', methods=['GET', 'POST'])
+def public_online_registration():
+    """نموذج تسجيل أونلاين متاح للجميع بدون تسجيل دخول."""
+    # عند الإرسال نحاول الحفظ في قاعدة البيانات إن كان الجدول موجوداً
+    if request.method == 'POST':
+        name = (request.form.get('student_name') or '').strip()
+        # نموذج جديد: نوع المستوى + الصف
+        level_type = (request.form.get('level_type') or '').strip()
+        class_grade = (request.form.get('class_grade') or '').strip()
+        class_level = class_grade or None
+        guardian_name = (request.form.get('guardian_name') or '').strip() or None
+        phone = (request.form.get('phone') or '').strip() or None
+        notes = (request.form.get('notes') or '').strip() or None
+
+        # ملفات الصور (رفع ملف مباشر)
+        student_photo_file = request.files.get('student_photo')
+        report_card_file = request.files.get('report_card_file')
+        # صور ملتقطة بالكاميرا (base64)
+        student_photo_data = (request.form.get('student_photo_data') or '').strip()
+        report_card_data = (request.form.get('report_card_data') or '').strip()
+
+        def save_image_upload(file_storage, prefix):
+            if not file_storage or not getattr(file_storage, 'filename', ''):
+                return None
+            try:
+                import os
+                from werkzeug.utils import secure_filename
+                # تحقق من نوع الملف (صورة فقط)
+                content_type = (getattr(file_storage, 'mimetype', '') or '').lower()
+                if not content_type.startswith('image/'):
+                    flash('الملف المرفوع يجب أن يكون صورة فقط', 'warning')
+                    return None
+                filename = secure_filename(file_storage.filename)
+                base, ext = os.path.splitext(filename)
+                ext = ext.lower() or '.jpg'
+                unique = f"{prefix}_{int(__import__('time').time())}{ext}"
+                upload_dir = os.path.join(current_app.static_folder, 'uploads')
+                os.makedirs(upload_dir, exist_ok=True)
+                file_path = os.path.join(upload_dir, unique)
+                file_storage.save(file_path)
+                return f"uploads/{unique}"
+            except Exception:
+                return None
+
+        def save_image_dataurl(data_url, prefix):
+            if not data_url or not data_url.startswith('data:image/'):
+                return None
+            try:
+                import os, base64, re
+                m = re.match(r'^data:image/(png|jpeg|jpg);base64,(.+)$', data_url)
+                if not m:
+                    return None
+                ext = '.png' if m.group(1) == 'png' else '.jpg'
+                raw = base64.b64decode(m.group(2))
+                upload_dir = os.path.join(current_app.static_folder, 'uploads')
+                os.makedirs(upload_dir, exist_ok=True)
+                unique = f"{prefix}_{int(__import__('time').time())}{ext}"
+                file_path = os.path.join(upload_dir, unique)
+                with open(file_path, 'wb') as f:
+                    f.write(raw)
+                return f"uploads/{unique}"
+            except Exception:
+                return None
+
+        if not name:
+            flash('يرجى إدخال اسم الطالب', 'warning')
+        else:
+            try:
+                from app.models.online_registration import OnlineRegistration
+                import random
+                # توليد رقم طلب مكون من 8 أرقام بشكل فريد
+                def generate_code():
+                    return str(random.randint(10_000_000, 99_999_999))
+                reg_num = generate_code()
+                # التحقق من التفرد بعدة محاولات بسيطة
+                try:
+                    attempts = 0
+                    while attempts < 5 and OnlineRegistration.query.filter_by(registration_number=reg_num).first():
+                        reg_num = generate_code()
+                        attempts += 1
+                except Exception:
+                    # لو الجدول غير متاح بعد، سنستخدم الرقم كما هو دون تحقق
+                    pass
+                # حفظ الصور إن توفرت
+                student_photo_path = save_image_upload(student_photo_file, 'student_photo') or save_image_dataurl(student_photo_data, 'student_photo')
+                report_card_path = save_image_upload(report_card_file, 'report_card') or save_image_dataurl(report_card_data, 'report_card')
+
+                rec = OnlineRegistration(
+                    student_name=name,
+                    level_type=level_type or None,
+                    class_level=class_level,
+                    guardian_name=guardian_name,
+                    phone=phone,
+                    notes=notes,
+                    status='new',
+                    registration_number=reg_num,
+                    student_photo_path=student_photo_path,
+                    report_card_path=report_card_path
+                )
+                db.session.add(rec)
+                db.session.commit()
+                # إرسال إشعار للإدارة
+                try:
+                    from app.services.notification_service import NotificationService
+                    # إشعار النظام العام (أنواع الإشعارات)
+                    NotificationService.notify_admin(
+                        type_name='online_registration_new',
+                        title='طلب تسجيل أونلاين جديد',
+                        body=f"طلب جديد: {name} - الصف: {class_level or 'غير محدد'}",
+                        url=url_for('admin.online_registration_admin'),
+                        data={'registration_number': reg_num, 'student_name': name, 'class_level': class_level, 'level_type': level_type}
+                    )
+                    # إشعار لوحة الإدارة (يرتبط بأيقونة الجرس وقائمة الإشعارات)
+                    NotificationService.notify_admin_panel(
+                        title='طلب تسجيل أونلاين جديد',
+                        body=f"رقم الطلب: {reg_num} - الطالب: {name}",
+                        url=url_for('admin.online_registration_admin')
+                    )
+                except Exception:
+                    pass
+                # إعادة التوجيه مع تمرير كود الطلب وبيانات مختصرة لعرضها في الواجهة/الرسالة
+                return redirect(url_for(
+                    'admin.public_online_registration',
+                    code=reg_num,
+                    name=name,
+                    level_type=level_type,
+                    class_grade=class_grade
+                ))
+            except Exception as e:
+                db.session.rollback()
+                # في حال عدم توفر الجدول بعد أو أي خطأ آخر
+                flash('تعذر حفظ الطلب حالياً، يرجى المحاولة لاحقاً. السبب: ' + str(e), 'danger')
+
+    # عرض النموذج
+    # لا حاجة لجلب الفصول من DB هنا؛ سنبنيها في الواجهة حسب نوع المستوى
+    # رقم واتساب الإدارة/البوت من الإعدادات (إن وُجد)
+    admin_whatsapp = None
+    try:
+        settings = SchoolSettings.get_cached()
+        import re
+        # الأفضل استخدام رقم البوت إن وُجد لكي يستقبل الرد التلقائي عبر webhook
+        if settings and getattr(settings, 'admin_whatsapp_bot', None):
+            admin_whatsapp = re.sub(r'\D+', '', settings.admin_whatsapp_bot or '')
+        elif settings and getattr(settings, 'admin_whatsapp', None):
+            admin_whatsapp = re.sub(r'\D+', '', settings.admin_whatsapp or '')
+        elif settings and getattr(settings, 'admin_phone', None):
+            admin_whatsapp = re.sub(r'\D+', '', settings.admin_phone or '')
+    except Exception:
+        admin_whatsapp = None
+    return render_template('public/online_register.html', admin_whatsapp=admin_whatsapp)
+
 @admin_bp.route('/admin/archive/<int:batch_id>/rollback', methods=['POST'])
 @admin_required
 def archive_rollback(batch_id: int):
@@ -590,6 +2005,361 @@ def archive_rollback(batch_id: int):
     except Exception as e:
         flash('خدمة التراجع غير متوفرة: ' + str(e), 'danger')
         return redirect(url_for('admin.archive_show', batch_id=batch_id))
+
+# ===================== عداد طلبات التسجيل الجديدة (لشارة الشريط الجانبي) =====================
+@admin_bp.route('/admin/api/online-registrations/new_count')
+@admin_required
+def api_online_registrations_new_count():
+    try:
+        from app.models.online_registration import OnlineRegistration
+        from sqlalchemy import func
+        c = OnlineRegistration.query.filter(OnlineRegistration.status == 'new').with_entities(func.count()).scalar() or 0
+        return jsonify({'success': True, 'count': int(c)})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e), 'count': 0})
+
+# ---- ACL Helpers ----
+def user_has_permission(user_id: int, perm_key: str) -> bool:
+    try:
+        from app.models.acl import Permission, UserPermission, UserRole, RolePermission
+        from app.models.user import User
+        # direct user permission
+        from app import db
+        p = Permission.query.filter_by(key=perm_key).first()
+        if not p:
+            return False
+        if UserPermission.query.filter_by(user_id=user_id, permission_id=p.id).first():
+            return True
+        # via role
+        ur = UserRole.query.filter_by(user_id=user_id).first()
+        if not ur:
+            return False
+        return RolePermission.query.filter_by(role_id=ur.role_id, permission_id=p.id).first() is not None
+    except Exception:
+        return False
+
+def require_permission(perm_key: str):
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not current_user.is_authenticated:
+                return redirect(url_for('admin.login'))
+            if not user_has_permission(current_user.id, perm_key):
+                flash('ليس لديك صلاحية الوصول إلى هذه الصفحة', 'danger')
+                return redirect(url_for('admin.dashboard')) if 'admin.dashboard' in current_app.view_functions else redirect('/')
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+def _seed_default_permissions():
+    """أنشئ مجموعة صلاحيات افتراضية شائعة إن لم تكن موجودة."""
+    try:
+        from app import db
+        from app.models.acl import Permission, Role, RolePermission
+        defaults = [
+            ('users.manage', 'إدارة المستخدمين', 'المستخدمون'),
+            ('roles.manage', 'إدارة الأدوار والصلاحيات', 'المستخدمون'),
+            ('landing.manage', 'إدارة صفحة الهبوط', 'الواجهة'),
+            ('staff.manage', 'إدارة الطاقم', 'الواجهة'),
+            ('activities.manage', 'إدارة الفعاليات', 'الواجهة'),
+            ('gallery.manage', 'إدارة المعرض', 'الواجهة'),
+            ('services.manage', 'إدارة الخدمات', 'الواجهة'),
+            ('levels.manage', 'إدارة المستويات', 'الواجهة'),
+            ('timetables.manage', 'إدارة الجداول الدراسية', 'الأكاديمي'),
+            ('exams.manage', 'إدارة جداول الامتحانات', 'الأكاديمي'),
+            ('registrations.manage', 'إدارة طلبات التسجيل', 'التسجيل'),
+            ('notifications.manage', 'إدارة الإشعارات', 'النظام'),
+            ('finance.view', 'عرض البيانات المالية', 'المالية'),
+            ('finance.manage', 'إدارة البيانات المالية', 'المالية'),
+        ]
+        created_ids = []
+        for key, name, group in defaults:
+            if not Permission.query.filter_by(key=key).first():
+                p = Permission(key=key, name=name, group=group)
+                db.session.add(p)
+                db.session.flush()
+                created_ids.append(p.id)
+        if created_ids:
+            db.session.commit()
+        # تأكد من وجود دور "مدير نظام" واجعل له كل الصلاحيات
+        admin_role = Role.query.filter_by(name='مدير نظام').first()
+        if not admin_role:
+            admin_role = Role(name='مدير نظام', description='صلاحيات كاملة')
+            db.session.add(admin_role)
+            db.session.commit()
+        # اربط كل الصلاحيات بالدور
+        from sqlalchemy import not_, exists
+        from app.models.acl import Permission as P, RolePermission as RP
+        all_perms = P.query.all()
+        for p in all_perms:
+            if not RP.query.filter_by(role_id=admin_role.id, permission_id=p.id).first():
+                db.session.add(RP(role_id=admin_role.id, permission_id=p.id))
+        db.session.commit()
+    except Exception:
+        pass
+
+# ===================== إدارة الأدوار والصلاحيات (ACL) =====================
+@admin_bp.route('/admin/acl', methods=['GET', 'POST'])
+@admin_required
+def admin_acl():
+    from app import db
+    from app.models.user import User
+    from app.models.acl import Role, Permission, UserRole, RolePermission, UserPermission
+    # تأمين: إنشاء الجداول إذا لم تكن موجودة (حل سريع، يُفضّل لاحقًا ترحيل Alembic)
+    try:
+        db.create_all()
+    except Exception:
+        pass
+    # زرع صلاحيات افتراضية وأدوار أساسية
+    _seed_default_permissions()
+    # تعيين دور مدير نظام للمستخدم الحالي إذا لم يكن لديه أي دور لئلا يُقفل عليه الوصول لاحقًا
+    try:
+        if current_user.is_authenticated:
+            admin_role = Role.query.filter_by(name='مدير نظام').first()
+            if admin_role and not UserRole.query.filter_by(user_id=current_user.id).first():
+                db.session.add(UserRole(user_id=current_user.id, role_id=admin_role.id))
+                db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    if request.method == 'POST':
+        action = (request.form.get('action') or '').strip()
+        try:
+            if action == 'add_permission':
+                key = (request.form.get('perm_key') or '').strip()
+                name = (request.form.get('perm_name') or '').strip() or key
+                group = (request.form.get('perm_group') or '').strip() or None
+                if not key:
+                    flash('معرّف الصلاحية مطلوب', 'warning')
+                else:
+                    if not Permission.query.filter_by(key=key).first():
+                        db.session.add(Permission(key=key, name=name, group=group))
+                        db.session.commit()
+                        flash('تمت إضافة الصلاحية', 'success')
+            elif action == 'add_role':
+                name = (request.form.get('role_name') or '').strip()
+                description = (request.form.get('role_desc') or '').strip() or None
+                if not name:
+                    flash('اسم الدور مطلوب', 'warning')
+                else:
+                    role = Role(name=name, description=description)
+                    db.session.add(role)
+                    db.session.commit()
+                    # إسناد صلاحيات للدور إن اختيرت
+                    perm_ids = request.form.getlist('role_perm_ids')
+                    if perm_ids:
+                        for pid in perm_ids:
+                            db.session.add(RolePermission(role_id=role.id, permission_id=int(pid)))
+                        db.session.commit()
+                    flash('تمت إضافة الدور', 'success')
+            elif action == 'add_user':
+                username = (request.form.get('username') or '').strip()
+                email = (request.form.get('email') or '').strip()
+                password = (request.form.get('password') or '').strip()
+                role_id = (request.form.get('user_role_id') or '').strip()
+                if not username or not email or not password:
+                    flash('الاسم والبريد وكلمة المرور مطلوبة', 'warning')
+                else:
+                    if User.query.filter((User.username==username)|(User.email==email)).first():
+                        flash('اسم المستخدم أو البريد مستخدم سابقًا', 'danger')
+                    else:
+                        u = User(username=username, email=email, role='admin')  # الحقل الحالي يتطلب قيمة
+                        u.set_password(password)
+                        db.session.add(u)
+                        db.session.commit()
+                        # إسناد دور إن وجد
+                        if role_id:
+                            db.session.add(UserRole(user_id=u.id, role_id=int(role_id)))
+                        # إسناد صلاحيات محددة
+                        perm_ids = request.form.getlist('user_perm_ids')
+                        for pid in perm_ids:
+                            db.session.add(UserPermission(user_id=u.id, permission_id=int(pid)))
+                        db.session.commit()
+                        flash('تمت إضافة المستخدم وإسناد الصلاحيات', 'success')
+            elif action == 'update_user_perms':
+                uid = int(request.form.get('uid'))
+                perm_ids = set(int(x) for x in request.form.getlist('user_perm_ids'))
+                role_id = (request.form.get('user_role_id') or '').strip()
+                # حدث الدور
+                if role_id:
+                    # احذف أدوار المستخدم ثم عين الدور المختار
+                    UserRole.query.filter_by(user_id=uid).delete()
+                    db.session.add(UserRole(user_id=uid, role_id=int(role_id)))
+                # حدث صلاحيات المستخدم الفردية
+                UserPermission.query.filter_by(user_id=uid).delete()
+                for pid in perm_ids:
+                    db.session.add(UserPermission(user_id=uid, permission_id=pid))
+                db.session.commit()
+                flash('تم تحديث صلاحيات المستخدم', 'success')
+            elif action == 'update_role_perms':
+                rid = int(request.form.get('rid'))
+                perm_ids = set(int(x) for x in request.form.getlist('role_perm_ids'))
+                RolePermission.query.filter_by(role_id=rid).delete()
+                for pid in perm_ids:
+                    db.session.add(RolePermission(role_id=rid, permission_id=pid))
+                db.session.commit()
+                flash('تم تحديث صلاحيات الدور', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash('خطأ: ' + str(e), 'danger')
+
+    users = User.query.order_by(User.id.asc()).all()
+    roles = Role.query.order_by(Role.name.asc()).all()
+    perms = Permission.query.order_by(Permission.group.asc().nullsfirst(), Permission.name.asc()).all()
+    # خرائط للانضمام السريع
+    user_roles = {ur.user_id: ur.role_id for ur in UserRole.query.all()}
+    user_perms = {}
+    for up in UserPermission.query.all():
+        user_perms.setdefault(up.user_id, set()).add(up.permission_id)
+    role_perms = {}
+    for rp in RolePermission.query.all():
+        role_perms.setdefault(rp.role_id, set()).add(rp.permission_id)
+
+    return render_template('admin/acl.html', users=users, roles=roles, perms=perms, user_roles=user_roles, user_perms=user_perms, role_perms=role_perms)
+
+# ===================== إدارة طاقم المدرسة (LandingStaff) =====================
+@admin_bp.route('/admin/landing-staff')
+@admin_required
+@require_permission('staff.manage')
+def landing_staff_list():
+    try:
+        from app.models.landing import LandingStaff
+        rows = LandingStaff.query.order_by(LandingStaff.order_index.asc(), LandingStaff.id.asc()).all()
+        return render_template('admin/landing_staff_list.html', rows=rows)
+    except Exception as e:
+        flash('تعذر تحميل بيانات الطاقم: ' + str(e), 'danger')
+        return render_template('admin/landing_staff_list.html', rows=[])
+
+def _save_upload(file_storage, prefix='staff'):
+    if not file_storage or not getattr(file_storage, 'filename', ''):
+        return None
+    try:
+        import os
+        from werkzeug.utils import secure_filename
+        content_type = (getattr(file_storage, 'mimetype', '') or '').lower()
+        if not content_type.startswith('image/'):
+            return None
+        filename = secure_filename(file_storage.filename)
+        base, ext = os.path.splitext(filename)
+        ext = ext.lower() or '.jpg'
+        unique = f"{prefix}_{int(__import__('time').time())}{ext}"
+        upload_dir = os.path.join(current_app.static_folder, 'uploads')
+        os.makedirs(upload_dir, exist_ok=True)
+        path = os.path.join(upload_dir, unique)
+        file_storage.save(path)
+        return f"uploads/{unique}"
+    except Exception:
+        return None
+
+@admin_bp.route('/admin/landing-staff/add', methods=['GET', 'POST'])
+@admin_required
+def landing_staff_add():
+    from app.models.landing import LandingStaff
+    if request.method == 'POST':
+        name = (request.form.get('name') or '').strip()
+        role_title = (request.form.get('role_title') or '').strip() or None
+        bio = (request.form.get('bio') or '').strip() or None
+        order_index = int((request.form.get('order_index') or 0) or 0)
+        is_active = True if (request.form.get('is_active') == 'on') else False
+        photo = request.files.get('photo')
+        photo_path = _save_upload(photo, 'staff_photo') if photo else None
+        if not name:
+            flash('الاسم مطلوب', 'warning')
+        else:
+            row = LandingStaff(name=name, role_title=role_title, bio=bio, photo_path=photo_path, order_index=order_index, is_active=is_active)
+            db.session.add(row)
+            db.session.commit()
+            flash('تمت إضافة العضو بنجاح', 'success')
+            return redirect(url_for('admin.landing_staff_list'))
+    return render_template('admin/landing_staff_form.html', rec=None, form_action=url_for('admin.landing_staff_add'))
+
+@admin_bp.route('/admin/landing-staff/edit/<int:staff_id>', methods=['GET', 'POST'])
+@admin_required
+def landing_staff_edit(staff_id: int):
+    from app.models.landing import LandingStaff
+    rec = LandingStaff.query.get_or_404(staff_id)
+    if request.method == 'POST':
+        rec.name = (request.form.get('name') or '').strip() or rec.name
+        rec.role_title = (request.form.get('role_title') or '').strip() or None
+        rec.bio = (request.form.get('bio') or '').strip() or None
+        try:
+            rec.order_index = int((request.form.get('order_index') or rec.order_index) or 0)
+        except Exception:
+            pass
+        rec.is_active = True if (request.form.get('is_active') == 'on') else False
+        if request.files.get('photo'):
+            photo_path = _save_upload(request.files.get('photo'), 'staff_photo')
+            if photo_path:
+                rec.photo_path = photo_path
+        db.session.commit()
+        flash('تم تحديث بيانات العضو', 'success')
+        return redirect(url_for('admin.landing_staff_list'))
+    return render_template('admin/landing_staff_form.html', rec=rec, form_action=url_for('admin.landing_staff_edit', staff_id=staff_id))
+
+@admin_bp.route('/admin/landing-staff/delete/<int:staff_id>', methods=['POST'])
+@admin_required
+def landing_staff_delete(staff_id: int):
+    from app.models.landing import LandingStaff
+    rec = LandingStaff.query.get_or_404(staff_id)
+    db.session.delete(rec)
+    db.session.commit()
+    return jsonify({'success': True})
+
+@admin_bp.route('/admin/landing-staff/move/<int:staff_id>/<string:direction>', methods=['POST'])
+@admin_required
+def landing_staff_move(staff_id: int, direction: str):
+    """تحريك ترتيب العضو لأعلى/أسفل بتبديل order_index."""
+    from app.models.landing import LandingStaff
+    rec = LandingStaff.query.get_or_404(staff_id)
+    delta = -1 if direction == 'up' else 1
+    rec.order_index = int(rec.order_index or 0) + delta
+    if rec.order_index < 0:
+        rec.order_index = 0
+    db.session.commit()
+    return jsonify({'success': True, 'order_index': rec.order_index})
+
+@admin_bp.route('/admin/landing-staff/reorder', methods=['POST'])
+@admin_required
+def landing_staff_reorder():
+    """تحديث ترتيب العناصر دفعة واحدة حسب مصفوفة المعرفات الواردة."""
+    try:
+        data = request.get_json(force=True, silent=True) or {}
+        ids = data.get('ids') or []
+        if not isinstance(ids, list) or not ids:
+            return jsonify({'success': False, 'error': 'no_ids'}), 400
+        from app.models.landing import LandingStaff
+        # اجلب كل العناصر المطلوبة
+        rows = LandingStaff.query.filter(LandingStaff.id.in_(ids)).all()
+        # اصنع خريطة للوصول السريع
+        by_id = {r.id: r for r in rows}
+        # عين order_index بحسب ترتيب القائمة
+        for idx, sid in enumerate(ids):
+            r = by_id.get(int(sid))
+            if r is not None:
+                r.order_index = idx
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@admin_bp.route('/admin/api/online-registrations/mark_all_review', methods=['POST'])
+@admin_required
+def api_online_registrations_mark_all_review():
+    """تعيين كل الطلبات بحالة new إلى review وإرجاع عدد الطلبات التي تم تحديثها."""
+    try:
+        from app.models.online_registration import OnlineRegistration
+        q = OnlineRegistration.query.filter(OnlineRegistration.status == 'new')
+        changed = 0
+        for r in q.all():
+            r.status = 'review'
+            changed += 1
+        if changed:
+            db.session.commit()
+        return jsonify({'success': True, 'updated': changed})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
 
     confirm = request.form.get('confirm', '').strip()
     force = request.form.get('force', '') == 'on'
@@ -608,6 +2378,58 @@ def archive_rollback(batch_id: int):
             msg += ' | نشاط بعد الإغلاق: ' + str(result.details.get('unsafe'))
         flash(msg, 'danger')
         return redirect(url_for('admin.archive_show', batch_id=batch_id))
+
+# ===================== توفر الفصول (عام بدون واتساب API) =====================
+@admin_bp.route('/public/class-availability')
+def public_class_availability_page():
+    """صفحة عامة لعرض حالة الفصول حسب النوع والصف (بدون واتساب)."""
+    from app.models.classroom import Classroom
+    level = (request.args.get('level_type') or '').strip()
+    grade = (request.args.get('class_grade') or '').strip()
+    rows = []
+    if level and grade:
+        try:
+            rows = Classroom.query.filter_by(type=level, grade=grade).order_by(Classroom.name.asc()).all()
+        except Exception:
+            rows = []
+    # جهّز بيانات العرض
+    data = []
+    for c in rows:
+        max_s = int(getattr(c, 'max_students', 0) or 0)
+        cur = int(getattr(c, 'student_count', 0) or 0)
+        remaining = max(0, max_s - cur)
+        data.append({
+            'name': c.name,
+            'remaining': remaining,
+            'status': 'شاغر' if remaining > 0 else 'ممتلئ',
+            'fee': int(getattr(c, 'fee', 0) or 0)
+        })
+    return render_template('public/class_availability.html', level=level, grade=grade, items=data)
+
+@admin_bp.route('/api/public/class-availability')
+def api_public_class_availability():
+    """واجهة JSON عامة لعرض حالة الفصول حسب النوع والصف."""
+    from app.models.classroom import Classroom
+    level = (request.args.get('level_type') or '').strip()
+    grade = (request.args.get('class_grade') or '').strip()
+    if not level or not grade:
+        return jsonify({'success': False, 'error': 'level_type and class_grade are required'}), 400
+    try:
+        rows = Classroom.query.filter_by(type=level, grade=grade).order_by(Classroom.name.asc()).all()
+        out = []
+        for c in rows:
+            max_s = int(getattr(c, 'max_students', 0) or 0)
+            cur = int(getattr(c, 'student_count', 0) or 0)
+            remaining = max(0, max_s - cur)
+            out.append({
+                'name': c.name,
+                'remaining': remaining,
+                'status': 'شاغر' if remaining > 0 else 'ممتلئ',
+                'fee': int(getattr(c, 'fee', 0) or 0)
+            })
+        return jsonify({'success': True, 'level_type': level, 'class_grade': grade, 'items': out})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 # مستكشف الأرشيف مع شريط جانبي وأدوات فلترة
 @admin_bp.route('/admin/archive/<int:batch_id>/explore')
@@ -1065,10 +2887,78 @@ def end_of_year_execute():
             stats = result.stats or {}
             details = result.details or {}
             batch_id = details.get('archive_batch_id')
+            # تصفير المنصرفات من النظام المالي (حذف جميع قيود المصروفات)
+            try:
+                from app.models.financial import Expense
+                deleted_expenses = db.session.query(Expense).delete()
+                db.session.commit()
+            except Exception:
+                deleted_expenses = 0
+            # تصفير سجلات المرتبات (المضافة والمصروفة) والحوافز والدفاتر والسلفيات، وإعادة ضبط الميزانية
+            deleted_employee_salaries = 0
+            deleted_teacher_bonuses = 0
+            deleted_worker_bonuses = 0
+            deleted_salary_payments = 0
+            deleted_worker_salary_payments = 0
+            deleted_budget_ledger = 0
+            deleted_teacher_advances = 0
+            deleted_worker_advances = 0
+            try:
+                from app.models.employee_salary import EmployeeSalary
+                deleted_employee_salaries = db.session.query(EmployeeSalary).delete()
+                db.session.commit()
+            except Exception:
+                deleted_employee_salaries = 0
+            try:
+                from app.models.salary_payment import SalaryPayment
+                deleted_salary_payments = db.session.query(SalaryPayment).delete()
+                db.session.commit()
+            except Exception:
+                deleted_salary_payments = 0
+            try:
+                from app.models.teacher_bonus import TeacherBonus
+                deleted_teacher_bonuses = db.session.query(TeacherBonus).delete()
+                db.session.commit()
+            except Exception:
+                deleted_teacher_bonuses = 0
+            try:
+                from app.models.worker_finance import WorkerBonus, WorkerSalaryPayment, BudgetLedger, SchoolBudget, WorkerAdvance
+                deleted_worker_bonuses = db.session.query(WorkerBonus).delete()
+                db.session.commit()
+                deleted_worker_salary_payments = db.session.query(WorkerSalaryPayment).delete()
+                db.session.commit()
+                # تصفير دفتر القيود
+                deleted_budget_ledger = db.session.query(BudgetLedger).delete()
+                db.session.commit()
+                # تصفير السلفيات للعمال
+                deleted_worker_advances = db.session.query(WorkerAdvance).delete()
+                db.session.commit()
+                # إعادة ضبط رصيد الميزانية إلى صفر
+                budget_row = SchoolBudget.get_single()
+                budget_row.available_amount = 0
+                db.session.commit()
+            except Exception:
+                pass
+            try:
+                from app.models.teacher_advance import TeacherAdvance
+                deleted_teacher_advances = db.session.query(TeacherAdvance).delete()
+                db.session.commit()
+            except Exception:
+                deleted_teacher_advances = 0
             msg = (
                 f"تم تنفيذ نهاية العام: ترفيع {stats.get('promoted', 0)} | "
                 f"تخرج {stats.get('graduated', 0)} | "
-                f"تصفير الرسوم {stats.get('fee_resets_done', 0)}. "
+                f"تصفير الرسوم {stats.get('fee_resets_done', 0)} | "
+                f"تصفير المصروفات {deleted_expenses} | "
+                f"مسح مرتبات مضافة {deleted_employee_salaries} | "
+                f"مسح مرتبات مصروفة (مدرسين) {deleted_salary_payments} | "
+                f"مسح مرتبات مصروفة (عمال) {deleted_worker_salary_payments} | "
+                f"مسح حوافز المدرسين {deleted_teacher_bonuses} | "
+                f"مسح حوافز العمال {deleted_worker_bonuses} | "
+                f"مسح دفتر القيود {deleted_budget_ledger} | "
+                f"مسح سلف المدرسين {deleted_teacher_advances} | "
+                f"مسح سلف العمال {deleted_worker_advances} | "
+                f"تصفير ميزانية المدرسة إلى 0. "
                 f"معرّف دفعة الأرشيف: {batch_id}"
             )
             flash(msg, 'success')
@@ -2426,23 +4316,24 @@ def student_edit(student_id):
         # معالجة مبلغ الرسوم (مضاعفة في 1000)
         fees_amount_raw = request.form.get('fees_amount')
         try:
-            fees_amount_k = float(fees_amount_raw) if fees_amount_raw else 0
-            fees_amount = fees_amount_k * 1000  # مضاعفة في 1000
+            fees_amount_k = float(fees_amount_raw) if fees_amount_raw else 0.0
+            fees_amount = fees_amount_k * 1000.0  # قيمة المدفوع بالجنيه
         except ValueError:
-            fees_amount = 0
+            fees_amount = 0.0
         student.fees_amount = fees_amount
-        # جلب رسوم الفصل
-        class_fee = student.class_fee or 0
-        # تحديث حالة السداد والمنطق المالي
-        if fees_amount >= class_fee and class_fee > 0:
+        # جلب رسوم الفصل (مخزنة بالآلاف) وتحويلها للجنيه
+        class_fee_k = student.class_fee or 0
+        class_fee = float(class_fee_k) * 1000.0
+        # تحديث حالة السداد والمنطق المالي بوحدة الجنيه
+        if class_fee > 0 and float(fees_amount) >= class_fee:
             student.fees_paid = True
-            student.fees_amount = class_fee  # لا يتجاوز المبلغ
-            student.remaining_fee = 0
-            student.paid_percent = 100
+            student.fees_amount = class_fee  # لا يتجاوز المبلغ إجمالي الرسوم
+            student.remaining_fee = 0.0
+            student.paid_percent = 100.0
         else:
             student.fees_paid = False
-            student.remaining_fee = max(class_fee - fees_amount, 0)
-            student.paid_percent = round((fees_amount / class_fee) * 100, 2) if class_fee else 0
+            student.remaining_fee = max(class_fee - float(fees_amount), 0.0)
+            student.paid_percent = (round((float(fees_amount) / class_fee) * 100.0, 2) if class_fee > 0 else 0.0)
         from app import db
         db.session.commit()
         flash('تم تحديث معلومات الطالب بنجاح', 'success')

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة إدارة التسجيل أونلاين</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        :root {
+            --bg1: #1e3c72; --bg2: #2a5298; --bg3: #667eea; --text: #2c3e50;
+            --card: rgba(255,255,255,0.96); --muted: #6b7280; --brand: #667eea;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: 'Cairo', Arial, sans-serif; margin: 0; min-height: 100vh; display: flex; background: linear-gradient(135deg, var(--bg1), var(--bg2), var(--bg3)); }
+        /* الشريط الجانبي الرئيسي للصفحة */
+        .layout { display: flex; width: 100%; }
+        .sidebar-main { width: 260px; background: linear-gradient(180deg, #2c3e50, #34495e); color: #ecf0f1; padding: 20px 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; box-shadow: 2px 0 20px rgba(0,0,0,0.2); }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; margin-bottom: 6px; }
+        .brand i { color: #f1c40f; }
+        .subtitle { color: #bdc3c7; font-size: 13px; margin-bottom: 18px; }
+        .nav-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0; text-decoration: none; color: #ecf0f1; border-radius: 10px; transition: 0.25s; }
+        .nav-link:hover, .nav-link.active { background: linear-gradient(135deg, #3498db, #2980b9); transform: translateX(-4px); box-shadow: 0 6px 14px rgba(52,152,219,0.35); }
+        /* المحتوى */
+        .content { flex: 1; padding: 24px; }
+        .topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+        .top-actions { display: flex; gap: 10px; }
+        .btn { border: 0; border-radius: 10px; padding: 10px 14px; background: rgba(255,255,255,0.9); color: var(--brand); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: .2s; }
+        .btn:hover { background: #fff; transform: translateY(-2px); }
+        .card { background: var(--card); border-radius: 14px; box-shadow: 0 10px 20px rgba(0,0,0,0.12); padding: 16px; margin-bottom: 16px; }
+        .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+        @media (max-width: 992px) { .grid { grid-template-columns: 1fr; } .sidebar-main { display:none; } }
+        /* أدوات البحث والفلترة */
+        .filters { display: grid; grid-template-columns: 1.2fr 0.9fr 0.9fr auto; gap: 10px; }
+        @media (max-width: 768px) { .filters { grid-template-columns: 1fr; } }
+        .input, .select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #e5e7eb; outline: none; }
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+        .badge.new { background: #e0f2fe; color: #0284c7; }
+        .badge.review { background: #fff7ed; color: #d97706; }
+        .badge.done { background: #dcfce7; color: #16a34a; }
+        /* جدول الطلبات */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 10px; text-align: right; border-bottom: 1px solid #f1f5f9; color: var(--text); }
+        thead th { color: #374151; font-weight: 700; background: #f8fafc; position: sticky; top: 0; z-index: 1; }
+        tr { background: #fff; }
+        tr.clickable { cursor: pointer; transition: .15s; }
+        tr.clickable:hover { background: #f8fafc; }
+        .actions { display: flex; gap: 8px; }
+        .act-btn { background: #f1f5f9; border: 0; padding: 6px 10px; border-radius: 8px; cursor: pointer; color: #374151; }
+        .act-btn.delete { background: #fee2e2; color: #b91c1c; }
+        .section-title { font-size: 18px; font-weight: 800; color: var(--text); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+        .muted { color: var(--muted); font-size: 13px; }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <!-- الشريط الجانبي الرئيسي (روابط عامة) -->
+    <aside class="sidebar-main">
+        <div class="brand"><i class="fas fa-school"></i> لوحة المدير</div>
+        <div class="subtitle">إدارة النظام</div>
+        <a class="nav-link" href="/admin/dashboard"><i class="fas fa-gauge"></i> لوحة التحكم</a>
+        <a class="nav-link" href="/admin/students"><i class="fas fa-user-graduate"></i> الطلاب</a>
+        <a class="nav-link active" href="/admin/online-registration"><i class="fas fa-user-plus"></i> التسجيل أونلاين</a>
+        <a class="nav-link" href="/admin/reports"><i class="fas fa-chart-bar"></i> الإحصائيات</a>
+    </aside>
+
+    <main class="content">
+        <div class="topbar">
+            <h2 class="section-title"><i class="fas fa-user-plus"></i> لوحة إدارة التسجيل أونلاين</h2>
+            <div class="top-actions">
+                <a href="/admin/dashboard" class="btn" title="العودة للوحة التحكم"><i class="fas fa-home"></i> الرئيسية</a>
+                <a href="/admin/students" class="btn" title="العودة لقائمة الطلاب"><i class="fas fa-users"></i> قائمة الطلاب</a>
+                <a href="/admin/online-registration/add" class="btn" title="إضافة طلب"><i class="fas fa-plus"></i> إضافة طلب</a>
+                <button type="button" class="btn" title="تعليم كل الطلبات الجديدة كمراجعة" onclick="markAllReview()"><i class="fas fa-check-double"></i> تعليم الجديد كمراجعة</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <section class="card">
+                <h3 class="section-title"><i class="fas fa-list"></i> قائمة طلبات التسجيل أونلاين</h3>
+                <p class="muted">يمكنك البحث بالاسم أو رقم الطلب، وتصفية الطلبات حسب الفصل والحالة.</p>
+
+                <!-- إحصائيات سريعة -->
+                <div class="card" style="margin-bottom:12px;">
+                    <div style="display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:10px;">
+                        <div class="card" style="text-align:center; padding:14px;">
+                            <div class="muted">إجمالي الطلبات</div>
+                            <div style="font-weight:800; font-size:20px;">{{ stats.total }}</div>
+                        </div>
+                        <div class="card" style="text-align:center; padding:14px;">
+                            <div class="muted">جديد</div>
+                            <div style="font-weight:800; font-size:20px;">{{ stats.new }}</div>
+                        </div>
+                        <div class="card" style="text-align:center; padding:14px;">
+                            <div class="muted">قيد المراجعة</div>
+                            <div style="font-weight:800; font-size:20px;">{{ stats.review }}</div>
+                        </div>
+                        <div class="card" style="text-align:center; padding:14px;">
+                            <div class="muted">مكتمل</div>
+                            <div style="font-weight:800; font-size:20px;">{{ stats.done }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- أدوات البحث والفلترة -->
+                <form method="get" class="card" style="padding:12px; display:flex; flex-direction:column; gap:10px;">
+                    <div class="filters">
+                        <input class="input" type="text" name="q" placeholder="ابحث باسم الطالب أو رقم الطلب" value="{{ request.args.get('q','') }}" />
+                        <select class="select" name="classroom">
+                            <option value="">كل الفصول</option>
+                            {% for c in class_filters or [] %}
+                            <option value="{{ c }}" {{ 'selected' if request.args.get('classroom')==c else '' }}>{{ c }}</option>
+                            {% endfor %}
+                        </select>
+                        <select class="select" name="status">
+                            <option value="">كل الحالات</option>
+                            {% set stsel = request.args.get('status','') %}
+                            <option value="new" {{ 'selected' if stsel=='new' else '' }}>جديد</option>
+                            <option value="review" {{ 'selected' if stsel=='review' else '' }}>قيد المراجعة</option>
+                            <option value="done" {{ 'selected' if stsel=='done' else '' }}>مكتمل</option>
+                        </select>
+                        <button class="btn" type="submit"><i class="fas fa-search"></i> بحث</button>
+                    </div>
+                    <div style="display:flex; gap:8px; justify-content:flex-end;">
+                        <button class="btn" type="submit" name="export" value="csv" title="تصدير النتائج الحالية"><i class="fas fa-file-csv"></i> تصدير CSV</button>
+                    </div>
+                </form>
+
+                <!-- جدول الطلبات -->
+                <div class="card" style="padding:0; overflow:auto;">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th style="width:140px;">رقم الطلب</th>
+                            <th>اسم الطالب</th>
+                            <th style="width:220px;">المستوى</th>
+                            <th style="width:220px;">الحالة</th>
+                            <th style="width:200px;">الإجراءات</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for r in requests_list or [] %}
+                        {% set status = (r.status or r['status']) if r is mapping else r['status'] %}
+                        <tr class="clickable" onclick="location.href='/admin/online-registration/{{ r.id }}'">
+                            <td>
+                                {% if r.registration_number %}
+                                    {{ r.registration_number }}
+                                {% else %}
+                                    #{{ r.id }}
+                                {% endif %}
+                            </td>
+                            <td>{{ r.student_name }}</td>
+                            <td>{{ r.class_level }}</td>
+                            <td>
+                                <div class="actions" onclick="event.stopPropagation()" style="gap:6px;align-items:center;">
+                                    {% if status in ['جديد','new'] %}
+                                        <span class="badge new"><i class="fas fa-sparkles"></i> جديد</span>
+                                    {% elif status in ['قيد المراجعة','review'] %}
+                                        <span class="badge review"><i class="fas fa-hourglass-half"></i> قيد المراجعة</span>
+                                    {% else %}
+                                        <span class="badge done"><i class="fas fa-check-circle"></i> مكتمل</span>
+                                    {% endif %}
+                                    <select class="select" style="max-width: 160px;" onchange="updateStatus({{ r.id }}, this.value)">
+                                        <option value="new" {{ 'selected' if status in ['new','جديد'] else '' }}>جديد</option>
+                                        <option value="review" {{ 'selected' if status in ['review','قيد المراجعة'] else '' }}>قيد المراجعة</option>
+                                        <option value="done" {{ 'selected' if status in ['done','مكتمل'] else '' }}>مكتمل</option>
+                                    </select>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="actions" onclick="event.stopPropagation()">
+                                    <button class="act-btn" title="تعديل" onclick="location.href='/admin/online-registration/edit/{{ r.id }}'">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="act-btn delete" title="حذف" onclick="deleteRegistration({{ r.id }})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" style="text-align:center; color:#6b7280; padding:20px;">لا توجد طلبات حتى الآن</td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+        <script>
+        async function markAllReview(){
+            if(!confirm('هل تريد تعيين كل الطلبات الجديدة إلى قيد المراجعة؟')) return;
+            try{
+                const r = await fetch('/admin/api/online-registrations/mark_all_review', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await r.json().catch(()=>({}));
+                if(r.ok && data.success){
+                    // حاول تحديث الشارة إن وُجدت، ثم أعد تحميل الصفحة
+                    try{ if(window.refreshOnregBadge) await window.refreshOnregBadge(); }catch(e){}
+                    location.reload();
+                } else {
+                    alert('تعذر تنفيذ العملية: ' + (data.error || ''));
+                }
+            }catch(e){ alert('خطأ اتصال أثناء تنفيذ العملية'); }
+        }
+        async function deleteRegistration(id) {
+            if (!confirm('هل تريد حذف الطلب #' + id + '؟')) return;
+            try {
+                const r = await fetch('/admin/online-registration/delete/' + id, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await r.json().catch(()=>({}));
+                if (r.ok && data.success) {
+                    location.reload();
+                } else {
+                    alert('فشل حذف الطلب: ' + (data.error || ''));
+                }
+            } catch (e) {
+                alert('خطأ اتصال أثناء الحذف');
+            }
+        }
+        async function updateStatus(id, status) {
+            try {
+                const r = await fetch('/admin/online-registration/status/' + id, { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status })
+                });
+                const data = await r.json().catch(()=>({}));
+                if (!(r.ok && data.success)) {
+                    alert('تعذر تحديث الحالة: ' + (data.error || ''));
+                }
+            } catch (e) {
+                alert('خطأ اتصال أثناء تحديث الحالة');
+            }
+        }
+        </script>
+    </main>
+</div>
+</body>
+</html>

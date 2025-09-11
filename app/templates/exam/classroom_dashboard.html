@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة جدول الفصل | {{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</title>
+  <link rel="icon" href="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Cairo', Arial, sans-serif }
+    .card { box-shadow: 0 6px 20px rgba(2,6,23,.06) }
+    .slot-card { transition: transform .15s ease, box-shadow .15s ease }
+    .slot-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(2,6,23,.12) }
+
+    .print-only { display: none; }
+    /* Print styles */
+    @media print {
+      body { background: #fff !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .card { box-shadow: none !important; }
+      .ring-slate-200, .ring-2, .ring-amber-300, .ring-emerald-300, .ring-blue-300, .ring-fuchsia-300 { box-shadow: none !important; }
+      .bg-gradient-to-br, .from-indigo-50, .via-slate-50, .to-white { background: #fff !important; }
+      .rounded-2xl { border-radius: 0 !important; }
+      .border-b { border-bottom: 1px solid #e5e7eb !important; }
+      .status-pill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-50 via-slate-50 to-white">
+  <div class="max-w-screen-2xl mx-auto p-4 sm:p-6 lg:p-8">
+    <!-- Header -->
+    <div class="bg-white rounded-2xl card ring-1 ring-slate-200 overflow-hidden mb-5">
+      <div class="px-5 py-4 flex flex-col lg:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="logo" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200">
+          <div>
+            <h1 class="m-0 text-2xl font-extrabold text-slate-900">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</h1>
+            <p class="m-0 text-slate-500">لوحة معلومات جدول امتحانات الفصول</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 no-print">
+          {% if public_mode %}
+            <a href="/" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"><i class="fas fa-arrow-right"></i> رجوع</a>
+          {% else %}
+            <a href="{{ url_for('exam.exam_list') }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"><i class="fas fa-list"></i> قائمة الجداول</a>
+            <a href="{{ url_for('exam.add_exam_timetable') }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><i class="fas fa-calendar-plus"></i> إضافة جدول جديد</a>
+            <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">
+              <i class="fas fa-file-pdf"></i> طباعة PDF
+            </button>
+          {% endif %}
+        </div>
+      </div>
+      <div class="px-5 pb-5 no-print">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">اختر الفصل</label>
+            <select id="classroomSelect" data-selected="{{ selected_classroom_id or '' }}" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="">— اختر —</option>
+              {% for c in classrooms %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <!-- تمت إزالة مفتاح الجدول كما طلبت -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Timetable Grid -->
+    <div class="bg-white rounded-2xl card ring-1 ring-slate-200 overflow-hidden">
+      <!-- Print header (visible only in print) -->
+      <div class="print-only px-5 py-4 border-b border-slate-200">
+        <div class="flex items-center gap-3">
+          <img src="{{ (school_settings.logo_path if school_settings and school_settings.logo_path else url_for('static', filename='school-icon.png')) }}" alt="logo" class="w-10 h-10 rounded-md object-cover ring-1 ring-slate-200">
+          <div>
+            <div class="text-xl font-extrabold text-slate-900">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستي الذكية') }}</div>
+            <div class="text-slate-600 text-sm">لوحة جدول امتحانات الفصل</div>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center gap-6 text-sm text-slate-700">
+          <div>الفصل: <span id="printClassroom">—</span></div>
+          <div>تاريخ الطباعة: <span id="printDate">—</span></div>
+        </div>
+      </div>
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between no-print">
+        <h2 class="m-0 text-lg font-bold text-slate-800"><i class="fas fa-table"></i> جدول الأسبوع</h2>
+        <div class="flex items-end gap-4 w-full justify-end">
+          <div class="flex flex-col items-start gap-1">
+            <div class="flex items-center gap-1">
+              <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-slate-100 hover:bg-slate-200" data-filter="all">الكل</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-blue-100 text-blue-700 hover:bg-blue-200" data-filter="scheduled">مجدول</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-amber-100 text-amber-800 hover:bg-amber-200" data-filter="ongoing">جاري</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-200" data-filter="finished">تم</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-fuchsia-100 text-fuchsia-700 hover:bg-fuchsia-200" data-filter="corrected">مصحح</button>
+            </div>
+            <div id="statusCounters" class="flex items-center gap-2 text-[12px]">
+              <span class="inline-flex items-center px-2 py-1 rounded bg-blue-100 text-blue-700 font-semibold" data-counter="scheduled">0 مجدول</span>
+              <span class="inline-flex items-center px-2 py-1 rounded bg-amber-100 text-amber-800 font-semibold" data-counter="ongoing">0 جاري</span>
+              <span class="inline-flex items-center px-2 py-1 rounded bg-emerald-100 text-emerald-700 font-semibold" data-counter="finished">0 تم</span>
+              <span class="inline-flex items-center px-2 py-1 rounded bg-fuchsia-100 text-fuchsia-700 font-semibold" data-counter="corrected">0 مصحح</span>
+            </div>
+          </div>
+          <div id="gridInfo" class="text-slate-500 text-sm whitespace-nowrap">—</div>
+        </div>
+      </div>
+      <div class="overflow-auto">
+        <div class="min-w-[980px]">
+          <div class="grid grid-cols-9" id="timetableGrid">
+            <div class="bg-slate-800 text-white text-center py-2 font-bold">اليوم / الحصة</div>
+            {% for period in range(1,9) %}
+            <div class="bg-slate-800 text-white text-center py-2 font-bold">الحصة {{ period }}</div>
+            {% endfor %}
+            {% set days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'] %}
+            {% for day in days %}
+            <div class="bg-slate-50 text-slate-700 text-center font-bold py-3 border-b border-slate-200">{{ day }}</div>
+            {% for period in range(1,9) %}
+            <div class="p-2 border-b border-l border-slate-200">
+              <div class="h-full rounded-lg border border-dashed border-slate-200 bg-white/50" data-day="{{ day }}" data-period="{{ period }}"></div>
+            </div>
+            {% endfor %}
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Print footer (visible only in print) -->
+    <div class="print-only bg-white rounded-2xl card ring-1 ring-slate-200 overflow-hidden mt-4">
+      <div class="p-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div>
+            <div class="text-slate-600 text-sm mb-2">إعداد</div>
+            <div class="h-10 border-b border-slate-300"></div>
+          </div>
+          <div>
+            <div class="text-slate-600 text-sm mb-2">مدير المدرسة</div>
+            <div class="h-10 border-b border-slate-300"></div>
+          </div>
+          <div>
+            <div class="text-slate-600 text-sm mb-2">التاريخ</div>
+            <div class="h-10 border-b border-slate-300"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/js/all.min.js"></script>
+  <script>
+    const apiUrl = '{{ url_for('exam.api_classroom_exams') }}';
+    const daysOrder = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
+
+    function statusStyle(st){
+      // ألوان قوية تُغطي البطاقة بالكامل
+      switch(st){
+        case 'مصحح': return {bg:'bg-fuchsia-600', text:'text-white'};
+        case 'ممتحن': return {bg:'bg-emerald-600', text:'text-white'};
+        case 'جاري': return {bg:'bg-amber-500', text:'text-white'};
+        case 'جاري الامتحان':
+        case 'جاري الامتحان الآن': return {bg:'bg-amber-500', text:'text-white'};
+        default: return {bg:'bg-indigo-600', text:'text-white'}; // مجدول
+      }
+    }
+
+    function computeStatus(dateStr, startStr, endStr, serverStatus){
+      if (serverStatus === 'مصحح') return serverStatus; // لا نتجاوز المصحح
+      try {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth()+1).padStart(2,'0');
+        const dd = String(now.getDate()).padStart(2,'0');
+        const todayStr = `${yyyy}-${mm}-${dd}`;
+        const start = new Date(`${dateStr}T${startStr}`);
+        const end = new Date(`${dateStr}T${endStr}`);
+        if (end < now) return 'ممتحن';
+        if (dateStr === todayStr && start <= now && end > now) return 'جاري';
+        return 'مجدول';
+      } catch(_) { return serverStatus || 'مجدول'; }
+    }
+
+    function clearGrid(){
+      document.querySelectorAll('#timetableGrid [data-day][data-period]').forEach(cell => { cell.innerHTML = ''; });
+    }
+
+    function renderExams(exams){
+      clearGrid();
+      exams.forEach(ex => {
+        if (!ex.day || !ex.period) return; // لا نرسم إن لم يُشتق اليوم/الحصة
+        const cell = document.querySelector(`#timetableGrid [data-day="${ex.day}"][data-period="${ex.period}"]`);
+        if (!cell) return;
+        const st = computeStatus(ex.exam_date, ex.start_time, ex.end_time, ex.status);
+        const stKey = (ex.status === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
+        const sty = statusStyle(st);
+        const card = document.createElement('div');
+        card.className = `slot-card rounded-xl p-2 ${sty.bg} ${sty.text}`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-semibold text-sm">${ex.subject_name || ''}</div>
+            <div class="text-[11px] opacity-90">${st}</div>
+          </div>`;
+        // احتفظ بالبيانات لإعادة حساب الحالة لاحقًا عند تحديث الساعة
+        card.dataset.date = ex.exam_date || '';
+        card.dataset.start = ex.start_time || '';
+        card.dataset.end = ex.end_time || '';
+        card.dataset.serverStatus = ex.status || 'مجدول';
+        card.dataset.stkey = stKey;
+        card.dataset.name = ex.name || '';
+        card.dataset.subject = ex.subject_name || '';
+        card.dataset.min = (ex.min_mark ?? '');
+        card.dataset.max = (ex.max_mark ?? '');
+        cell.appendChild(card);
+      });
+      updateCounters();
+    }
+
+    // تحديث دوري للحالة
+    function tick(){
+      document.querySelectorAll('.slot-card').forEach(card => {
+        const dateStr = card.dataset.date;
+        const startStr = card.dataset.start;
+        const endStr = card.dataset.end;
+        const serverStatus = card.dataset.serverStatus;
+        const st = computeStatus(dateStr, startStr, endStr, serverStatus);
+        const sty = statusStyle(st);
+        const textNode = card.querySelector('div > div.text-[11px]');
+        if (textNode){ textNode.textContent = st; }
+        card.className = `slot-card rounded-xl p-2 ${sty.bg} ${sty.text}`;
+        // update status key
+        card.dataset.stkey = (serverStatus === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
+      });
+      updateCounters();
+    }
+
+    // Modal for exam details
+    function buildModal(){
+      if (document.getElementById('examModal')) return;
+      const overlay = document.createElement('div');
+      overlay.id = 'examModal';
+      overlay.className = 'fixed inset-0 hidden items-center justify-center bg-black/50 p-4 z-50';
+      overlay.innerHTML = `
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl ring-1 ring-slate-200">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div class="font-bold text-slate-800"><i class="fas fa-clipboard-list text-indigo-600"></i> تفاصيل الامتحان</div>
+            <button type="button" class="text-slate-500 hover:text-slate-700" data-close><i class="fas fa-times"></i></button>
+          </div>
+          <div class="p-5" id="modalBody">
+            <div class="grid grid-cols-1 gap-3">
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-slate-500 text-xs mb-1"><i class="fas fa-font"></i> اسم الامتحان</div>
+                <div class="text-slate-900 font-semibold" data-field="name">—</div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="text-slate-500 text-xs mb-1"><i class="fas fa-book"></i> المادة</div>
+                  <div class="text-slate-900 font-semibold" data-field="subject">—</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="text-slate-500 text-xs mb-1"><i class="fas fa-calendar-day"></i> التاريخ</div>
+                  <div class="text-slate-900 font-semibold" data-field="date">—</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="text-slate-500 text-xs mb-1"><i class="fas fa-arrow-right"></i> زمن البداية</div>
+                  <div class="text-slate-900 font-semibold" data-field="start">—</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="text-slate-500 text-xs mb-1"><i class="fas fa-arrow-left"></i> زمن النهاية</div>
+                  <div class="text-slate-900 font-semibold" data-field="end">—</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="text-slate-500 text-xs mb-1"><i class="fas fa-level-down-alt"></i> الدرجة الصغرى</div>
+                  <div class="text-slate-900 font-semibold" data-field="min">—</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div class="text-slate-500 text-xs mb-1"><i class="fas fa-level-up-alt"></i> الدرجة الكبرى</div>
+                  <div class="text-slate-900 font-semibold" data-field="max">—</div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-5 flex items-center justify-end gap-2">
+              <button type="button" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200" data-close>رجوع</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+      // close handlers
+      overlay.addEventListener('click', (e) => { if (e.target === overlay || e.target.closest('[data-close]')) hideModal(); });
+    }
+    function showModal(data){
+      buildModal();
+      const overlay = document.getElementById('examModal');
+      overlay.querySelector('[data-field="name"]').textContent = data.name || '—';
+      overlay.querySelector('[data-field="subject"]').textContent = data.subject || '—';
+      overlay.querySelector('[data-field="min"]').textContent = (data.min ?? '—');
+      overlay.querySelector('[data-field="max"]').textContent = (data.max ?? '—');
+      overlay.querySelector('[data-field="date"]').textContent = data.date || '—';
+      overlay.querySelector('[data-field="start"]').textContent = data.start || '—';
+      overlay.querySelector('[data-field="end"]').textContent = data.end || '—';
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+    function hideModal(){ const overlay = document.getElementById('examModal'); if (!overlay) return; overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
+
+    function updateCounters(){
+      const counters = {scheduled:0, ongoing:0, finished:0, corrected:0};
+      document.querySelectorAll('.slot-card').forEach(c => { const k = c.dataset.stkey || 'scheduled'; if (c.offsetParent !== null) counters[k]++; });
+      document.querySelector('[data-counter="scheduled"]').textContent = `${counters.scheduled} مجدول`;
+      document.querySelector('[data-counter="ongoing"]').textContent = `${counters.ongoing} جاري`;
+      document.querySelector('[data-counter="finished"]').textContent = `${counters.finished} تم`;
+      document.querySelector('[data-counter="corrected"]').textContent = `${counters.corrected} مصحح`;
+      document.getElementById('statusCounters').classList.remove('hidden');
+    }
+
+    function applyFilter(key){
+      document.querySelectorAll('.slot-card').forEach(card => {
+        if (key === 'all') { card.style.display = ''; return; }
+        card.style.display = (card.dataset.stkey === key) ? '' : 'none';
+      });
+      updateCounters();
+    }
+
+    async function fetchAndRender(classroomId){
+      if (!classroomId){ clearGrid(); document.getElementById('gridInfo').textContent = '—'; return; }
+      document.getElementById('gridInfo').textContent = 'جارِ التحميل...';
+      try {
+        const url = new URL(apiUrl, window.location.origin);
+        url.searchParams.set('classroom_id', classroomId);
+        const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        if (!data || !data.success){ document.getElementById('gridInfo').textContent = 'تعذر التحميل'; return; }
+        renderExams(data.exams || []);
+        const count = (data.exams || []).length;
+        document.getElementById('gridInfo').textContent = `${count} مادة مجدولة`;
+        tick();
+      } catch(_){ document.getElementById('gridInfo').textContent = 'تعذر التحميل'; }
+    }
+
+    document.addEventListener('DOMContentLoaded', function(){
+      const select = document.getElementById('classroomSelect');
+      select.addEventListener('change', function(){ fetchAndRender(this.value); });
+      // تحميل أول عنصر إن وجد
+      const pre = select.getAttribute('data-selected');
+      if (pre){ select.value = pre; }
+      if (select.value){ fetchAndRender(select.value); }
+      setInterval(tick, 10000);
+      // quick filters
+      document.querySelectorAll('[data-filter]').forEach(btn => {
+        btn.addEventListener('click', () => applyFilter(btn.getAttribute('data-filter')));
+      });
+      // update print header classroom and date
+      function updatePrintMeta(){
+        const clsText = (select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '—');
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth()+1).padStart(2,'0');
+        const dd = String(now.getDate()).padStart(2,'0');
+        document.getElementById('printClassroom').textContent = clsText;
+        document.getElementById('printDate').textContent = `${yyyy}-${mm}-${dd}`;
+      }
+      updatePrintMeta();
+      select.addEventListener('change', updatePrintMeta);
+
+      // open modal on card click
+      document.addEventListener('click', function(e){
+        const card = e.target.closest('.slot-card');
+        if (!card) return;
+        showModal({
+          name: card.dataset.name || '',
+          subject: card.dataset.subject || '',
+          min: card.dataset.min || '',
+          max: card.dataset.max || '',
+          date: card.dataset.date || '',
+          start: card.dataset.start || '',
+          end: card.dataset.end || ''
+        });
+      });
+    });
+  </script>
+</body>
+</html>

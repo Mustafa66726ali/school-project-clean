@@ -3,6 +3,7 @@ from app.models.notification import Notification
 from app.models.notification_type import NotificationType
 from app.models.notification_setting import NotificationSetting
 from app.models.user import User
+from app.models.admin_notification import AdminNotification
 from datetime import datetime, timedelta
 from flask import current_app
 import json
@@ -10,6 +11,36 @@ import json
 class NotificationService:
     """Service for managing notifications throughout the system"""
     
+    @staticmethod
+    def ensure_type(type_name, name_ar=None, description=None, priority='high', color='#0ea5e9', icon='fas fa-user-plus'):
+        """Ensure a NotificationType exists; create if missing.
+        Returns the NotificationType or None on failure.
+        """
+        try:
+            nt = NotificationType.get_by_name(type_name)
+            if nt:
+                return nt
+            # Create new type if not exists
+            nt = NotificationType(
+                name=type_name,
+                name_ar=name_ar or type_name,
+                description=description or '',
+                priority=priority,
+                color=color,
+                icon=icon,
+                is_active=True
+            )
+            db.session.add(nt)
+            db.session.commit()
+            return nt
+        except Exception as e:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+            current_app.logger.error(f"Error ensuring notification type '{type_name}': {str(e)}")
+            return None
+
     @staticmethod
     def create_notification(type_name, recipient_id, title, body=None, url=None, 
                           sender_id=None, data=None, scheduled_at=None, expires_at=None):
@@ -31,8 +62,27 @@ class NotificationService:
             Notification: Created notification object
         """
         try:
-            # Get notification type
+            # Get or create notification type
             notification_type = NotificationType.get_by_name(type_name)
+            if not notification_type:
+                # Try to auto-create common types
+                default_meta = {
+                    'online_registration_new': {
+                        'name_ar': 'تسجيل أونلاين جديد',
+                        'description': 'عند إرسال طلب تسجيل جديد من النموذج العام',
+                        'priority': 'high',
+                        'color': '#0ea5e9',
+                        'icon': 'fas fa-user-plus'
+                    }
+                }.get(type_name, {})
+                notification_type = NotificationService.ensure_type(
+                    type_name=type_name,
+                    name_ar=default_meta.get('name_ar'),
+                    description=default_meta.get('description'),
+                    priority=default_meta.get('priority', 'medium'),
+                    color=default_meta.get('color', '#3b82f6'),
+                    icon=default_meta.get('icon', 'fas fa-bell')
+                )
             if not notification_type:
                 current_app.logger.error(f"Notification type '{type_name}' not found")
                 return None
@@ -70,6 +120,8 @@ class NotificationService:
     @staticmethod
     def notify_admin(type_name, title, body=None, url=None, sender_id=None, data=None):
         """Send notification to all admin users"""
+        # Ensure type exists (auto-create if needed)
+        NotificationService.ensure_type(type_name)
         admin_users = User.query.filter_by(role='admin').all()
         notifications = []
         
@@ -87,6 +139,29 @@ class NotificationService:
                 notifications.append(notification)
         
         return notifications
+
+    @staticmethod
+    def notify_admin_panel(title, body=None, url=None):
+        """Create AdminNotification rows for all admins (used by admin bell icon)."""
+        try:
+            admins = User.query.filter_by(role='admin').all()
+            out = []
+            for a in admins:
+                n = AdminNotification(
+                    recipient_user_id=a.id,
+                    title=title,
+                    body=body,
+                    url=url,
+                    is_read=False
+                )
+                db.session.add(n)
+                out.append(n)
+            db.session.commit()
+            return out
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.error(f"Error creating admin panel notifications: {str(e)}")
+            return []
     
     @staticmethod
     def notify_teachers(type_name, title, body=None, url=None, sender_id=None, data=None, teacher_ids=None):

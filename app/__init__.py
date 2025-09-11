@@ -187,7 +187,32 @@ def create_app():
                 if endpoint == 'admin.student_card' and 'student_id' in values:
                     return f"/admin/student/{values.get('student_id')}/card"
                 return '#'
-        return dict(safe_url_for=safe_url_for)
+        def normalize_phone(phone: str):
+            try:
+                p = ''.join([c for c in (phone or '') if c.isdigit() or c == '+']).lstrip('+')
+                return p
+            except Exception:
+                return (phone or '').strip()
+        def whatsapp_link(phone: str = None, text: str = None):
+            try:
+                from urllib.parse import urlencode
+                raw = phone or ''
+                digits = normalize_phone(raw)
+                # محاولـة إضافة كود دولة افتراضي إن كان محددًا في بيئة التشغيل
+                if digits.startswith('0') and os.getenv('WHATSAPP_DEFAULT_CC'):
+                    digits = os.getenv('WHATSAPP_DEFAULT_CC').lstrip('+') + digits.lstrip('0')
+                if len(digits) >= 8:
+                    params = {'phone': digits}
+                    if text:
+                        params['text'] = text
+                    return 'https://api.whatsapp.com/send?' + urlencode(params)
+                # fallback بدون رقم
+                if text:
+                    return 'https://api.whatsapp.com/send?' + urlencode({'text': text})
+                return 'https://wa.me/'
+            except Exception:
+                return 'https://wa.me/'
+        return dict(safe_url_for=safe_url_for, normalize_phone=normalize_phone, whatsapp_link=whatsapp_link)
 
     # تمرير عدد الرسائل غير المقروءة لإظهار الشارة في التوب بار
     @app.context_processor

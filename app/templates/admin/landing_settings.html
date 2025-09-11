@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إعدادات صفحة الهبوط</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    :root { --bg:#f3f4f6; --card:#fff; --text:#111827; --muted:#6b7280; --brand:#4F46E5; --sec:#06B6D4; --acc:#F59E0B; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Cairo', Arial, sans-serif; background:var(--bg); color:var(--text); }
+    .container { max-width: 1100px; margin: 0 auto; padding: 22px 16px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom: 16px; }
+    .title { display:flex; align-items:center; gap:8px; font-weight:800; font-size:22px; }
+    .btn { display:inline-flex; align-items:center; gap:8px; text-decoration:none; background:#fff; color:var(--brand); padding:10px 12px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,.06); }
+    .btn:hover { transform: translateY(-1px); }
+    .grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:14px; }
+    @media (max-width:900px){ .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border-radius:14px; box-shadow:0 10px 20px rgba(0,0,0,.08); padding:16px; margin-bottom: 14px; }
+    .section-title { font-weight:800; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], input[type="url"], input[type="color"], textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid #e5e7eb; outline:none; font-family:inherit; background:#fff; }
+    textarea { min-height:120px; resize:vertical; }
+    .row { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:12px; }
+    .row3 { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; }
+    .full { grid-column:1 / -1; }
+    .preview { display:flex; align-items:center; gap:12px; }
+    .preview img { max-height:80px; border-radius:8px; border:1px solid #eee; }
+    .switches { display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap:8px; }
+    .switch { background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:10px; display:flex; align-items:center; gap:8px; }
+    .actions { display:flex; gap:10px; justify-content:flex-start; margin-top: 8px; }
+    .submit { background: var(--brand); color:#fff; border:0; border-radius:10px; padding:10px 18px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="title"><i class="fas fa-layer-group"></i> إعدادات صفحة الهبوط</div>
+      <div style="display:flex; gap:8px;">
+        <a class="btn" href="/admin/dashboard"><i class="fas fa-home"></i> لوحة المدير</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: -4px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn" href="/admin/landing"><i class="fas fa-sliders"></i> الإعدادات</a>
+        <a class="btn" href="/admin/landing/activities"><i class="fas fa-bolt"></i> الفعاليات</a>
+        <a class="btn" href="/admin/landing/staff"><i class="fas fa-users"></i> الطاقم</a>
+        <a class="btn" href="/admin/landing/gallery"><i class="fas fa-images"></i> المعرض</a>
+        <a class="btn" href="/landing" target="_blank"><i class="fas fa-eye"></i> معاينة الصفحة</a>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="card">
+          {% for category, message in messages %}
+            <div style="margin-bottom:6px;">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" enctype="multipart/form-data">
+      <div class="card">
+        <div class="section-title"><i class="fas fa-bullhorn"></i> منطقة البطل (Hero)</div>
+        <div class="grid">
+          <div>
+            <label>العنوان الرئيسي</label>
+            <input type="text" name="hero_title" value="{{ lp.hero_title or '' }}" />
+          </div>
+          <div>
+            <label>الوصف المختصر</label>
+            <input type="text" name="hero_subtitle" value="{{ lp.hero_subtitle or '' }}" />
+          </div>
+          <div>
+            <label>نص زر التسجيل</label>
+            <input type="text" name="cta_register_text" value="{{ lp.cta_register_text or '' }}" placeholder="التسجيل الإلكتروني" />
+          </div>
+          <div>
+            <label>رابط زر التسجيل</label>
+            <input type="url" name="cta_register_link" value="{{ lp.cta_register_link or '' }}" placeholder="/online-registration أو رابط خارجي" />
+          </div>
+          <div>
+            <label>نص زر النتائج</label>
+            <input type="text" name="cta_results_text" value="{{ lp.cta_results_text or '' }}" placeholder="الاستعلام عن النتائج" />
+          </div>
+          <div>
+            <label>رابط زر النتائج</label>
+            <input type="url" name="cta_results_link" value="{{ lp.cta_results_link or '' }}" placeholder="/results أو رابط خارجي" />
+          </div>
+        </div>
+        <div class="row full" style="margin-top:10px;">
+          <div>
+            <label>شعار المدرسة (صورة)</label>
+            <input type="file" name="school_logo" accept="image/*" />
+            {% if lp.school_logo_path %}
+              <div class="preview"><img src="{{ url_for('static', filename=lp.school_logo_path) if lp.school_logo_path.startswith('uploads/') else lp.school_logo_path }}" alt="logo" /></div>
+            {% endif %}
+          </div>
+          <div>
+            <label>صورة البانر/البطل</label>
+            <input type="file" name="hero_image" accept="image/*" />
+            {% if lp.hero_image_path %}
+              <div class="preview"><img src="{{ url_for('static', filename=lp.hero_image_path) if lp.hero_image_path.startswith('uploads/') else lp.hero_image_path }}" alt="hero" /></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><i class="fas fa-map-location-dot"></i> خريطة/موقع المدرسة (Google Maps Embed)</div>
+        <div class="full">
+          <label>كود التضمين (iframe)</label>
+          <textarea name="contact_map_embed" placeholder="<iframe ... ></iframe>">{{ lp.contact_map_embed or '' }}</textarea>
+          <div class="note">يمكنك نسخ كود التضمين من خرائط Google ولصقه هنا، سيظهر في أسفل الصفحة.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><i class="fas fa-table"></i> روابط الجداول الدراسية</div>
+        <div class="grid">
+          <div>
+            <label>رابط جداول المرحلة الأساسية</label>
+            <input type="url" name="timetable_basic_link" value="{{ lp.timetable_basic_link or '' }}" placeholder="/timetables/basic" />
+          </div>
+          <div>
+            <label>رابط جداول المرحلة المتوسطة</label>
+            <input type="url" name="timetable_middle_link" value="{{ lp.timetable_middle_link or '' }}" placeholder="/timetables/middle" />
+          </div>
+          <div>
+            <label>رابط جداول المرحلة الثانوية</label>
+            <input type="url" name="timetable_high_link" value="{{ lp.timetable_high_link or '' }}" placeholder="/timetables/high" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><i class="fas fa-file-circle-check"></i> روابط جداول الامتحانات</div>
+        <div class="grid">
+          <div>
+            <label>امتحانات المرحلة الأساسية</label>
+            <input type="url" name="exam_basic_link" value="{{ lp.exam_basic_link or '' }}" placeholder="/exam/list?stage=basic" />
+          </div>
+          <div>
+            <label>امتحانات المرحلة المتوسطة</label>
+            <input type="url" name="exam_middle_link" value="{{ lp.exam_middle_link or '' }}" placeholder="/exam/list?stage=middle" />
+          </div>
+          <div>
+            <label>امتحانات المرحلة الثانوية</label>
+            <input type="url" name="exam_high_link" value="{{ lp.exam_high_link or '' }}" placeholder="/exam/list?stage=high" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><i class="fas fa-palette"></i> ألوان الصفحة (Theme)</div>
+        <div class="row3">
+          <div>
+            <label>اللون الأساسي</label>
+            <input type="color" name="theme_primary_color" value="{{ lp.theme_primary_color or '#4F46E5' }}" />
+          </div>
+          <div>
+            <label>اللون الثانوي</label>
+            <input type="color" name="theme_secondary_color" value="{{ lp.theme_secondary_color or '#06B6D4' }}" />
+          </div>
+          <div>
+            <label>لون التمييز</label>
+            <input type="color" name="theme_accent_color" value="{{ lp.theme_accent_color or '#F59E0B' }}" />
+          </div>
+          <div>
+            <label>لون الخلفية</label>
+            <input type="color" name="theme_bg_color" value="{{ lp.theme_bg_color or '#F3F4F6' }}" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><i class="fas fa-toggle-on"></i> الأقسام الظاهرة</div>
+        <div class="switches">
+          <label class="switch"><input type="checkbox" name="show_activities" {{ 'checked' if lp.show_activities else '' }}> الفعاليات</label>
+          <label class="switch"><input type="checkbox" name="show_timetables" {{ 'checked' if lp.show_timetables else '' }}> الجداول الدراسية</label>
+          <label class="switch"><input type="checkbox" name="show_exam_schedules" {{ 'checked' if lp.show_exam_schedules else '' }}> جداول الامتحانات</label>
+          <label class="switch"><input type="checkbox" name="show_about" {{ 'checked' if lp.show_about else '' }}> من نحن</label>
+          <label class="switch"><input type="checkbox" name="show_staff" {{ 'checked' if lp.show_staff else '' }}> طاقم المدرسة</label>
+          <label class="switch"><input type="checkbox" name="show_quick_ctas" {{ 'checked' if lp.show_quick_ctas else '' }}> أزرار سريعة أعلى الصفحة</label>
+          <label class="switch"><input type="checkbox" name="show_gallery" {{ 'checked' if lp.show_gallery else '' }}> معرض صور/فيديو</label>
+          <label class="switch"><input type="checkbox" name="show_bank_footer" {{ 'checked' if lp.show_bank_footer else '' }}> عرض بيانات البنك في الفوتر</label>
+          <label class="switch"><input type="checkbox" name="show_services" {{ 'checked' if lp.show_services else '' }}> قسم الخدمات</label>
+          <label class="switch"><input type="checkbox" name="show_levels" {{ 'checked' if lp.show_levels else '' }}> قسم المستويات</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><i class="fas fa-school"></i> قسم من نحن</div>
+        <div class="grid">
+          <div class="full">
+            <label>النص التعريفي</label>
+            <textarea name="about_text">{{ lp.about_text or '' }}</textarea>
+          </div>
+          <div>
+            <label>رابط فيديو يوتيوب (اختياري)</label>
+            <input type="url" name="about_youtube_url" value="{{ lp.about_youtube_url or '' }}" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <div>
+            <label>صورة قسم من نحن (اختياري)</label>
+            <input type="file" name="about_image" accept="image/*" />
+            {% if lp.about_image_path %}
+              <div class="preview"><img src="{{ url_for('static', filename=lp.about_image_path) if lp.about_image_path.startswith('uploads/') else lp.about_image_path }}" alt="about" /></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="submit" type="submit"><i class="fas fa-save"></i> حفظ الإعدادات</button>
+        <a class="btn" href="/admin/dashboard"><i class="fas fa-arrow-right"></i> رجوع</a>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

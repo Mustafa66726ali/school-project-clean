@@ -18,6 +18,16 @@ class SchoolSettings(db.Model):
     # Contact
     admin_phone = db.Column(db.String(50), nullable=True)
     admin_email = db.Column(db.String(120), nullable=True)
+    # WhatsApp number for public contact (digits only preferred, e.g., 2499xxxxxxx)
+    admin_whatsapp = db.Column(db.String(50), nullable=True)
+    # WhatsApp Business bot number (messages to this number are handled by the webhook)
+    admin_whatsapp_bot = db.Column(db.String(50), nullable=True)
+
+    # Banking info for online payments/transfers
+    bank_account_number = db.Column(db.String(120), nullable=True)
+    bank_name = db.Column(db.String(120), nullable=True)
+    bank_account_holder = db.Column(db.String(120), nullable=True)
+    bank_qr_path = db.Column(db.String(512), nullable=True)  # QR code image path under static/uploads
 
     # Principal
     principal_name = db.Column(db.String(120), nullable=True)
@@ -29,6 +39,10 @@ class SchoolSettings(db.Model):
     # Timestamps
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    # Payroll settings
+    payroll_cycle_days = db.Column(db.Integer, nullable=True)  # عدد الأيام بين كل دورة صرف (مثلاً 30)
+    payroll_last_distributed_at = db.Column(db.DateTime, nullable=True)  # آخر مرة تم فيها توزيع المرتبات جماعياً
 
     @classmethod
     def get_cached(cls, session=None):

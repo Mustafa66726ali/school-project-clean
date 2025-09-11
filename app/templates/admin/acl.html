@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة الصلاحيات والأدوار</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    :root{ --brand:#4f46e5; --muted:#6b7280; --bg:#f5f7fb; --card:#ffffff; }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font-family:'Cairo', Arial, sans-serif; background:var(--bg); color:#0f172a; }
+    .container{ max-width:1280px; margin:18px auto; padding:0 16px; }
+    .topbar{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .title{ display:flex; align-items:center; gap:10px; font-size:22px; font-weight:800; }
+    .btn{ display:inline-flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; background:#fff; color:#374151; text-decoration:none; border:1px solid #e5e7eb; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,.05); }
+    .btn.primary{ background:var(--brand); border-color:var(--brand); color:#fff; }
+    .btn.ghost{ background:transparent; }
+    .grid{ display:grid; grid-template-columns: 1fr 1fr 1.2fr; gap:14px; margin-top:14px; }
+    @media (max-width: 1000px){ .grid{ grid-template-columns: 1fr; } }
+    .card{ background:#fff; border-radius:14px; box-shadow:0 10px 22px rgba(0,0,0,.08); padding:14px; overflow:hidden; }
+    .card .card-title{ font-weight:800; display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+    .section{ display:flex; flex-direction:column; gap:10px; }
+    .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .input, .select, .textarea{ width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; background:#fff; outline:none; }
+    .list{ display:flex; flex-direction:column; gap:8px; max-height:360px; overflow:auto; padding-right:6px; }
+    .item{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; border:1px solid #eef2f7; border-radius:10px; background:#fff; }
+    .muted{ color:var(--muted); font-size:12px; }
+    .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; border:1px solid #e5e7eb; background:#f9fafb; font-size:12px; }
+    .hr{ height:1px; background:#eef2f7; margin:8px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="title"><i class="fas fa-user-shield"></i> إدارة الصلاحيات والأدوار</div>
+      <div class="row">
+        <a class="btn" href="/admin/dashboard"><i class="fas fa-home"></i> لوحة التحكم</a>
+        <a class="btn" href="/admin/landing-staff"><i class="fas fa-users"></i> إدارة الطاقم</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Permissions -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-key"></i> الصلاحيات</div>
+        <form method="post" class="section">
+          <input type="hidden" name="action" value="add_permission" />
+          <div class="row">
+            <div style="flex:1">
+              <label class="muted">المجموعة (اختياري)</label>
+              <input class="input" name="perm_group" placeholder="مثال: المستخدمون" />
+            </div>
+            <div style="flex:1">
+              <label class="muted">اسم الصلاحية (اختياري)</label>
+              <input class="input" name="perm_name" placeholder="مثال: إدارة المستخدمين" />
+            </div>
+          </div>
+          <div>
+            <label class="muted">مفتاح الصلاحية (فريد)</label>
+            <input class="input" name="perm_key" placeholder="مثال: users.manage" required />
+          </div>
+          <div class="row" style="justify-content:flex-end">
+            <button class="btn primary" type="submit"><i class="fas fa-plus"></i> إضافة صلاحية</button>
+          </div>
+        </form>
+        <div class="hr"></div>
+        <div class="list">
+          {% for p in perms %}
+          <div class="item">
+            <div>
+              <div><b>{{ p.name }}</b> <span class="muted">· {{ p.key }}</span></div>
+              {% if p.group %}<div class="muted">المجموعة: {{ p.group }}</div>{% endif %}
+            </div>
+            <span class="chip"><i class="fas fa-tag"></i> {{ p.group or '—' }}</span>
+          </div>
+          {% else %}
+          <div class="muted">لا توجد صلاحيات بعد</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Roles -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-id-badge"></i> الأدوار</div>
+        <form method="post" class="section">
+          <input type="hidden" name="action" value="add_role" />
+          <div>
+            <label class="muted">اسم الدور</label>
+            <input class="input" name="role_name" placeholder="مثال: إداري" required />
+          </div>
+          <div>
+            <label class="muted">وصف (اختياري)</label>
+            <input class="input" name="role_desc" placeholder="وصف مختصر" />
+          </div>
+          <div>
+            <label class="muted">صلاحيات الدور</label>
+            <div class="list" style="max-height:180px;">
+              {% for p in perms %}
+              <label class="item" style="cursor:pointer;">
+                <span><b>{{ p.name }}</b> <span class="muted">· {{ p.key }}</span></span>
+                <input type="checkbox" name="role_perm_ids" value="{{ p.id }}" />
+              </label>
+              {% else %}
+              <div class="muted">أضف صلاحيات أولاً</div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="row" style="justify-content:flex-end">
+            <button class="btn primary" type="submit"><i class="fas fa-plus"></i> إضافة دور</button>
+          </div>
+        </form>
+        <div class="hr"></div>
+        <div class="list">
+          {% for r in roles %}
+          <div class="item">
+            <div>
+              <div><b>{{ r.name }}</b></div>
+              <div class="muted">{{ r.description or '' }}</div>
+            </div>
+            <form method="post" class="row" style="gap:6px;">
+              <input type="hidden" name="action" value="update_role_perms" />
+              <input type="hidden" name="rid" value="{{ r.id }}" />
+              <select class="select" multiple size="4" name="role_perm_ids" style="min-width:220px;">
+                {% for p in perms %}
+                  <option value="{{ p.id }}" {% if r.id in role_perms and p.id in role_perms[r.id] %}selected{% endif %}>{{ p.name }} · {{ p.key }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn" type="submit"><i class="fas fa-save"></i> حفظ</button>
+            </form>
+          </div>
+          {% else %}
+          <div class="muted">لا توجد أدوار بعد</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Users -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-user-cog"></i> المستخدمون</div>
+        <form method="post" class="section">
+          <input type="hidden" name="action" value="add_user" />
+          <div class="row">
+            <div style="flex:1">
+              <label class="muted">اسم المستخدم</label>
+              <input class="input" name="username" required />
+            </div>
+            <div style="flex:1">
+              <label class="muted">البريد الإلكتروني</label>
+              <input class="input" type="email" name="email" required />
+            </div>
+          </div>
+          <div class="row">
+            <div style="flex:1">
+              <label class="muted">كلمة المرور</label>
+              <input class="input" type="password" name="password" required />
+            </div>
+            <div style="flex:1">
+              <label class="muted">الدور</label>
+              <select class="select" name="user_role_id">
+                <option value="">— بدون —</option>
+                {% for r in roles %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="muted">صلاحيات إضافية للمستخدم</label>
+            <select class="select" multiple size="5" name="user_perm_ids" style="width:100%">
+              {% for p in perms %}
+              <option value="{{ p.id }}">{{ p.name }} · {{ p.key }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row" style="justify-content:flex-end">
+            <button class="btn primary" type="submit"><i class="fas fa-user-plus"></i> إضافة مستخدم</button>
+          </div>
+        </form>
+        <div class="hr"></div>
+        <div class="list">
+          {% for u in users %}
+          <div class="item">
+            <div>
+              <div><b>{{ u.username }}</b> <span class="muted">· {{ u.email }}</span></div>
+              <div class="muted">الدور الحالي: {% if u.id in user_roles %}{{ (roles|selectattr('id','equalto', user_roles[u.id])|list)[0].name }}{% else %}—{% endif %}</div>
+            </div>
+            <form method="post" class="row" style="gap:6px;">
+              <input type="hidden" name="action" value="update_user_perms" />
+              <input type="hidden" name="uid" value="{{ u.id }}" />
+              <select class="select" name="user_role_id">
+                <option value="">— بدون —</option>
+                {% for r in roles %}
+                  <option value="{{ r.id }}" {% if u.id in user_roles and user_roles[u.id]==r.id %}selected{% endif %}>{{ r.name }}</option>
+                {% endfor %}
+              </select>
+              <select class="select" multiple size="4" name="user_perm_ids" style="min-width:240px;">
+                {% for p in perms %}
+                  <option value="{{ p.id }}" {% if u.id in user_perms and p.id in user_perms[u.id] %}selected{% endif %}>{{ p.name }} · {{ p.key }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn" type="submit"><i class="fas fa-save"></i> حفظ</button>
+            </form>
+          </div>
+          {% else %}
+          <div class="muted">لا يوجد مستخدمون بعد</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

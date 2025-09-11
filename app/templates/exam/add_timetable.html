@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إضافة جدول امتحان للفصل</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Cairo', Arial, sans-serif }
+    .cell-filled { background: #4f46e5 !important; color:#fff !important; font-weight:700 }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-50 via-slate-50 to-white">
+  <div class="max-w-screen-xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div class="bg-white rounded-2xl shadow ring-1 ring-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600"><i class="fas fa-calendar-plus"></i></span>
+          <div>
+            <h1 class="m-0 text-xl font-bold text-slate-800">إضافة جدول امتحان جديد للفصل</h1>
+            <p class="m-0 text-slate-500 text-sm">اختر الفصل ثم قم بملء حصص الأسبوع بمواد الامتحان وتحديد الأوقات والدرجات</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="{{ url_for('exam.exam_list') }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"><i class="fas fa-list"></i> قائمة الجداول</a>
+          <a href="{{ url_for('exam.index') }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"><i class="fas fa-home"></i> الرئيسية</a>
+        </div>
+      </div>
+
+      <form method="POST" action="{{ url_for('exam.add_exam_timetable') }}" id="examGridForm" class="p-5">
+        <div class="grid md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">الفصل</label>
+            <select name="classroom_id" id="classroom_id" required class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="">اختر الفصل</option>
+              {% for classroom in classrooms %}
+              <option value="{{ classroom.id }}">{{ classroom.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">اسم الجدول</label>
+            <input type="text" name="name" placeholder="مثال: جدول امتحانات منتصف الفصل" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="rounded-xl ring-1 ring-slate-200 overflow-auto">
+          <div class="min-w-[980px]">
+            <div class="grid grid-cols-9">
+              <div class="bg-indigo-600 text-white text-center py-2 font-bold">اليوم / الحصة</div>
+              {% for period in range(1,9) %}
+              <div class="bg-indigo-600 text-white text-center py-2 font-bold">الحصة {{ period }}</div>
+              {% endfor %}
+              {% set days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'] %}
+              {% for day in days %}
+                <div class="bg-indigo-50 text-indigo-700 text-center font-bold py-3 border-b border-slate-200">{{ day }}</div>
+                {% for period in range(1,9) %}
+                <div class="p-2 border-b border-l border-slate-200">
+                  <div class="h-full rounded-lg border border-slate-200 hover:border-indigo-300 hover:shadow-sm transition overflow-hidden">
+                    <button type="button" class="slot-btn w-full text-center text-slate-500 py-5 hover:bg-slate-50" data-day="{{ day }}" data-period="{{ period }}">
+                      <span id="cell-{{ day }}-{{ period }}">اختر مادة</span>
+                    </button>
+                  </div>
+                </div>
+                {% endfor %}
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex items-center justify-between">
+          <div class="text-xs text-slate-500">انقر على أي خانة لاختيار المادة. ثم حدّد التاريخ والوقت والدرجات.</div>
+          <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><i class="fas fa-save"></i> حفظ الجدول</button>
+        </div>
+
+        <div id="hiddenFields"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="slotModal" class="fixed inset-0 hidden items-center justify-center bg-black/40 p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-5">
+      <div class="flex items-center justify-between mb-3">
+        <div class="font-bold text-slate-800"><i class="fas fa-book text-indigo-600"></i> اختر المادة</div>
+        <button class="text-slate-500 hover:text-slate-700" onclick="closeSlotModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">المادة</label>
+          <select id="subjectSelect" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+            <option value="">-- اختر المادة --</option>
+            {% for subject in subjects %}
+            <option value="{{ subject.id }}">{{ subject.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">التاريخ</label>
+            <input type="date" id="mDate" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">القاعة</label>
+            <input type="text" id="mRoom" placeholder="مثال: A1" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">وقت البداية</label>
+            <input type="time" id="mStart" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">وقت النهاية</label>
+            <input type="time" id="mEnd" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">درجة صغرى</label>
+            <input type="number" id="mMin" step="0.5" placeholder="اختياري" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">درجة كبرى</label>
+            <input type="number" id="mMax" step="0.5" placeholder="اختياري" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+        </div>
+        <div id="mError" class="hidden text-rose-600 text-sm">يرجى اختيار المادة والتاريخ وتحديد أوقات صحيحة (بداية قبل النهاية).</div>
+      </div>
+      <div class="mt-4 flex items-center justify-end gap-2">
+        <button class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200" type="button" onclick="closeSlotModal()">إلغاء</button>
+        <button class="px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" type="button" onclick="saveSlotSubject()">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentDay = null, currentPeriod = null;
+    function openSlotModal(day, period){
+      currentDay=day; currentPeriod=period;
+      // Prefill if existing
+      const hidden = document.getElementById(`input-${day}-${period}`);
+      document.getElementById('mError').classList.add('hidden');
+      if(hidden && hidden.value){
+        try{
+          const p = JSON.parse(hidden.value);
+          document.getElementById('subjectSelect').value = p.subject_id || '';
+          document.getElementById('mDate').value = p.exam_date || '';
+          document.getElementById('mRoom').value = p.exam_room || '';
+          document.getElementById('mStart').value = p.start_time || '';
+          document.getElementById('mEnd').value = p.end_time || '';
+          document.getElementById('mMin').value = (p.min_mark ?? '');
+          document.getElementById('mMax').value = (p.max_mark ?? '');
+        }catch(_){ resetModalFields(); }
+      } else {
+        resetModalFields();
+      }
+      const modal = document.getElementById('slotModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function resetModalFields(){
+      document.getElementById('subjectSelect').value='';
+      document.getElementById('mDate').value='';
+      document.getElementById('mRoom').value='';
+      document.getElementById('mStart').value='';
+      document.getElementById('mEnd').value='';
+      document.getElementById('mMin').value='';
+      document.getElementById('mMax').value='';
+    }
+    function closeSlotModal(){
+      document.getElementById('slotModal').classList.add('hidden');
+      document.getElementById('slotModal').classList.remove('flex');
+    }
+    function saveSlotSubject(){
+      const sel = document.getElementById('subjectSelect');
+      const mDate = document.getElementById('mDate').value;
+      const mRoom = document.getElementById('mRoom').value;
+      const mStart = document.getElementById('mStart').value;
+      const mEnd = document.getElementById('mEnd').value;
+      const mMin = document.getElementById('mMin').value;
+      const mMax = document.getElementById('mMax').value;
+      const err = document.getElementById('mError');
+      err.classList.add('hidden');
+      if(!sel.value || !mDate || !mStart || !mEnd){
+        err.textContent='يرجى اختيار المادة والتاريخ وتحديد أوقات صحيحة';
+        err.classList.remove('hidden');
+        return;
+      }
+      // validate time
+      try {
+        const s = new Date(`2000-01-01T${mStart}`);
+        const e = new Date(`2000-01-01T${mEnd}`);
+        if(!(e > s)){
+          err.textContent='وقت البداية يجب أن يكون أقل من وقت النهاية';
+          err.classList.remove('hidden');
+          return;
+        }
+      } catch(_){}
+      const text = sel.options[sel.selectedIndex].text;
+      const span = document.getElementById(`cell-${currentDay}-${currentPeriod}`);
+      span.textContent = text;
+      span.parentElement.parentElement.classList.add('cell-filled');
+      const payload = {
+        subject_id: parseInt(sel.value),
+        exam_date: mDate,
+        exam_room: mRoom,
+        start_time: mStart,
+        end_time: mEnd,
+        min_mark: mMin === '' ? null : mMin,
+        max_mark: mMax === '' ? null : mMax,
+        day: currentDay,
+        period: currentPeriod
+      };
+      ensureHidden(currentDay, currentPeriod).value = JSON.stringify(payload);
+      closeSlotModal();
+    }
+    function ensureHidden(day, period){
+      const id = `input-${day}-${period}`;
+      let el = document.getElementById(id);
+      if(!el){ el = document.createElement('input'); el.type='hidden'; el.id=id; el.name=`schedule[${day}][${period}]`; document.getElementById('hiddenFields').appendChild(el); }
+      return el;
+    }
+
+    // simple validation on submit for classroom
+    document.getElementById('examGridForm').addEventListener('submit', function(e){
+      const classroomId = document.getElementById('classroom_id').value;
+      if(!classroomId){ e.preventDefault(); alert('يرجى اختيار الفصل'); return; }
+    });
+    // set min date today
+    (function(){
+      const today = new Date().toISOString().split('T')[0];
+      const d = document.getElementById('mDate'); if(d) d.min = today;
+    })();
+    // delegated click for opening the modal (avoids inline handlers)
+    document.addEventListener('click', function(e){
+      const btn = e.target.closest('.slot-btn');
+      if (!btn) return;
+      const day = btn.getAttribute('data-day');
+      const period = parseInt(btn.getAttribute('data-period'));
+      openSlotModal(day, period);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة طاقم المدرسة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    :root { --bg:#f3f4f6; --card:#fff; --text:#111827; --muted:#6b7280; --brand:#4F46E5; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Cairo', Arial, sans-serif; background:var(--bg); color:var(--text); }
+    .container { max-width: 1100px; margin: 0 auto; padding: 22px 16px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom: 16px; }
+    .title { display:flex; align-items:center; gap:8px; font-weight:800; font-size:22px; }
+    .btn { display:inline-flex; align-items:center; gap:8px; text-decoration:none; background:#fff; color:var(--brand); padding:10px 12px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,.06); }
+    .btn:hover { transform: translateY(-1px); }
+    .grid { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:14px; }
+    @media (max-width:900px){ .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border-radius:14px; box-shadow:0 10px 20px rgba(0,0,0,.08); padding:16px; margin-bottom: 14px; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], input[type="number"], textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid #e5e7eb; outline:none; font-family:inherit; }
+    textarea { min-height:100px; resize:vertical; }
+    table { width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; }
+    th, td { padding:10px; border-bottom:1px solid #eee; text-align:right; font-size:14px; }
+    th { background:#f9fafb; color:#374151; }
+    .actions-row { display:flex; gap:8px; }
+    .small { font-size:12px; color:#6b7280; }
+    .avatar { height:40px; width:40px; border-radius:50%; object-fit:cover; border:1px solid #eee; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="title"><i class="fas fa-users"></i> إدارة طاقم المدرسة</div>
+      <div style="display:flex; gap:8px;">
+        <a class="btn" href="/admin/landing"><i class="fas fa-layer-group"></i> إعدادات الهبوط</a>
+        <a class="btn" href="/"><i class="fas fa-home"></i> عرض الصفحة العامة</a>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="card">
+          {% for category, message in messages %}
+            <div style="margin-bottom:6px;">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="card">
+      <form method="post" enctype="multipart/form-data">
+        <div class="grid">
+          <div>
+            <label>الاسم</label>
+            <input type="text" name="name" required />
+          </div>
+          <div>
+            <label>المنصب/التخصص</label>
+            <input type="text" name="role_title" />
+          </div>
+          <div>
+            <label>الترتيب</label>
+            <input type="number" name="order_index" value="0" />
+          </div>
+          <div class="full">
+            <label>نبذة قصيرة</label>
+            <textarea name="bio"></textarea>
+          </div>
+          <div>
+            <label>صورة شخصية</label>
+            <input type="file" name="photo" accept="image/*" />
+          </div>
+          <div>
+            <label>مفعل؟</label>
+            <input type="checkbox" name="is_active" checked />
+          </div>
+        </div>
+        <div style="margin-top:10px;">
+          <button class="btn" type="submit"><i class="fas fa-save"></i> حفظ/إضافة</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>الاسم</th>
+            <th>المنصب</th>
+            <th>الصورة</th>
+            <th>ترتيب</th>
+            <th>مفعل</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in items %}
+          <tr>
+            <td>{{ it.id }}</td>
+            <td>
+              <div>{{ it.name }}</div>
+              {% if it.bio %}<div class="small">{{ it.bio[:80] }}{% if it.bio|length > 80 %}…{% endif %}</div>{% endif %}
+            </td>
+            <td>{{ it.role_title or '—' }}</td>
+            <td>{% if it.photo_path %}<img class="avatar" src="{{ url_for('static', filename=it.photo_path) }}" alt="avatar" />{% else %}—{% endif %}</td>
+            <td>{{ it.order_index }}</td>
+            <td>{{ 'نعم' if it.is_active else 'لا' }}</td>
+            <td class="actions-row">
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="id" value="{{ it.id }}" />
+                <input type="hidden" name="name" value="{{ it.name }}" />
+                <input type="hidden" name="role_title" value="{{ it.role_title or '' }}" />
+                <input type="hidden" name="bio" value="{{ it.bio or '' }}" />
+                <input type="hidden" name="order_index" value="{{ it.order_index }}" />
+                <input type="hidden" name="is_active" value="{{ 'on' if it.is_active else '' }}" />
+                <button class="btn" type="submit"><i class="fas fa-pen"></i> تعديل سريع</button>
+              </form>
+              <form method="post" action="/admin/landing/staff/{{ it.id }}/delete" onsubmit="return confirm('حذف العضو؟');">
+                <button class="btn" type="submit" style="color:#dc2626;"><i class="fas fa-trash"></i> حذف</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

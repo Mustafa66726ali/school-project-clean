@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>استعلام نتيجة الاختبار عبر QR | {{ exam.name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='placeholder-student.svg') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QR Scanner Library -->
+  <script src="https://unpkg.com/qr-scanner@1.4.2/qr-scanner.umd.min.js"></script>
+  <!-- html2pdf for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body { font-family: 'Cairo', Arial, sans-serif; background: linear-gradient(135deg,#eef2ff,#f8fafc); color:#0f172a; }
+    .modal-backdrop { background: rgba(15,23,42,.55); }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="max-w-screen-lg mx-auto px-4 sm:px-6 lg:px-8 py-4">
+    <!-- Header -->
+    <div class="relative overflow-hidden rounded-2xl shadow mb-4 ring-1 ring-indigo-200/60">
+      <div class="absolute inset-0 bg-gradient-to-l from-indigo-700 via-violet-600 to-sky-600 opacity-90"></div>
+      <div class="relative z-10 p-5 sm:p-6 flex items-center justify-between gap-3 text-white">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/15"><i class="fas fa-qrcode"></i></span>
+          <div>
+            <h1 class="m-0 text-xl sm:text-2xl font-bold">استعلام النتيجة عبر QR</h1>
+            <div class="text-white/90 text-sm">{{ exam.name }}</div>
+          </div>
+
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="{{ url_for('exam.view_test_result', exam_id=exam.id) }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25"><i class="fas fa-arrow-right"></i><span>رجوع</span></a>
+          <a href="{{ url_for('main.home') }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25"><i class="fas fa-home"></i><span>لوحة التحكم</span></a>
+        </div>
+      </div>
+    </div>
+
+    <!-- QR Scanner Card (Camera Only) -->
+    <div class="bg-white/90 backdrop-blur rounded-2xl shadow p-4 ring-1 ring-slate-200">
+      <div class="mb-4 text-slate-800 font-bold flex items-center gap-2"><i class="fas fa-qrcode text-indigo-600"></i> استعلام عن النتيجة (الكاميرا مباشرة)</div>
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-medium text-slate-700">اضغط لتشغيل الكاميرا ومسح QR</span>
+        <button id="toggleCamera" class="px-3 py-1 text-xs bg-indigo-100 text-indigo-700 rounded-md hover:bg-indigo-200">تشغيل الكاميرا</button>
+      </div>
+      <div id="cameraContainer" class="hidden">
+        <video id="qrVideo" class="w-full max-w-md mx-auto rounded-lg ring-1 ring-slate-200"></video>
+        <div class="text-center text-xs text-slate-500 mt-2">وجّه الكاميرا نحو QR للمسح التلقائي</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Modal -->
+  <div id="resultModal" class="fixed inset-0 hidden items-center justify-center p-4">
+    <div class="absolute inset-0 modal-backdrop"></div>
+    <div class="relative bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 ring-1 ring-slate-200" id="resultCard">
+      <div class="flex items-center justify-between mb-3">
+        <div class="font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-rectangle-list text-indigo-600"></i> نتيجة الطالب</div>
+        <button class="text-slate-500 hover:text-slate-700" onclick="closeModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <div id="resultContent" class="space-y-2 text-sm">
+        <!-- Filled by JS -->
+      </div>
+      <div class="mt-4 flex items-center justify-between">
+        <button class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" onclick="downloadPDF()"><i class="fas fa-file-pdf"></i> تنزيل النتيجة PDF</button>
+        <button class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200" onclick="closeModal()"><i class="fas fa-check"></i> تم</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const examId = {{ exam.id | tojson }};
+    const apiUrl = {{ url_for('exam.api_test_result_by_token', exam_id=exam.id) | tojson }};
+
+    let qrScanner = null;
+    let cameraActive = false;
+
+    async function startCamera(){
+      if (cameraActive) return;
+      const btn = document.getElementById('toggleCamera');
+      const container = document.getElementById('cameraContainer');
+      const video = document.getElementById('qrVideo');
+      try {
+        qrScanner = new QrScanner(video, result => handleQRAny(result), {
+          preferredCamera: 'environment',
+          highlightScanRegion: true,
+          highlightCodeOutline: true
+        });
+        await qrScanner.start();
+        container.classList.remove('hidden');
+        btn.textContent = 'إيقاف الكاميرا';
+        btn.classList.remove('bg-indigo-100', 'text-indigo-700');
+        btn.classList.add('bg-rose-100', 'text-rose-700');
+        cameraActive = true;
+      } catch (error) {
+        alert('تعذر تشغيل الكاميرا. تحقق من الأذونات، أو جرّب متصفحًا آخر.');
+      }
+    }
+
+    function stopCamera(){
+      const btn = document.getElementById('toggleCamera');
+      const container = document.getElementById('cameraContainer');
+      if (qrScanner) {
+        qrScanner.stop();
+        qrScanner.destroy();
+        qrScanner = null;
+      }
+      container.classList.add('hidden');
+      btn.textContent = 'تشغيل الكاميرا';
+      btn.classList.remove('bg-rose-100', 'text-rose-700');
+      btn.classList.add('bg-indigo-100', 'text-indigo-700');
+      cameraActive = false;
+    }
+
+    // Auto-start on load
+    (async function(){
+      await startCamera();
+    })();
+
+    // Camera toggle
+    document.getElementById('toggleCamera').addEventListener('click', async () => {
+      if (!cameraActive) { await startCamera(); } else { stopCamera(); }
+    });
+
+    function handleQRAny(decodedText) {
+      // يقبل رابط يحوي token أو رمز token مباشرة
+      let token = '';
+      try {
+        const url = new URL(String(decodedText).trim());
+        token = url.searchParams.get('token') || '';
+      } catch(_) {
+        token = String(decodedText).trim();
+      }
+      if(!token){
+        alert('لم يتم العثور على رمز صالح داخل QR.');
+        return;
+      }
+      fetch(`${apiUrl}?token=${encodeURIComponent(token)}`)
+        .then(r=>r.json()).then(data=>{
+          if(!data.ok) { alert('تعذر إيجاد نتيجة لهذا الطالب'); return; }
+          showResult(data);
+        }).catch(()=> alert('خطأ في الإتصال'));
+    }
+
+    function showResult(data){
+      const rc = document.getElementById('resultContent');
+      rc.innerHTML = '';
+      function safe(v){ return (v===null||v===undefined||v==='') ? '-' : String(v); }
+      const line = (icon, label, value)=>'<div class="flex items-center gap-2"><i class="'+icon+' text-slate-500"></i><span class="text-slate-500">'+label+':</span><span class="font-semibold">'+safe(value)+'</span></div>';
+      rc.insertAdjacentHTML('beforeend', line('fas fa-clipboard-check', 'اسم الاختبار', (data.exam && data.exam.name)));
+      rc.insertAdjacentHTML('beforeend', line('fas fa-book', 'المادة', (data.subject && data.subject.name)));
+      rc.insertAdjacentHTML('beforeend', line('fas fa-door-open', 'الفصل', (data.classroom && data.classroom.name)));
+      rc.insertAdjacentHTML('beforeend', line('fas fa-chalkboard-teacher', 'المدرس', (data.teacher && data.teacher.name)));
+      rc.insertAdjacentHTML('beforeend', '<hr class="my-2">');
+      rc.insertAdjacentHTML('beforeend', line('fas fa-user', 'الطالب', (data.student && data.student.name)));
+      rc.insertAdjacentHTML('beforeend', line('fas fa-hashtag', 'الدرجة', (data.result && data.result.score)));
+      rc.insertAdjacentHTML('beforeend', line('fas fa-star', 'التقدير', (data.result && data.result.evaluation)));
+      const statusOk = (data.result && data.result.status) === 'ناجح';
+      const statusBadge = statusOk ? '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fas fa-check"></i> ناجح</span>' : '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200"><i class="fas fa-times"></i> راسب</span>';
+      rc.insertAdjacentHTML('beforeend', `<div class="flex items-center gap-2"><i class="fas fa-flag text-slate-500"></i><span class="text-slate-500">الحالة:</span>${statusBadge}</div>`);
+
+      const modal = document.getElementById('resultModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(){
+      const modal = document.getElementById('resultModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function downloadPDF(){
+      const element = document.getElementById('resultCard');
+      const opt = { margin: .5, filename: 'student_result.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } };
+      html2pdf().from(element).set(opt).save();
+    }
+  </script>
+</body>
+</html>

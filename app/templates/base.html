@@ -157,6 +157,11 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'exam.results_index' %}active{% endif %}" href="{{ url_for('exam.results_index') }}">
+                            <i class="fas fa-poll"></i> إدارة النتائج
+                        </a>
+                    </li>
+                    <li class="nav-item">
     <a class="nav-link {% if request.endpoint == 'admin.classes_list' %}active{% endif %}"
        href="{{ url_for('admin.classes_list') }}">
         <i class="fas fa-door-open"></i> الفصول الدراسية
@@ -166,6 +171,12 @@
                         <a class="nav-link {% if request.endpoint and request.endpoint.startswith('accounting.') %}active{% endif %}"
                            href="{{ url_for('accounting.dashboard') }}">
                             <i class="fas fa-wallet"></i> المحاسبة
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.archive') %}active{% endif %}"
+                           href="{{ url_for('admin.archive_index') }}">
+                            <i class="fas fa-archive"></i> الأرشيف
                         </a>
                     </li>
                 </ul>

@@ -12,7 +12,8 @@ def home():
         elif current_user.role == 'teacher':
             return redirect(url_for('teacher_portal.dashboard'))
         else:
-            return render_template('home.html')
+            # باقي الأدوار (طالب/ولي أمر..إلخ) — افتح صفحة الهبوط العامة
+            return redirect(url_for('admin.landing_public'))
     else:
-        # إذا لم يكن مسجل دخول، وجهه لصفحة تسجيل الدخول
-        return redirect(url_for('auth.login'))
+        # غير مسجل: اعرض صفحة الهبوط العامة بدلاً من صفحة تسجيل الدخول مباشرةً
+        return redirect(url_for('admin.landing_public'))

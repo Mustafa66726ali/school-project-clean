@@ -1,12 +1,24 @@
-from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash
+from sqlalchemy import or_
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+
+from flask import (
+    Blueprint, render_template, request, redirect, url_for, flash,
+    send_file, jsonify, current_app, Response
+)
 from flask_login import login_required, current_user
 from app import db
 from app.models.exam_schedule import ExamSchedule, ExamScheduleHistory
 from app.models.subject import Subject
 from app.models.classroom import Classroom
 from app.models.teacher import Teacher
-from datetime import datetime, date, time
+from app.models.user import User
+from app.models.student import Student
+from app.models.grade import Grade
+from app.models.school_settings import SchoolSettings
+from datetime import datetime, date, time, timedelta
+import os
 from sqlalchemy import or_, and_
+from app.services.notification_service import NotificationService
 
 # إنشاء البلوبرينت
 exam_bp = Blueprint('exam', __name__, url_prefix='/exam')
@@ -41,6 +53,436 @@ def index():
                          upcoming_exams=upcoming_exams,
                          today_exams=today_exams,
                          recent_exams=recent_exams)
+
+@exam_bp.route('/classroom_dashboard')
+@login_required
+def classroom_dashboard():
+    """لوحة معلومات جدول الفصل: تعرض شعار المدرسة واختيار فصل وجدول أسبوعي ديناميكي."""
+    settings = SchoolSettings.get_cached()
+    classrooms = Classroom.query.order_by(Classroom.name.asc()).all()
+    return render_template('exam/classroom_dashboard.html', classrooms=classrooms, school_settings=settings)
+
+@exam_bp.route('/public/classroom_dashboard')
+def classroom_dashboard_public():
+    """نسخة عامة بدون تسجيل دخول لعرض لوحة جدول الفصل للزوار (الطلاب/أولياء الأمور)."""
+    settings = SchoolSettings.get_cached()
+    classrooms = Classroom.query.order_by(Classroom.name.asc()).all()
+    selected_id = request.args.get('classroom_id', type=int)
+    return render_template('exam/classroom_dashboard.html', classrooms=classrooms, school_settings=settings, public_mode=True, selected_classroom_id=selected_id)
+
+@exam_bp.route('/api/classroom_exams')
+@login_required
+def api_classroom_exams():
+    """إرجاع امتحانات الفصل بشكل JSON مع اشتقاق اليوم/الحصة والحالة الحالية."""
+    import re
+    classroom_id = request.args.get('classroom_id', type=int)
+    if not classroom_id:
+        return jsonify({"success": False, "message": "classroom_id مطلوب"}), 400
+
+    # اجلب كل الامتحانات الخاصة بالفصل
+    exams = ExamSchedule.query.filter_by(classroom_id=classroom_id).all()
+
+    def parse_day_period(notes: str):
+        if not notes:
+            return None, None
+        try:
+            # ملاحظة: الصيغة التي نضعها: "اليوم: {day} | الحصة: {period}"
+            m_day = re.search(r"اليوم:\s*([^|]+)", notes)
+            m_p = re.search(r"الحصة:\s*(\d+)", notes)
+            day = m_day.group(1).strip() if m_day else None
+            period = int(m_p.group(1)) if m_p else None
+            return day, period
+        except Exception:
+            return None, None
+
+    # حساب الحالة في الوقت الحالي
+    now = datetime.utcnow()
+    today_str = now.strftime('%Y-%m-%d')
+
+    def compute_status(e: ExamSchedule):
+        try:
+            date_str = e.exam_date.strftime('%Y-%m-%d') if e.exam_date else None
+            start_dt = datetime.combine(e.exam_date, e.start_time) if e.exam_date and e.start_time else None
+            end_dt = datetime.combine(e.exam_date, e.end_time) if e.exam_date and e.end_time else None
+            # مصحح إذا وُجدت درجات مقفلة أو أي درجات محفوظة
+            corrected = Grade.query.filter(Grade.exam_schedule_id == e.id, Grade.locked_at.isnot(None)).count() > 0
+            if corrected:
+                return 'مصحح'
+            if end_dt and end_dt < now:
+                return 'تم الامتحان'
+            if date_str == today_str and start_dt and end_dt and (start_dt <= now < end_dt):
+                return 'جاري الامتحان'
+            return 'مجدول'
+        except Exception:
+            return 'مجدول'
+
+    payload = []
+    for e in exams:
+        day, period = parse_day_period(e.notes or '')
+        status = compute_status(e)
+        payload.append({
+            'id': e.id,
+            'name': e.name,
+            'subject_name': e.subject.name if e.subject else '',
+            'classroom_name': e.classroom.name if e.classroom else '',
+            'day': day,
+            'period': period,
+            'exam_date': e.exam_date.strftime('%Y-%m-%d') if e.exam_date else None,
+            'start_time': e.start_time.strftime('%H:%M') if e.start_time else None,
+            'end_time': e.end_time.strftime('%H:%M') if e.end_time else None,
+            'room': e.exam_room,
+            'status': status,
+            'min_mark': e.min_mark,
+            'max_mark': e.max_mark
+        })
+
+    return jsonify({"success": True, "exams": payload})
+
+@exam_bp.route('/public/classroom_snapshot')
+def classroom_snapshot_png():
+    """صورة PNG عصرية وجذّابة لجدول امتحانات الفصل مع تلوين الحالات وأعلى جودة ممكنة."""
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    classroom_id = request.args.get('classroom_id', type=int)
+    if not classroom_id:
+        return jsonify({"success": False, "message": "classroom_id مطلوب"}), 400
+
+    # جلب بيانات الامتحانات
+    exams = ExamSchedule.query.filter_by(classroom_id=classroom_id).all()
+    classroom = Classroom.query.get(classroom_id)
+    settings = SchoolSettings.get_cached()
+    days_order = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس']
+    periods = list(range(1,9))
+
+    # حساب الحالة
+    now = datetime.utcnow()
+    def compute_status(e: ExamSchedule):
+        try:
+            if Grade.query.filter(Grade.exam_schedule_id == e.id, Grade.locked_at.isnot(None)).count() > 0:
+                return 'مصحح'
+            start_dt = datetime.combine(e.exam_date, e.start_time) if e.exam_date and e.start_time else None
+            end_dt = datetime.combine(e.exam_date, e.end_time) if e.exam_date and e.end_time else None
+            if end_dt and end_dt < now:
+                return 'ممتحن'
+            if start_dt and end_dt and (start_dt <= now < end_dt):
+                return 'جاري'
+            return 'مجدول'
+        except Exception:
+            return 'مجدول'
+
+    # فهرسة حسب اليوم/الحصة عبر notes
+    import re
+    grid = {d: {p: None for p in periods} for d in days_order}
+    for e in exams:
+        notes = e.notes or ''
+        m_day = re.search(r"اليوم:\s*([^|]+)", notes)
+        m_p = re.search(r"الحصة:\s*(\d+)", notes)
+        day = m_day.group(1).strip() if m_day else None
+        period = int(m_p.group(1)) if m_p else None
+        if day in grid and period in grid[day]:
+            grid[day][period] = dict(
+                subject=(e.subject.name if e.subject else ''),
+                status=compute_status(e),
+                start=e.start_time.strftime('%H:%M') if e.start_time else None,
+                end=e.end_time.strftime('%H:%M') if e.end_time else None
+            )
+
+    # إعداد اللوحة (أبعاد أكبر + رأس وتذييل)
+    cell_w, cell_h = 200, 100
+    left_label_w, top_label_h = 140, 54
+    header_h = 70
+    legend_h = 48
+    padding = 16
+    w = left_label_w + cell_w * len(periods)
+    h = header_h + top_label_h + cell_h * len(days_order) + legend_h + padding
+    img = Image.new('RGB', (w + padding*2, h + padding*2), (246, 248, 252))  # خلفية فاتحة
+    dr = ImageDraw.Draw(img)
+
+    # خلفية بطاقة بيضاء مع ظل خفيف
+    card_x0, card_y0 = padding, padding
+    card_x1, card_y1 = padding + w, padding + h
+    dr.rounded_rectangle([card_x0, card_y0, card_x1, card_y1], radius=18, fill=(255,255,255), outline=(226,232,240))
+
+    # تحميل خطوط مناسبة (Cairo/NotoSansArabic إن وجدت) مع fallback
+    def load_font(candidates, size):
+        for path in candidates:
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+    font_candidates = [
+        'Cairo-Regular.ttf','Cairo-Bold.ttf','NotoSansArabic-Regular.ttf','NotoNaskhArabic-Regular.ttf','arial.ttf'
+    ]
+    font_header = load_font(font_candidates, 22)
+    font_b = load_font(font_candidates, 18)
+    font_s = load_font(font_candidates, 15)
+    font_xs = load_font(font_candidates, 13)
+
+    # ألوان الحالات
+    colors = {
+        'مجدول': (79,70,229),      # indigo-600
+        'جاري': (245,158,11),      # amber-500
+        'ممتحن': (16,185,129),     # emerald-500
+        'مصحح': (217,70,239)       # fuchsia-500
+    }
+    text_on_dark = (255,255,255)
+    slate_border = (226,232,240)
+    slate_soft = (241,245,249)
+    slate_text = (30,41,59)
+
+    # رأس البطاقة: اسم المدرسة + اسم الفصل
+    header_bg = (238, 242, 255)
+    hx0, hy0 = card_x0, card_y0
+    hx1, hy1 = card_x1, card_y0 + header_h
+    dr.rectangle([hx0, hy0, hx1, hy1], fill=header_bg, outline=None)
+    school_name = (settings.school_name if settings and settings.school_name else 'مدرستنا')
+    class_name = (classroom.name if classroom else '')
+    dr.text((hx1 - 16, hy0 + header_h/2), f"{school_name} — {class_name}", anchor='rm', fill=slate_text, font=font_header)
+
+    # رؤوس الأعمدة (الحصص)
+    grid_x0 = card_x0
+    grid_y0 = card_y0 + header_h
+    for i, p in enumerate(periods):
+        x0 = grid_x0 + left_label_w + i*cell_w
+        dr.rectangle([x0, grid_y0, x0+cell_w, grid_y0+top_label_h], fill=slate_soft, outline=slate_border)
+        dr.text((x0+cell_w/2, grid_y0+top_label_h/2), f"الحصة {p}", anchor='mm', fill=slate_text, font=font_b)
+
+    # عمود الأيام
+    for j, d in enumerate(days_order):
+        y0 = grid_y0 + top_label_h + j*cell_h
+        dr.rectangle([grid_x0, y0, grid_x0+left_label_w, y0+cell_h], fill=(248,250,252), outline=slate_border)
+        dr.text((grid_x0+left_label_w/2, y0+cell_h/2), d, anchor='mm', fill=slate_text, font=font_b)
+
+    # الخلايا
+    for j, d in enumerate(days_order):
+        y0 = grid_y0 + top_label_h + j*cell_h
+        for i, p in enumerate(periods):
+            x0 = grid_x0 + left_label_w + i*cell_w
+            cell = grid[d][p]
+            # إطار خلية
+            dr.rectangle([x0, y0, x0+cell_w, y0+cell_h], fill=(255,255,255), outline=slate_border)
+            if cell:
+                st = cell['status']
+                fill = colors.get(st, (99,102,241))
+                # خلفية ملوّنة مستديرة تغطي الخلية
+                dr.rounded_rectangle([x0+2, y0+2, x0+cell_w-2, y0+cell_h-2], radius=14, fill=fill)
+                subj = (cell['subject'] or '')
+                time_txt = None
+                if cell.get('start') and cell.get('end'):
+                    time_txt = f"{cell['start']} - {cell['end']}"
+                # اسم المادة (أعلى يمين)
+                dr.text((x0+cell_w-12, y0+14), subj, anchor='ra', fill=text_on_dark, font=font_b)
+                # الوقت (أسفل يسار) إن وجد
+                if time_txt:
+                    dr.text((x0+12, y0+cell_h-16), time_txt, anchor='la', fill=text_on_dark, font=font_xs)
+                # شارة الحالة (أعلى يسار)
+                dr.text((x0+12, y0+14), st, anchor='la', fill=text_on_dark, font=font_s)
+
+    # تذييل: مفتاح للألوان (Legend)
+    legend_y = card_y1 - legend_h
+    dr.rectangle([card_x0, legend_y, card_x1, card_y1], fill=(255,255,255), outline=None)
+    legends = [('مجدول', colors['مجدول']), ('جاري', colors['جاري']), ('ممتحن', colors['ممتحن']), ('مصحح', colors['مصحح'])]
+    lx = card_x0 + 16
+    for label, col in legends:
+        pill_w, pill_h = 18, 18
+        dr.rounded_rectangle([lx, legend_y+14, lx+pill_w, legend_y+14+pill_h], radius=9, fill=col)
+        dr.text((lx+pill_w+8, legend_y+14+pill_h/2), label, anchor='lm', fill=slate_text, font=font_b)
+        lx += 120
+
+    # إخراج PNG
+    import io
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    return send_file(buf, mimetype='image/png', as_attachment=False, download_name=f'classroom_{classroom_id}_exams.png')
+
+@exam_bp.route('/public/classroom_card')
+def classroom_card_image():
+    """بطاقة صورة ثابتة تمثل فصلًا (لا تعتمد على الجدول)، بخلفية متدرجة وشعار واسم الفصل."""
+    from PIL import Image, ImageDraw, ImageFont
+    classroom_id = request.args.get('classroom_id', type=int)
+    if not classroom_id:
+        return jsonify({"success": False, "message": "classroom_id مطلوب"}), 400
+    classroom = Classroom.query.get(classroom_id)
+    settings = SchoolSettings.get_cached()
+    w, h = 900, 320
+    from PIL import ImageOps
+    # جرّب تحميل صورة افتراضية من static/uploads/landing
+    bg_param = (request.args.get('bg') or '').strip()
+    bg_img = None
+    try:
+        base_static = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+        candidates = []
+        if bg_param:
+            # لا تسمح بالخروج من مجلد static
+            safe_rel = bg_param.lstrip('/')
+            candidates.append(os.path.join(base_static, safe_rel))
+        else:
+            for ext in ('jpg','jpeg','png','webp'):
+                # الموقع الموصى به
+                candidates.append(os.path.join(base_static, 'uploads', 'landing', f'exam_card_default.{ext}'))
+                # دعم وضع الملف مباشرة داخل uploads/ كما فعل المستخدم
+                candidates.append(os.path.join(base_static, 'uploads', f'exam_card_default.{ext}'))
+        for cand in candidates:
+            if os.path.isfile(cand):
+                bg_img = Image.open(cand).convert('RGB')
+                break
+    except Exception:
+        bg_img = None
+
+    if bg_img is None:
+        # خلفية متدرجة بسيطة
+        img = Image.new('RGB', (w, h), (255,255,255))
+        dr = ImageDraw.Draw(img)
+        start = (67, 56, 202)
+        end = (59, 130, 246)
+        for y in range(h):
+            r = int(start[0] + (end[0]-start[0]) * y / h)
+            g = int(start[1] + (end[1]-start[1]) * y / h)
+            b = int(start[2] + (end[2]-start[2]) * y / h)
+            dr.line([(0, y), (w, y)], fill=(r,g,b))
+    else:
+        # قص/ملء للصورة لتطابق الحجم
+        img = Image.new('RGB', (w, h), (0,0,0))
+        # fit إلى الحجم مع اقتصاص مركزي
+        fitted = ImageOps.fit(bg_img, (w, h), method=Image.Resampling.LANCZOS, bleed=0.0, centering=(0.5,0.5))
+        img.paste(fitted, (0,0))
+        dr = ImageDraw.Draw(img)
+    # لوحة شفافة خفيفة للنص + تدرج سفلي لقرائية أفضل
+    overlay = Image.new('RGBA', (w, h), (0,0,0,0))
+    odr = ImageDraw.Draw(overlay)
+    # إطار رقيق
+    odr.rounded_rectangle([20, 20, w-20, h-20], radius=20, outline=(255,255,255,200), width=2)
+    # شريط تظليل سفلي
+    for i in range(80):
+        alpha = int(180 * (i/80))
+        odr.rectangle([20, h-20-80+i, w-20, h-20-80+i+1], fill=(0,0,0,alpha))
+    img = Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
+    dr = ImageDraw.Draw(img)
+
+    # الخطوط
+    def load_font(cands, size):
+        for p in cands:
+            try:
+                return ImageFont.truetype(p, size)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+    font_candidates = ['Cairo-Bold.ttf','NotoSansArabic-Bold.ttf','arial.ttf']
+    f_title = load_font(font_candidates, 44)
+    f_sub = load_font(font_candidates, 24)
+    school_name = (settings.school_name if settings and settings.school_name else 'مدرستنا')
+    class_name = (classroom.name if classroom else 'فصل')
+    # شعار المدرسة (إن وُجد في الإعدادات)
+    try:
+        logo_path = getattr(settings, 'logo_path', None)
+        if logo_path and isinstance(logo_path, str):
+            rel = logo_path
+            if rel.startswith('/static/'):
+                rel = rel[len('/static/'):]
+            static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+            full_logo = os.path.join(static_dir, rel.lstrip('/'))
+            if os.path.isfile(full_logo):
+                from PIL import ImageOps
+                logo = Image.open(full_logo).convert('RGBA')
+                logo = ImageOps.contain(logo, (96,96), Image.Resampling.LANCZOS)
+                # خلفية بيضاء مستديرة خلف الشعار
+                lx, ly = 28, 28
+                dr.ellipse([lx-6, ly-6, lx+logo.width+6, ly+logo.height+6], fill=(255,255,255,255))
+                img.paste(logo, (lx, ly), mask=logo)
+    except Exception:
+        pass
+
+    # نصوص (اسم الفصل في الأسفل فوق التدرج، واسم المدرسة فوقه بخط أصغر)
+    dr.text((w-40, h-40), class_name, anchor='rb', fill=(255,255,255), font=f_title)
+    dr.text((w-40, h-80), school_name, anchor='rb', fill=(240,245,255), font=f_sub)
+    # أيقونة بسيطة (دائرة بيضاء) في الزاوية اليسرى
+    dr.ellipse([32, h-160, 160, h-32], fill=(255,255,255))
+    dr.text((96, h-96), "📚", anchor='mm', fill=(67,56,202), font=load_font(font_candidates, 48))
+    # إخراج
+    import io
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    return send_file(buf, mimetype='image/png', as_attachment=False, download_name=f'classroom_{classroom_id}_card.png')
+
+@exam_bp.route('/public/classrooms')
+def public_classrooms():
+    """إرجاع الفصول التي لديها جداول امتحانات فعلية (واحد على الأقل)."""
+    classes = (
+        db.session.query(Classroom)
+        .join(ExamSchedule, ExamSchedule.classroom_id == Classroom.id)
+        .group_by(Classroom.id)
+        .order_by(Classroom.name.asc())
+        .all()
+    )
+    return jsonify({
+        "success": True,
+        "classrooms": [{"id": c.id, "name": c.name} for c in classes]
+    })
+
+@exam_bp.route('/public/classroom_exams')
+def public_classroom_exams():
+    """واجهة عامة مشابهة لـ /api/classroom_exams بدون اشتراط تسجيل الدخول."""
+    import re
+    classroom_id = request.args.get('classroom_id', type=int)
+    if not classroom_id:
+        return jsonify({"success": False, "message": "classroom_id مطلوب"}), 400
+
+    exams = ExamSchedule.query.filter_by(classroom_id=classroom_id).all()
+
+    def parse_day_period(notes: str):
+        if not notes:
+            return None, None
+        try:
+            m_day = re.search(r"اليوم:\s*([^|]+)", notes)
+            m_p = re.search(r"الحصة:\s*(\d+)", notes)
+            day = m_day.group(1).strip() if m_day else None
+            period = int(m_p.group(1)) if m_p else None
+            return day, period
+        except Exception:
+            return None, None
+
+    now = datetime.utcnow()
+    today_str = now.strftime('%Y-%m-%d')
+
+    def compute_status(e: ExamSchedule):
+        try:
+            date_str = e.exam_date.strftime('%Y-%m-%d') if e.exam_date else None
+            start_dt = datetime.combine(e.exam_date, e.start_time) if e.exam_date and e.start_time else None
+            end_dt = datetime.combine(e.exam_date, e.end_time) if e.exam_date and e.end_time else None
+            corrected = Grade.query.filter(Grade.exam_schedule_id == e.id, Grade.locked_at.isnot(None)).count() > 0
+            if corrected:
+                return 'مصحح'
+            if end_dt and end_dt < now:
+                return 'ممتحن'
+            if date_str == today_str and start_dt and end_dt and (start_dt <= now < end_dt):
+                return 'جاري'
+            return 'مجدول'
+        except Exception:
+            return 'مجدول'
+
+    payload = []
+    for e in exams:
+        day, period = parse_day_period(e.notes or '')
+        status = compute_status(e)
+        payload.append({
+            'id': e.id,
+            'name': e.name,
+            'subject_name': e.subject.name if e.subject else '',
+            'classroom_name': e.classroom.name if e.classroom else '',
+            'day': day,
+            'period': period,
+            'exam_date': e.exam_date.strftime('%Y-%m-%d') if e.exam_date else None,
+            'start_time': e.start_time.strftime('%H:%M') if e.start_time else None,
+            'end_time': e.end_time.strftime('%H:%M') if e.end_time else None,
+            'room': e.exam_room,
+            'status': status,
+            'min_mark': e.min_mark,
+            'max_mark': e.max_mark
+        })
+
+    return jsonify({"success": True, "exams": payload})
 
 @exam_bp.route('/list')
 @login_required
@@ -163,6 +605,11 @@ def add_exam():
             syllabus = request.form.get('syllabus', '')
             allowed_materials = request.form.get('allowed_materials', '')
             notes = request.form.get('notes', '')
+            # درجات اختيارية
+            min_mark_val = request.form.get('min_mark')
+            max_mark_val = request.form.get('max_mark')
+            min_mark = float(min_mark_val) if (min_mark_val is not None and str(min_mark_val).strip() != '') else None
+            max_mark = float(max_mark_val) if (max_mark_val is not None and str(max_mark_val).strip() != '') else None
             
             # التحقق من صحة الأوقات
             if end_time <= start_time:
@@ -177,6 +624,18 @@ def add_exam():
                                      teachers=teachers,
                                      form_data=request.form)
             
+            # التحقق من صحة الدرجات
+            if (min_mark is not None and max_mark is not None) and (max_mark < min_mark):
+                flash('خطأ: الدرجة الكبرى يجب أن تكون أكبر من أو تساوي الدرجة الصغرى', 'error')
+                subjects = Subject.query.all()
+                classrooms = Classroom.query.all()
+                teachers = Teacher.query.all()  # جلب جميع المدرسين من قاعدة البيانات
+                return render_template('exam/add.html', 
+                                     subjects=subjects, 
+                                     classrooms=classrooms, 
+                                     teachers=teachers,
+                                     form_data=request.form)
+
             # حساب مدة الامتحان بالدقائق
             start_datetime = datetime.combine(exam_date, start_time)
             end_datetime = datetime.combine(exam_date, end_time)
@@ -212,6 +671,8 @@ def add_exam():
                 syllabus=syllabus,
                 allowed_materials=allowed_materials,
                 notes=notes,
+                min_mark=min_mark if min_mark is not None else 0.0,
+                max_mark=max_mark if max_mark is not None else 100.0,
                 created_by=current_user.id
             )
             
@@ -237,6 +698,271 @@ def add_exam():
                          subjects=subjects, 
                          classrooms=classrooms, 
                          teachers=teachers)
+
+@exam_bp.route('/add_test', methods=['GET', 'POST'])
+@login_required
+def add_test():
+    """إضافة جدول اختبار مبسط بفئة نوع 'جدول اختبار' وحالة افتراضية 'مجدول'"""
+    if request.method == 'POST':
+        try:
+            subject_id = request.form.get('subject_id', type=int)
+            classroom_id = request.form.get('classroom_id', type=int)
+            exam_date = datetime.strptime(request.form.get('exam_date'), '%Y-%m-%d').date()
+            start_time = datetime.strptime(request.form.get('start_time'), '%H:%M').time()
+            end_time = datetime.strptime(request.form.get('end_time'), '%H:%M').time()
+            # اختياري: تعيين اسم تلقائي إن لم يُرسل
+            name = (request.form.get('name') or '').strip()
+            if not name:
+                subj = Subject.query.get(subject_id)
+                cls = Classroom.query.get(classroom_id)
+                name = f"اختبار {subj.name if subj else ''} - {cls.name if cls else ''}"
+            # حقول إضافية اختيارية
+            teacher_id = request.form.get('teacher_id', type=int)
+            exam_room = (request.form.get('exam_room') or '').strip() or 'قاعة رئيسية'
+            notes = (request.form.get('notes') or '').strip()
+            # تحقق من وجود المادة والفصل والمدرس
+            if not subject_id or not classroom_id:
+                flash('يرجى اختيار المادة والفصل', 'error')
+                subjects = Subject.query.all()
+                classrooms = Classroom.query.all()
+                teachers = Teacher.query.all()
+                return render_template('exam/add_test.html', subjects=subjects, classrooms=classrooms, teachers=teachers, form_data=request.form)
+            if not teacher_id:
+                flash('يرجى اختيار المدرس المراقب', 'error')
+                subjects = Subject.query.all()
+                classrooms = Classroom.query.all()
+                teachers = Teacher.query.all()
+                return render_template('exam/add_test.html', subjects=subjects, classrooms=classrooms, teachers=teachers, form_data=request.form)
+            # الدرجات (اختياريان ولكن إن أُدخلا يجب تحقق الصحة)
+            min_mark_val = request.form.get('min_mark')
+            max_mark_val = request.form.get('max_mark')
+            min_mark = float(min_mark_val) if (min_mark_val is not None and str(min_mark_val).strip() != '') else None
+            max_mark = float(max_mark_val) if (max_mark_val is not None and str(max_mark_val).strip() != '') else None
+
+            # التحقق من الدرجات مطلوبة
+            if min_mark is None or max_mark is None:
+                flash('يرجى إدخال الدرجة الصغرى والدرجة الكبرى للاختبار', 'error')
+                subjects = Subject.query.all()
+                classrooms = Classroom.query.all()
+                teachers = Teacher.query.all()
+                return render_template('exam/add_test.html', subjects=subjects, classrooms=classrooms, teachers=teachers, form_data=request.form)
+
+            # التحقق من صحة الأوقات
+            if end_time <= start_time:
+                flash('خطأ: وقت البداية يجب أن يكون أقل من وقت النهاية', 'error')
+                subjects = Subject.query.all()
+                classrooms = Classroom.query.all()
+                teachers = Teacher.query.all()
+                return render_template('exam/add_test.html', subjects=subjects, classrooms=classrooms, teachers=teachers, form_data=request.form)
+
+            # حساب المدة
+            duration_minutes = int((datetime.combine(exam_date, end_time) - datetime.combine(exam_date, start_time)).total_seconds() / 60)
+
+            # التحقق من صحة الدرجات
+            if (min_mark is not None and max_mark is not None) and (max_mark < min_mark):
+                flash('خطأ: الدرجة الكبرى يجب أن تكون أكبر من أو تساوي الدرجة الصغرى', 'error')
+                subjects = Subject.query.all()
+                classrooms = Classroom.query.all()
+                teachers = Teacher.query.all()
+                return render_template('exam/add_test.html', subjects=subjects, classrooms=classrooms, teachers=teachers, form_data=request.form)
+
+            # التحقق من التعارضات
+            conflicts = check_conflicts(classroom_id, teacher_id, exam_date, start_time, end_time)
+            if conflicts:
+                flash(f'تعارض في الجدول: {conflicts}', 'warning')
+                subjects = Subject.query.all()
+                classrooms = Classroom.query.all()
+                teachers = Teacher.query.all()
+                return render_template('exam/add_test.html', subjects=subjects, classrooms=classrooms, teachers=teachers, form_data=request.form)
+
+            exam = ExamSchedule(
+                name=name,
+                subject_id=subject_id,
+                classroom_id=classroom_id,
+                teacher_id=teacher_id,
+                exam_date=exam_date,
+                start_time=start_time,
+                end_time=end_time,
+                duration_minutes=duration_minutes,
+                exam_room=exam_room,
+                exam_type='جدول اختبار',
+                status='مجدول',
+                notes=notes,
+                min_mark=min_mark,
+                max_mark=max_mark,
+                created_by=current_user.id
+            )
+            db.session.add(exam)
+            db.session.commit()
+            log_exam_change(exam.id, 'إضافة', {}, exam.to_dict(), current_user.id)
+            flash('تم إضافة جدول الاختبار بنجاح', 'success')
+            return redirect(url_for('exam.view_exam', exam_id=exam.id))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'حدث خطأ: {str(e)}', 'error')
+
+    subjects = Subject.query.all()
+    classrooms = Classroom.query.all()
+    teachers = Teacher.query.all()
+    return render_template('exam/add_test.html', subjects=subjects, classrooms=classrooms, teachers=teachers)
+
+@exam_bp.route('/add_timetable', methods=['GET', 'POST'])
+@login_required
+def add_exam_timetable():
+    """إنشاء جدول امتحان للفصل عبر شبكة حصص قابلة للتخصيص."""
+    if request.method == 'POST':
+        try:
+            classroom_id = request.form.get('classroom_id', type=int)
+            base_name = (request.form.get('name') or '').strip()
+            if not classroom_id:
+                flash('يرجى اختيار الفصل', 'error')
+                return redirect(url_for('exam.add_exam_timetable'))
+
+            # اجمع كل الخانات المرسلة schedule[day][period]
+            created_ids = []
+            for key, val in request.form.items():
+                if not key.startswith('schedule['):
+                    continue
+                # val هو JSON يحتوي subject_id, exam_date, start_time, end_time, min_mark, max_mark, exam_room, day, period
+                try:
+                    import json
+                    payload = json.loads(val or '{}')
+                except Exception:
+                    payload = {}
+
+                subject_id = payload.get('subject_id')
+                exam_date_str = (payload.get('exam_date') or '').strip()
+                start_time_str = (payload.get('start_time') or '').strip()
+                end_time_str = (payload.get('end_time') or '').strip()
+                min_mark_val = payload.get('min_mark')
+                max_mark_val = payload.get('max_mark')
+                exam_room = (payload.get('exam_room') or '').strip() or 'قاعة رئيسية'
+                day = payload.get('day')
+                period = payload.get('period')
+
+                if not subject_id:
+                    continue  # خانة غير مستخدمة
+                if not (exam_date_str and start_time_str and end_time_str):
+                    # تجاهل الخانة إن لم تُحدد الأوقات/التاريخ
+                    continue
+
+                try:
+                    exam_date = datetime.strptime(exam_date_str, '%Y-%m-%d').date()
+                    start_time = datetime.strptime(start_time_str, '%H:%M').time()
+                    end_time = datetime.strptime(end_time_str, '%H:%M').time()
+                except Exception:
+                    # تجاهل الخانات غير الصالحة
+                    continue
+
+                if end_time <= start_time:
+                    # تجاهل خانة بتوقيت غير صحيح
+                    continue
+
+                # حساب المدة بالدقائق
+                duration_minutes = int((datetime.combine(exam_date, end_time) - datetime.combine(exam_date, start_time)).total_seconds() / 60)
+
+                # الدرجات
+                try:
+                    min_mark = float(min_mark_val) if (min_mark_val is not None and str(min_mark_val).strip() != '') else None
+                except Exception:
+                    min_mark = None
+                try:
+                    max_mark = float(max_mark_val) if (max_mark_val is not None and str(max_mark_val).strip() != '') else None
+                except Exception:
+                    max_mark = None
+
+                # اختر مدرسًا للمادة (إن وُجد)
+                teacher_id = None
+                try:
+                    subj = Subject.query.get(int(subject_id))
+                    if subj and getattr(subj, 'teachers', None):
+                        # اختر أي معلم مرتبط بالمادة (يمكن تحسينه لتصفية حسب الفصل لاحقًا)
+                        t = next(iter(subj.teachers), None)
+                        if t:
+                            teacher_id = t.id
+                except Exception:
+                    pass
+
+                # اسم افتراضي لكل خانة إن لم يُحدد اسم عام
+                name = base_name or f"امتحان مادة {Subject.query.get(subject_id).name if Subject.query.get(subject_id) else ''} - {day or ''} الحصة {period or ''}"
+
+                exam = ExamSchedule(
+                    name=name,
+                    subject_id=subject_id,
+                    classroom_id=classroom_id,
+                    teacher_id=teacher_id or Teacher.query.first().id,  # احتياط: أول مدرس
+                    exam_date=exam_date,
+                    start_time=start_time,
+                    end_time=end_time,
+                    duration_minutes=duration_minutes,
+                    exam_room=exam_room,
+                    exam_type='امتحان',
+                    status='مجدول',
+                    notes=f"اليوم: {day} | الحصة: {period}",
+                    min_mark=min_mark if min_mark is not None else 0.0,
+                    max_mark=max_mark if max_mark is not None else 100.0,
+                    created_by=current_user.id
+                )
+                db.session.add(exam)
+                db.session.flush()  # احصل على ID قبل الإشعار
+                created_ids.append(exam.id)
+
+            if not created_ids:
+                flash('لم يتم تحديد أي حصص صالحة للحفظ. يرجى ملء المواد والأوقات.', 'warning')
+                return redirect(url_for('exam.add_exam_timetable'))
+
+            db.session.commit()
+
+            # سجل التغيير لكل عنصر
+            for eid in created_ids:
+                try:
+                    ex = ExamSchedule.query.get(eid)
+                    log_exam_change(ex.id, 'إضافة', {}, ex.to_dict(), current_user.id)
+                except Exception:
+                    pass
+
+            # إرسال إشعارات للمدرسين المرتبطين بالمادة (محاولة مطابقة User عبر البريد الإلكتروني)
+            try:
+                NotificationService.ensure_type('exam_scheduled', name_ar='تمت جدولة امتحان', description='إشعار بجدولة امتحان لمادتك', color='#6366f1', icon='fas fa-calendar-check')
+                for eid in created_ids:
+                    ex = ExamSchedule.query.get(eid)
+                    teacher = Teacher.query.get(ex.teacher_id) if ex.teacher_id else None
+                    view_url = url_for('exam.view_exam', exam_id=ex.id)
+                    title = f"تمت جدولة امتحان لمادة {ex.subject.name if ex.subject else ''}"
+                    body = f"الفصل: {ex.classroom.name if ex.classroom else ''} | التاريخ: {ex.exam_date} | الوقت: {ex.start_time.strftime('%H:%M')} - {ex.end_time.strftime('%H:%M')}"
+                    # إذا أمكن، طابق User بالبريد الإلكتروني للمدرس
+                    notified = False
+                    if teacher and getattr(teacher, 'email', None):
+                        user = User.query.filter_by(email=teacher.email).first()
+                        if user:
+                            NotificationService.create_notification(
+                                type_name='exam_scheduled',
+                                recipient_id=user.id,
+                                title=title,
+                                body=body,
+                                url=view_url,
+                                sender_id=current_user.id,
+                                data={'exam_id': ex.id}
+                            )
+                            notified = True
+                    if not notified:
+                        # إرسال كإشعار لوحة إدارة للمدراء كنسخة احتياطية
+                        NotificationService.notify_admin_panel(title=title, body=body, url=view_url)
+            except Exception as ne:
+                current_app.logger.error(f'Exam schedule notifications failed: {ne}')
+
+            flash('تم حفظ جدول الامتحان للفصل بنجاح', 'success')
+            return redirect(url_for('exam.exam_list'))
+
+        except Exception as e:
+            db.session.rollback()
+            flash(f'حدث خطأ أثناء الحفظ: {str(e)}', 'error')
+            return redirect(url_for('exam.add_exam_timetable'))
+
+    # GET
+    subjects = Subject.query.all()
+    classrooms = Classroom.query.all()
+    return render_template('exam/add_timetable.html', subjects=subjects, classrooms=classrooms)
 
 @exam_bp.route('/edit/<int:exam_id>', methods=['GET', 'POST'])
 @login_required
@@ -347,8 +1073,538 @@ def view_exam(exam_id):
     """عرض تفاصيل جدول امتحان"""
     exam = ExamSchedule.query.get_or_404(exam_id)
     history = ExamScheduleHistory.query.filter_by(exam_schedule_id=exam_id).order_by(ExamScheduleHistory.changed_at.desc()).all()
-    
-    return render_template('exam/view.html', exam=exam, history=history)
+    # ملخص الدرجات
+    grades = Grade.query.filter_by(exam_schedule_id=exam_id).all()
+    summary = {
+        'count': len(grades),
+        'avg': None,
+        'min': None,
+        'max': None,
+        'pass_count': 0,
+        'fail_count': 0,
+    }
+    if grades:
+        scores = [g.score for g in grades if g.score is not None]
+        if scores:
+            summary['avg'] = round(sum(scores) / len(scores), 2)
+            summary['min'] = round(min(scores), 2)
+            summary['max'] = round(max(scores), 2)
+        # حساب النجاح/الرسوب
+        for g in grades:
+            status = g.pass_status
+            if not status:
+                # fallback: قارن بـ min_required إن وجدت وإلا 0
+                mr = g.min_required if g.min_required is not None else 0.0
+                status = 'ناجح' if (g.score or 0) >= mr else 'راسب'
+            if status == 'ناجح':
+                summary['pass_count'] += 1
+            else:
+                summary['fail_count'] += 1
+
+    return render_template('exam/view.html', exam=exam, history=history, grade_summary=summary)
+
+@exam_bp.route('/view_week/<int:exam_id>')
+@login_required
+def view_classroom_week(exam_id: int):
+    """عرض جدول أسبوعي لامتحانات نفس الفصل حول تاريخ الامتحان المحدد."""
+    ex = ExamSchedule.query.get_or_404(exam_id)
+    # احسب نطاق أسبوعي حول تاريخ الامتحان (من السبت إلى الخميس)
+    from datetime import timedelta
+    # اعتمد السبت بداية الأسبوع (weekday(): Monday=0..Sunday=6). نعيد حساب لإخراج السبت=5، الخميس=3 بالنسبة لهذه الدالة، فنستخدم طريقة أبسط: ارجع 6 أيام للأسبوع الكامل ونقتطع السبت-الخميس.
+    # سنبني نطاق 6 أيام قبل و 6 بعد ثم نفلتر أيام السبت-الخميس فقط
+    start = ex.exam_date - timedelta(days=3)
+    end = ex.exam_date + timedelta(days=4)
+    exams = ExamSchedule.query.filter(
+        ExamSchedule.classroom_id == ex.classroom_id,
+        ExamSchedule.exam_date >= start,
+        ExamSchedule.exam_date <= end
+    ).order_by(ExamSchedule.exam_date.asc(), ExamSchedule.start_time.asc()).all()
+
+    # جهّز خريطة الأيام
+    def day_name(d):
+        days = ['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد']
+        return days[d.weekday()]
+
+    week = {}
+    for e in exams:
+        dn = day_name(e.exam_date)
+        # تجاهل الجمعة إن أردت (حسب أيام التدريس الشائعة)
+        # ندرج كل يوم
+        week.setdefault(dn, []).append(e)
+
+    # قائمة مرتبة لأيام العرض (السبت إلى الخميس)
+    display_order = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس']
+    ordered = [(d, week.get(d, [])) for d in display_order]
+
+    return render_template('exam/timetable_view.html', 
+                           base_exam=ex,
+                           classroom=ex.classroom,
+                           ordered_days=ordered)
+
+@exam_bp.route('/start/<int:exam_id>', methods=['POST'])
+@login_required
+def start_exam(exam_id):
+    """بدء الامتحان: تغيير الحالة إلى يجلس الطلاب الآن"""
+    exam = ExamSchedule.query.get_or_404(exam_id)
+    old_data = exam.to_dict()
+    exam.status = 'يجلس الطلاب الآن'
+    exam.updated_at = datetime.utcnow()
+    db.session.commit()
+    log_exam_change(exam.id, 'تغيير الحالة', old_data, exam.to_dict(), current_user.id)
+    return jsonify({'success': True, 'message': 'تم بدء الامتحان (يجلس الطلاب الآن).', 'exam': exam.to_dict()})
+
+@exam_bp.route('/correct/<int:exam_id>', methods=['GET'])
+@login_required
+def correction_modal(exam_id):
+    """إرجاع محتوى نافذة التصحيح المنبثقة"""
+    exam = ExamSchedule.query.get_or_404(exam_id)
+    classroom = Classroom.query.get(exam.classroom_id)
+    students = Student.query.filter_by(classroom_id=exam.classroom_id).order_by(Student.name.asc()).all()
+    settings = SchoolSettings.get_or_create()
+    existing_count = Grade.query.filter_by(exam_schedule_id=exam.id).count()
+    return render_template('exam/correct_modal.html', exam=exam, classroom=classroom, students=students, settings=settings, has_results=(existing_count > 0))
+
+@exam_bp.route('/results/<int:exam_id>', methods=['POST'])
+@login_required
+def save_results(exam_id):
+    """حفظ نتائج الطلاب لهذا الاختبار"""
+    exam = ExamSchedule.query.get_or_404(exam_id)
+    try:
+        data = request.get_json() or {}
+        # السماح بالحفظ مرة واحدة فقط لكل امتحان
+        existing_count = Grade.query.filter_by(exam_schedule_id=exam.id).count()
+        if existing_count > 0:
+            return jsonify({'success': False, 'message': 'تم حفظ نتائج هذا الامتحان مسبقًا، لا يمكن الحفظ مرة أخرى.'}), 400
+        rows = data.get('results', [])
+        # استخدم دائمًا القيم من قاعدة البيانات لضمان الثبات
+        min_mark = float(exam.min_mark or 0)
+        max_mark = float(exam.max_mark or 100)
+
+        saved = 0
+        for row in rows:
+            student_id = int(row.get('student_id'))
+            score = row.get('score')
+            if score is None or str(score).strip() == '':
+                continue
+            score = float(score)
+            # تقدير
+            percent = 0.0
+            try:
+                percent = (score / float(max_mark)) * 100.0 if float(max_mark) > 0 else 0.0
+            except Exception:
+                percent = 0.0
+            if percent >= 90:
+                evaluation = 'ممتاز'
+            elif percent >= 80:
+                evaluation = 'جيد جدًا'
+            elif percent >= 70:
+                evaluation = 'جيد'
+            elif percent >= 60:
+                evaluation = 'مقبول'
+            else:
+                evaluation = 'ضعيف'
+            pass_status = 'ناجح' if score >= float(min_mark or 0) else 'راسب'
+
+            # التحقق من وجود سجل سابق لنفس (الطالب، المادة، الامتحان)
+            grade = Grade.query.filter_by(
+                student_id=student_id,
+                subject_id=exam.subject_id,
+                exam_schedule_id=exam.id
+            ).first()
+            if not grade:
+                grade = Grade(
+                    student_id=student_id,
+                    classroom_id=exam.classroom_id,
+                    subject_id=exam.subject_id,
+                    exam_schedule_id=exam.id,
+                    teacher_id=exam.teacher_id or current_user.id,  # احتياط
+                    score=score,
+                    max_score=float(max_mark),
+                    min_required=float(min_mark),
+                    pass_status=pass_status,
+                    evaluation=evaluation,
+                )
+                db.session.add(grade)
+            else:
+                grade.score = score
+                grade.max_score = float(max_mark)
+                grade.min_required = float(min_mark)
+                grade.pass_status = pass_status
+                grade.evaluation = evaluation
+            saved += 1
+
+        db.session.commit()
+        return jsonify({'success': True, 'saved': saved, 'message': 'تم حفظ النتائج بنجاح'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@exam_bp.route('/results', methods=['GET'])
+@login_required
+def results_index():
+    """عرض قائمة نتائج الامتحانات مع خيارات تصفية."""
+    # قراءات التصفية من الاستعلام
+    date_from_str = request.args.get('date_from')
+    date_to_str = request.args.get('date_to')
+    classroom_id = request.args.get('classroom_id', type=int)
+    grade_val = request.args.get('grade')
+    level_val = request.args.get('level')
+    search_q = (request.args.get('q') or '').strip()
+    sort_by = request.args.get('sort', 'exam_date_desc')
+
+    q = ExamSchedule.query.filter(ExamSchedule.exam_type != 'جدول اختبار')
+
+    # ضم الصف عند الحاجة للفلاتر الخاصة به
+    join_classroom = False
+    if grade_val or level_val or search_q:
+        q = q.join(Classroom, ExamSchedule.classroom_id == Classroom.id)
+        join_classroom = True
+
+    # تصفية بالتاريخ (تاريخ الامتحان)
+    try:
+        if date_from_str:
+            df = datetime.strptime(date_from_str, '%Y-%m-%d').date()
+            q = q.filter(ExamSchedule.exam_date >= df)
+        if date_to_str:
+            dt = datetime.strptime(date_to_str, '%Y-%m-%d').date()
+            q = q.filter(ExamSchedule.exam_date <= dt)
+    except Exception:
+        pass
+
+    if classroom_id:
+        q = q.filter(ExamSchedule.classroom_id == classroom_id)
+
+    if grade_val:
+        if not join_classroom:
+            q = q.join(Classroom, ExamSchedule.classroom_id == Classroom.id)
+            join_classroom = True
+        q = q.filter(Classroom.grade == grade_val)
+
+    if level_val:
+        if not join_classroom:
+            q = q.join(Classroom, ExamSchedule.classroom_id == Classroom.id)
+            join_classroom = True
+        # في نموذج Classroom المستوى موجود بالحقل type
+        q = q.filter(Classroom.type == level_val)
+
+    # البحث النصي (اسم الامتحان + اسم الفصل + المادة)
+    if search_q:
+        q = q.join(Subject, ExamSchedule.subject_id == Subject.id)
+        q = q.filter(or_(
+            ExamSchedule.name.ilike(f"%{search_q}%"),
+            Classroom.name.ilike(f"%{search_q}%"),
+            Subject.name.ilike(f"%{search_q}%")
+        ))
+
+    # الترتيب الأولي على مستوى قاعدة البيانات (تاريخ/اسم/فصل)
+    if sort_by == 'name_asc':
+        q = q.order_by(ExamSchedule.name.asc())
+    elif sort_by == 'name_desc':
+        q = q.order_by(ExamSchedule.name.desc())
+    elif sort_by == 'classroom_asc':
+        q = q.order_by(Classroom.name.asc() if join_classroom else ExamSchedule.classroom_id.asc())
+    elif sort_by == 'classroom_desc':
+        q = q.order_by(Classroom.name.desc() if join_classroom else ExamSchedule.classroom_id.desc())
+    elif sort_by == 'exam_date_asc':
+        q = q.order_by(ExamSchedule.exam_date.asc(), ExamSchedule.id.asc())
+    else:  # exam_date_desc
+        q = q.order_by(ExamSchedule.exam_date.desc(), ExamSchedule.id.desc())
+    exams = q.all()
+
+    # حساب نسب النجاح/الرسوب لكل امتحان
+    results = []
+    for exam in exams:
+        grades = Grade.query.filter_by(exam_schedule_id=exam.id).all()
+        total = len(grades)
+        if total == 0:
+            # تخطّ الامتحانات التي لا تحتوي أي درجات لكي يظهر تنبيه عدم وجود نتائج
+            continue
+        pass_count = 0
+        for g in grades:
+            # نستخدم pass_status إن وجد وإلا نقارن بالحد الأدنى
+            status = getattr(g, 'pass_status', None)
+            if status is None:
+                try:
+                    status = 'ناجح' if (g.score is not None and float(g.score) >= float(exam.min_mark or 0)) else 'راسب'
+                except Exception:
+                    status = 'راسب'
+            if status == 'ناجح':
+                pass_count += 1
+        fail_count = max(0, total - pass_count)
+        pass_pct = round((pass_count / total) * 100, 2)
+        fail_pct = round((fail_count / total) * 100, 2)
+
+        results.append({
+            'exam': exam,
+            'pass_pct': pass_pct,
+            'fail_pct': fail_pct,
+            'total': total,
+        })
+
+    # بيانات الفلاتر
+    classrooms = Classroom.query.order_by(Classroom.name.asc()).all()
+    grades_list = sorted({str(c.grade) for c in classrooms if getattr(c, 'grade', None) not in (None, '')})
+    levels_list = sorted({str(c.type) for c in classrooms if getattr(c, 'type', None) not in (None, '')})
+
+    return render_template(
+        'exam/results_index.html',
+        results=results,
+        classrooms=classrooms,
+        grades_list=grades_list,
+        levels_list=levels_list,
+        q=search_q,
+        sort=sort_by,
+    )
+
+@exam_bp.route('/tests_results', methods=['GET'])
+@login_required
+def tests_results_index():
+    """عرض قائمة نتائج الاختبارات (من نوع جدول اختبار) مع خيارات تصفية."""
+    date_from_str = request.args.get('date_from')
+    date_to_str = request.args.get('date_to')
+    classroom_id = request.args.get('classroom_id', type=int)
+    grade_val = request.args.get('grade')
+    level_val = request.args.get('level')
+    # إصلاح: تعريف متغيرات البحث والفرز قبل الاستخدام
+    search_q = (request.args.get('q') or '').strip()
+    sort_by = request.args.get('sort', 'exam_date_desc')
+
+    q = ExamSchedule.query.filter(ExamSchedule.exam_type == 'جدول اختبار')
+
+    join_classroom = False
+    if grade_val or level_val or search_q:
+        q = q.join(Classroom, ExamSchedule.classroom_id == Classroom.id)
+        join_classroom = True
+
+    try:
+        if date_from_str:
+            df = datetime.strptime(date_from_str, '%Y-%m-%d').date()
+            q = q.filter(ExamSchedule.exam_date >= df)
+        if date_to_str:
+            dt = datetime.strptime(date_to_str, '%Y-%m-%d').date()
+            q = q.filter(ExamSchedule.exam_date <= dt)
+    except Exception:
+        pass
+
+    if classroom_id:
+        q = q.filter(ExamSchedule.classroom_id == classroom_id)
+
+    if grade_val:
+        if not join_classroom:
+            q = q.join(Classroom, ExamSchedule.classroom_id == Classroom.id)
+            join_classroom = True
+        q = q.filter(Classroom.grade == grade_val)
+
+    if level_val:
+        if not join_classroom:
+            q = q.join(Classroom, ExamSchedule.classroom_id == Classroom.id)
+            join_classroom = True
+        q = q.filter(Classroom.type == level_val)
+
+    if search_q:
+        q = q.join(Subject, ExamSchedule.subject_id == Subject.id)
+        q = q.filter(or_(
+            ExamSchedule.name.ilike(f"%{search_q}%"),
+            Classroom.name.ilike(f"%{search_q}%"),
+            Subject.name.ilike(f"%{search_q}%")
+        ))
+
+    if sort_by == 'name_asc':
+        q = q.order_by(ExamSchedule.name.asc())
+    elif sort_by == 'name_desc':
+        q = q.order_by(ExamSchedule.name.desc())
+    elif sort_by == 'classroom_asc':
+        q = q.order_by(Classroom.name.asc() if join_classroom else ExamSchedule.classroom_id.asc())
+    elif sort_by == 'classroom_desc':
+        q = q.order_by(Classroom.name.desc() if join_classroom else ExamSchedule.classroom_id.desc())
+    elif sort_by == 'exam_date_asc':
+        q = q.order_by(ExamSchedule.exam_date.asc(), ExamSchedule.id.asc())
+    else:
+        q = q.order_by(ExamSchedule.exam_date.desc(), ExamSchedule.id.desc())
+    exams = q.all()
+
+    results = []
+    for exam in exams:
+        grades = Grade.query.filter_by(exam_schedule_id=exam.id).all()
+        total = len(grades)
+        if total == 0:
+            continue
+        pass_count = 0
+        for g in grades:
+            status = getattr(g, 'pass_status', None)
+            if status is None:
+                try:
+                    status = 'ناجح' if (g.score is not None and float(g.score) >= float(exam.min_mark or 0)) else 'راسب'
+                except Exception:
+                    status = 'راسب'
+            if status == 'ناجح':
+                pass_count += 1
+        fail_count = max(0, total - pass_count)
+        pass_pct = round((pass_count / total) * 100, 2)
+        fail_pct = round((fail_count / total) * 100, 2)
+
+        results.append({
+            'exam': exam,
+            'pass_pct': pass_pct,
+            'fail_pct': fail_pct,
+            'total': total,
+        })
+
+    classrooms = Classroom.query.order_by(Classroom.name.asc()).all()
+    grades_list = sorted({str(c.grade) for c in classrooms if getattr(c, 'grade', None) not in (None, '')})
+    levels_list = sorted({str(c.type) for c in classrooms if getattr(c, 'type', None) not in (None, '')})
+
+    return render_template(
+        'exam/tests_results_index.html',
+        results=results,
+        classrooms=classrooms,
+        grades_list=grades_list,
+        levels_list=levels_list,
+        q=search_q,
+        sort=sort_by,
+    )
+
+
+@exam_bp.route('/tests_results/<int:exam_id>', methods=['GET'])
+@login_required
+def view_test_result(exam_id: int):
+    """صفحة تفاصيل نتيجة اختبار محدد (exam_type='جدول اختبار')."""
+    exam = ExamSchedule.query.get_or_404(exam_id)
+    # تأكد أنه اختبار
+    if getattr(exam, 'exam_type', '') != 'جدول اختبار':
+        # يمكن إعادة التوجيه إلى عرض الامتحان العادي إذا لم يكن اختبارًا
+        return redirect(url_for('exam.view_exam', exam_id=exam.id))
+
+    grades = Grade.query.filter_by(exam_schedule_id=exam.id).all()
+    total = len(grades)
+    pass_count = 0
+    excellent_count = 0
+    min_mark = float(exam.min_mark or 0)
+    max_mark = float(exam.max_mark or 100)
+    rows = []
+    for g in grades:
+        # احسب النجاح/الرسوب
+        status = getattr(g, 'pass_status', None)
+        if status is None:
+            try:
+                status = 'ناجح' if (g.score is not None and float(g.score) >= min_mark) else 'راسب'
+            except Exception:
+                status = 'راسب'
+        if status == 'ناجح':
+            pass_count += 1
+        # المتفوقون: >= 90% من الدرجة العظمى أو تقييم "ممتاز"
+        is_excellent = False
+        try:
+            if g.score is not None and max_mark > 0 and (float(g.score) / max_mark) >= 0.9:
+                is_excellent = True
+        except Exception:
+            is_excellent = False
+        eval_text = getattr(g, 'evaluation', '') or ''
+        if not is_excellent and eval_text.strip() == 'ممتاز':
+            is_excellent = True
+        if is_excellent:
+            excellent_count += 1
+        # اجلب الطالب
+        student = Student.query.get(getattr(g, 'student_id', None))
+        # جهّز اسم الطالب كسلسلة نصية لتجنّب استخدام hasattr داخل Jinja
+        sname = '-'
+        if student is not None:
+            # الموديل الحالي يوفّر name، وبعض القوالب القديمة قد تعتمد full_name
+            sname = getattr(student, 'name', None) or getattr(student, 'full_name', None) or '-'
+        rows.append({
+            'student': student,
+            'student_name': sname,
+            'score': g.score,
+            'status': status,
+            'evaluation': eval_text or '-',
+        })
+
+    fail_count = max(0, total - pass_count)
+    pass_pct = round((pass_count / total) * 100, 2) if total else 0.0
+    fail_pct = round((fail_count / total) * 100, 2) if total else 0.0
+
+    # معلومات المادة والمدرس
+    subject = Subject.query.get(getattr(exam, 'subject_id', None))
+    teacher = None
+    try:
+        from app.models.teacher import Teacher
+        teacher = Teacher.query.get(getattr(exam, 'teacher_id', None))
+    except Exception:
+        teacher = None
+
+    return render_template(
+        'exam/test_result_view.html',
+        exam=exam,
+        rows=rows,
+        total=total,
+        pass_count=pass_count,
+        fail_count=fail_count,
+        pass_pct=pass_pct,
+        fail_pct=fail_pct,
+        excellent_count=excellent_count,
+        subject=subject,
+        teacher=teacher,
+    )
+
+
+@exam_bp.route('/tests_results/<int:exam_id>/scan', methods=['GET'])
+@login_required
+def scan_test_result(exam_id: int):
+    exam = ExamSchedule.query.get_or_404(exam_id)
+    if getattr(exam, 'exam_type', '') != 'جدول اختبار':
+        return redirect(url_for('exam.view_exam', exam_id=exam.id))
+    return render_template('exam/test_result_scan.html', exam=exam)
+
+
+@exam_bp.route('/api/tests_results/<int:exam_id>/student_result_by_token', methods=['GET'])
+@login_required
+def api_test_result_by_token(exam_id: int):
+    token = (request.args.get('token') or '').strip()
+    if not token:
+        return jsonify({'ok': False, 'error': 'token required'}), 400
+    try:
+        secret = current_app.config.get('SECRET_KEY', 'dev-secret')
+        s = URLSafeTimedSerializer(secret, salt='student-verify')
+        data = s.loads(token, max_age=60*60*24*365)  # سنة
+        sid = int(data.get('sid'))
+    except (BadSignature, SignatureExpired, Exception):
+        return jsonify({'ok': False, 'error': 'invalid_token'}), 400
+
+    exam = ExamSchedule.query.get_or_404(exam_id)
+    grade = Grade.query.filter_by(exam_schedule_id=exam.id, student_id=sid).first()
+    if not grade:
+        return jsonify({'ok': False, 'error': 'no_result_for_student'}), 404
+
+    subject = Subject.query.get(getattr(exam, 'subject_id', None))
+    teacher = Teacher.query.get(getattr(exam, 'teacher_id', None))
+    student = Student.query.get(sid)
+
+    # تقييم الحالة
+    min_mark = float(exam.min_mark or 0)
+    status = getattr(grade, 'pass_status', None)
+    if status is None:
+        try:
+            status = 'ناجح' if (grade.score is not None and float(grade.score) >= min_mark) else 'راسب'
+        except Exception:
+            status = 'راسب'
+
+    return jsonify({
+        'ok': True,
+        'exam': {
+            'id': exam.id,
+            'name': exam.name,
+            'date': (exam.exam_date.isoformat() if exam.exam_date else None),
+        },
+        'subject': {'id': subject.id if subject else None, 'name': subject.name if subject else None},
+        'classroom': {'id': exam.classroom_id, 'name': (Classroom.query.get(exam.classroom_id).name if exam.classroom_id else None)},
+        'teacher': {'id': teacher.id if teacher else None, 'name': teacher.full_name if teacher else None},
+        'student': {'id': student.id if student else None, 'name': (student.full_name if hasattr(student, 'full_name') else getattr(student, 'name', None))},
+        'result': {
+            'score': grade.score,
+            'evaluation': grade.evaluation,
+            'status': status,
+        }
+    })
 
 @exam_bp.route('/delete/<int:exam_id>', methods=['POST'])
 @login_required

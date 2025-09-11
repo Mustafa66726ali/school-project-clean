@@ -75,10 +75,14 @@
         <input name="admin_phone" type="text" value="{{ settings.admin_phone or '' }}">
       </div>
       <div>
+        <label>رقم واتساب الإدارة (أرقام فقط بصيغة دولية)</label>
+        <input name="admin_whatsapp" type="text" value="{{ settings.admin_whatsapp or '' }}" placeholder="مثال: 2499xxxxxxxx">
+        <div class="note">يُستخدم للتواصل عبر واتساب في نموذج التسجيل أونلاين.</div>
+      </div>
+      <div>
         <label>البريد الإلكتروني للإدارة</label>
         <input name="admin_email" type="email" value="{{ settings.admin_email or '' }}">
       </div>
-
       <div>
         <label>اسم المدير</label>
         <input name="principal_name" type="text" value="{{ settings.principal_name or '' }}">
@@ -92,6 +96,57 @@
       <div>
         <label>نهاية العام الدراسي</label>
         <input name="academic_year_end" type="date" value="{{ settings.academic_year_end|default('', true) }}">
+      </div>
+
+      <div class="full card">
+        <h3 style="margin:0 0 12px; color:#333;">معلومات الحساب البنكي</h3>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:14px;">
+          <div>
+            <label>رقم الحساب البنكي</label>
+            <input name="bank_account_number" type="text" value="{{ settings.bank_account_number or '' }}" placeholder="مثال: 123456789">
+          </div>
+          <div>
+            <label>اسم البنك</label>
+            <input name="bank_name" type="text" value="{{ settings.bank_name or '' }}" placeholder="مثال: البنك الأهلي المصري">
+          </div>
+          <div>
+            <label>اسم صاحب الحساب</label>
+            <input name="bank_account_holder" type="text" value="{{ settings.bank_account_holder or '' }}" placeholder="مثال: مدرسة النور الخاصة">
+          </div>
+          <div>
+            <label>رمز QR للحساب البنكي (صورة)</label>
+            <input name="bank_qr" type="file" accept="image/*">
+            {% if settings.bank_qr_path %}
+              <div class="note">الحالي:</div>
+              <img src="{{ url_for('static', filename='uploads/' + settings.bank_qr_path) }}" alt="QR Code" style="max-height:80px; border-radius:8px; border:1px solid #eee; margin-top:6px;">
+            {% endif %}
+          </div>
+        </div>
+        <div class="note" style="margin-top:8px;">ستظهر معلومات الحساب البنكي في صفحات التسجيل أونلاين ورسائل واتساب للإيصالات.</div>
+      </div>
+
+      <div class="full card">
+        <h3 style="margin:0 0 12px; color:#333;">دورة صرف المرتبات</h3>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:14px; align-items:end;">
+          <form method="post" action="{{ url_for('admin.settings_payroll') }}">
+            <label>عدد الأيام بين كل دورة صرف (مثال: 30)</label>
+            <input name="payroll_cycle_days" type="text" value="{{ settings.payroll_cycle_days or '' }}" placeholder="30">
+            <div class="note">آخر توزيع: {{ settings.payroll_last_distributed_at.strftime('%Y-%m-%d %H:%M') if settings.payroll_last_distributed_at else '—' }}</div>
+            <div class="actions" style="padding:0; margin-top:10px;">
+              <button class="btn" type="submit">حفظ دورة الصرف</button>
+            </div>
+          </form>
+
+          <form method="post" action="{{ url_for('admin.distribute_salaries') }}" onsubmit="return confirm('سيتم توزيع مرتبات جميع المدرسين والعمّال وخصم الإجمالي من ميزانية المدرسة. هل أنت متأكد؟');">
+            <div class="full">
+              <label>توزيع المرتبات</label>
+              <div class="note">يضيف المرتبات الشهرية لكل العاملين والمدرسين إلى رصيدهم المتاح ويخصم الإجمالي من الميزانية</div>
+            </div>
+            <div class="actions" style="padding:0; margin-top:10px;">
+              <button class="btn" type="submit" style="background:#16a34a;">توزيع المرتبات الآن</button>
+            </div>
+          </form>
+        </div>
       </div>
 
       <div class="actions">

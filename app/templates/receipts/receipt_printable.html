@@ -81,6 +81,10 @@
         <div class="thanks">شكرًا لاختياركم مدرستنا ونتمنى لكم التوفيق والنجاح!</div>
         <div class="receipt-actions">
     <button onclick="customPrint()" class="btn btn-primary">طباعة الإيصال</button>
+    {% if wa_number and wa_message %}
+      <a id="wa_send_btn" class="btn btn-secondary" href="https://wa.me/{{ wa_number }}?text={{ wa_message|urlencode }}" target="_blank" rel="noopener" title="فتح واتساب برسالة جاهزة">فتح واتساب بالرسالة</a>
+      <a id="pdf_open_btn" class="btn btn-secondary" href="{{ url_for('receipt.receipt_pdf', receipt_id=receipt_id) }}" target="_blank" rel="noopener" title="تحميل ملف PDF للإيصال">تحميل PDF الإيصال</a>
+    {% endif %}
     <button onclick="window.close()" class="btn btn-secondary">إغلاق</button>
 </div>
 <script>
@@ -103,6 +107,16 @@ function customPrint() {
     window.print();
     setTimeout(function() { document.title = originalTitle; }, 200);
 }
+// ملاحظة: لإرسال الملف داخل واتساب مباشرة يلزم WhatsApp API. هنا وفرنا زريّن: فتح واتساب بالرسالة + تحميل PDF لإرفاقه يدوياً.
+// طباعة تلقائية عند فتح الصفحة إذا كان autoprint=1 في رابط الصفحة
+document.addEventListener('DOMContentLoaded', function(){
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('autoprint') === '1') {
+      setTimeout(function(){ customPrint(); }, 250);
+    }
+  } catch(e) { /* تجاهل أي خطأ */ }
+});
 </script>
     </div>
 </div>

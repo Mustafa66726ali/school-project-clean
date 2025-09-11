@@ -7,6 +7,8 @@
     <link rel="icon" href="/static/school-icon.png">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         * {
             margin: 0;
@@ -275,97 +277,139 @@
     </style>
 </head>
 <body>
-    <div class="container">
+    <div class="container max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
+        <span id="examMeta" data-date="{{ exam.exam_date.strftime('%Y-%m-%d') }}" data-start="{{ exam.start_time.strftime('%H:%M') }}" data-end="{{ exam.end_time.strftime('%H:%M') }}" hidden></span>
         <!-- Header -->
-        <div class="header">
-            <h1><i class="fas fa-eye"></i> تفاصيل جدول الامتحان</h1>
-            <div class="header-actions">
-                <a href="{{ url_for('exam.edit_exam', exam_id=exam.id) }}" class="btn btn-warning">
+        <div class="header bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow flex flex-col lg:flex-row items-center justify-between gap-4">
+            <h1 class="m-0 text-xl sm:text-2xl font-bold text-indigo-600 flex items-center gap-2"><i class="fas fa-eye"></i> تفاصيل جدول الامتحان</h1>
+            <div class="header-actions flex flex-wrap items-center gap-2">
+                <a href="{{ url_for('exam.edit_exam', exam_id=exam.id) }}" class="btn btn-warning px-4 py-2 text-sm sm:text-base">
                     <i class="fas fa-edit"></i> تعديل
                 </a>
-                <button onclick="printExam()" class="btn btn-primary">
+                <button onclick="printExam()" class="btn btn-primary px-4 py-2 text-sm sm:text-base">
                     <i class="fas fa-print"></i> طباعة
                 </button>
-                <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary">
+                <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary px-4 py-2 text-sm sm:text-base">
                     <i class="fas fa-list"></i> قائمة الجداول
                 </a>
+                <button id="correctBtn" class="btn btn-primary px-4 py-2 text-sm sm:text-base">
+                    <i class="fas fa-clipboard-check"></i> تصحيح
+                </button>
             </div>
+
+        <!-- Grades Summary -->
+        <div class="exam-details bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow">
+            <h3 class="description-title text-indigo-600 text-lg sm:text-xl font-semibold flex items-center gap-2"><i class="fas fa-chart-bar"></i> ملخص الدرجات</h3>
+            {% if grade_summary and grade_summary.count > 0 %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mt-3">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[84px]">
+                    <div class="text-slate-500 text-sm mb-1"><i class="fas fa-users"></i> عدد الدرجات المحفوظة</div>
+                    <div class="text-slate-900 font-bold text-lg">{{ grade_summary.count }}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[84px]">
+                    <div class="text-slate-500 text-sm mb-1"><i class="fas fa-equals"></i> المتوسط</div>
+                    <div class="text-slate-900 font-bold text-lg">{{ grade_summary.avg }}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[84px]">
+                    <div class="text-slate-500 text-sm mb-1"><i class="fas fa-arrow-down"></i> أدنى درجة</div>
+                    <div class="text-slate-900 font-bold text-lg">{{ grade_summary.min }}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[84px]">
+                    <div class="text-slate-500 text-sm mb-1"><i class="fas fa-arrow-up"></i> أعلى درجة</div>
+                    <div class="text-slate-900 font-bold text-lg">{{ grade_summary.max }}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[84px]">
+                    <div class="text-slate-500 text-sm mb-1"><i class="fas fa-check-circle"></i> عدد الناجحين</div>
+                    <div class="text-emerald-600 font-bold text-lg">{{ grade_summary.pass_count }}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[84px]">
+                    <div class="text-slate-500 text-sm mb-1"><i class="fas fa-times-circle"></i> عدد الراسبين</div>
+                    <div class="text-rose-600 font-bold text-lg">{{ grade_summary.fail_count }}</div>
+                </div>
+            </div>
+            {% else %}
+            <div class="flex items-center gap-2 text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3 mt-3">
+                <i class="fas fa-info-circle"></i>
+                <span>لا توجد درجات محفوظة لهذا الامتحان بعد. اضغط "تصحيح" لإدخال الدرجات.</span>
+            </div>
+            {% endif %}
+        </div>
         </div>
 
         <!-- Exam Details -->
-        <div class="exam-details">
-            <div class="status-header">
-                <h2 class="exam-title">{{ exam.name }}</h2>
-                <span class="status-badge status-{{ exam.status }}">
+        <div class="exam-details bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow">
+            <div class="status-header flex flex-col lg:flex-row items-center justify-between gap-3 mb-4 pb-3 border-b-2 border-slate-200">
+                <h2 class="exam-title m-0 text-2xl font-bold text-indigo-600">{{ exam.name }}</h2>
+                <span class="status-badge status-{{ exam.status }}" id="statusBadge">
                     {{ exam.status }}
                 </span>
             </div>
 
-            <div class="details-grid">
-                <div class="detail-item">
+            <div class="details-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-book"></i> المادة
                     </div>
                     <div class="detail-value">{{ exam.subject.name }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-door-open"></i> الفصل
                     </div>
                     <div class="detail-value">{{ exam.classroom.name }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-user"></i> المدرس المراقب
                     </div>
                     <div class="detail-value">{{ exam.teacher.full_name }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-calendar-day"></i> تاريخ الامتحان
                     </div>
                     <div class="detail-value">{{ exam.exam_date.strftime('%Y-%m-%d') }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-clock"></i> وقت البداية
                     </div>
                     <div class="detail-value">{{ exam.start_time.strftime('%H:%M') }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-clock"></i> وقت النهاية
                     </div>
                     <div class="detail-value">{{ exam.end_time.strftime('%H:%M') }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-hourglass-half"></i> مدة الامتحان
                     </div>
                     <div class="detail-value">{{ exam.duration_minutes }} دقيقة</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-map-marker-alt"></i> قاعة الامتحان
                     </div>
                     <div class="detail-value">{{ exam.exam_room }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-tag"></i> نوع الامتحان
                     </div>
                     <div class="detail-value">{{ exam.exam_type }}</div>
                 </div>
 
-                <div class="detail-item">
+                <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-calendar-plus"></i> تاريخ الإضافة
                     </div>
@@ -375,69 +419,69 @@
 
             <!-- Additional Information -->
             {% if exam.syllabus %}
-            <div class="description-section">
-                <h3 class="description-title">
+            <div class="description-section mt-6">
+                <h3 class="description-title text-indigo-600 text-lg sm:text-xl font-semibold flex items-center gap-2">
                     <i class="fas fa-list-ul"></i> المنهج المطلوب
                 </h3>
-                <div class="description-content">{{ exam.syllabus }}</div>
+                <div class="description-content bg-slate-50 border border-slate-200 rounded-xl p-4 leading-relaxed">{{ exam.syllabus }}</div>
             </div>
             {% endif %}
 
             {% if exam.allowed_materials %}
-            <div class="description-section">
-                <h3 class="description-title">
+            <div class="description-section mt-6">
+                <h3 class="description-title text-indigo-600 text-lg sm:text-xl font-semibold flex items-center gap-2">
                     <i class="fas fa-tools"></i> الأدوات المسموحة
                 </h3>
-                <div class="description-content">{{ exam.allowed_materials }}</div>
+                <div class="description-content bg-slate-50 border border-slate-200 rounded-xl p-4 leading-relaxed">{{ exam.allowed_materials }}</div>
             </div>
             {% endif %}
 
             {% if exam.notes %}
-            <div class="description-section">
-                <h3 class="description-title">
+            <div class="description-section mt-6">
+                <h3 class="description-title text-indigo-600 text-lg sm:text-xl font-semibold flex items-center gap-2">
                     <i class="fas fa-sticky-note"></i> ملاحظات خاصة
                 </h3>
-                <div class="description-content">{{ exam.notes }}</div>
+                <div class="description-content bg-slate-50 border border-slate-200 rounded-xl p-4 leading-relaxed">{{ exam.notes }}</div>
             </div>
             {% endif %}
         </div>
 
         <!-- Print Section -->
-        <div class="print-section">
-            <h3 class="print-title">طباعة وتصدير</h3>
-            <div class="print-actions">
-                <button onclick="printExam()" class="btn btn-primary">
+        <div class="print-section bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow text-center">
+            <h3 class="print-title text-indigo-600 text-lg sm:text-xl font-semibold mb-3">طباعة وتصدير</h3>
+            <div class="print-actions flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button onclick="printExam()" class="btn btn-primary px-4 py-2">
                     <i class="fas fa-print"></i> طباعة الجدول
                 </button>
-                <button onclick="exportToPDF()" class="btn btn-success">
+                <button onclick="exportToPDF()" class="btn btn-success px-4 py-2">
                     <i class="fas fa-file-pdf"></i> تصدير PDF
                 </button>
-                <button onclick="shareExam()" class="btn btn-secondary">
+                <button onclick="shareExam()" class="btn btn-secondary px-4 py-2">
                     <i class="fas fa-share"></i> مشاركة
                 </button>
             </div>
         </div>
 
         <!-- History Section -->
-        <div class="history-section">
-            <h3 class="history-title">
+        <div class="history-section bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow">
+            <h3 class="history-title text-indigo-600 text-lg sm:text-xl font-semibold flex items-center gap-2 mb-4">
                 <i class="fas fa-history"></i> سجل التعديلات
             </h3>
             
             {% if history %}
                 {% for record in history %}
-                <div class="history-item">
-                    <div class="history-action">
+                <div class="history-item bg-slate-50 border border-slate-200 rounded-xl p-4 mb-3">
+                    <div class="history-action font-semibold text-slate-700 mb-1">
                         <i class="fas fa-{{ 'plus' if record.action == 'إضافة' else 'edit' if record.action == 'تعديل' else 'trash' }}"></i>
                         {{ record.action }} - {{ record.user.username }}
                     </div>
-                    <div class="history-details">
+                    <div class="history-details text-slate-500 text-sm">
                         {{ record.changed_at.strftime('%Y/%m/%d %H:%M') }}
                     </div>
                 </div>
                 {% endfor %}
             {% else %}
-                <div class="no-history">
+                <div class="no-history text-center text-slate-500 italic p-5">
                     <i class="fas fa-info-circle"></i>
                     لا يوجد سجل تعديلات لهذا الجدول
                 </div>
@@ -470,16 +514,124 @@
             }
         }
 
-        // تحديد لون الحالة ديناميكياً
+        // إظهار زر التصحيح دائمًا وفتح النافذة المنبثقة عند النقر
         document.addEventListener('DOMContentLoaded', function() {
-            const statusBadge = document.querySelector('.status-badge');
-            const status = '{{ exam.status }}';
-            
-            // إضافة تأثيرات بصرية حسب الحالة
-            if (status === 'جاري') {
-                statusBadge.style.animation = 'pulse 2s infinite';
-            }
+            const correctBtn = document.getElementById('correctBtn');
+            correctBtn.addEventListener('click', function() {
+                openCorrectionModal();
+            });
+
+            // حساب الحالة الديناميكية وعرض اللون المطلوب
+            try {
+                const badge = document.getElementById('statusBadge');
+                const meta = document.getElementById('examMeta');
+                const dateStr = meta ? meta.getAttribute('data-date') : '';
+                const startStr = meta ? meta.getAttribute('data-start') : '';
+                const endStr = meta ? meta.getAttribute('data-end') : '';
+                const now = new Date();
+                const yyyy = now.getFullYear();
+                const mm = String(now.getMonth()+1).padStart(2,'0');
+                const dd = String(now.getDate()).padStart(2,'0');
+                const todayStr = `${yyyy}-${mm}-${dd}`;
+                const start = new Date(`${dateStr}T${startStr}`);
+                const end = new Date(`${dateStr}T${endStr}`);
+                let label = 'مجدول';
+                let bg = '#3498db'; // أزرق
+                if (end < now) { label = 'تم الامتحان'; bg = '#27ae60'; }
+                else if (dateStr === todayStr && start <= now && end > now) { label = 'جاري الامتحان الآن'; bg = '#f59e0b'; }
+                badge.textContent = label;
+                // إعادة تلوين الشارة
+                badge.style.background = bg;
+            } catch(_) {}
         });
+
+        function openCorrectionModal() {
+            // إنشاء طبقة تغطية ومربع حوار بسيط وتحميل المحتوى عبر AJAX
+            const overlay = document.createElement('div');
+            overlay.style.position = 'fixed';
+            overlay.style.inset = '0';
+            overlay.style.background = 'rgba(0,0,0,0.5)';
+            overlay.style.zIndex = '9998';
+
+            const modal = document.createElement('div');
+            modal.style.position = 'fixed';
+            modal.style.top = '50%';
+            modal.style.left = '50%';
+            modal.style.transform = 'translate(-50%, -50%)';
+            modal.style.width = 'min(1000px, 95vw)';
+            modal.style.maxHeight = '90vh';
+            modal.style.overflow = 'auto';
+            modal.style.background = '#fff';
+            modal.style.borderRadius = '14px';
+            modal.style.boxShadow = '0 20px 60px rgba(0,0,0,.25)';
+            modal.style.zIndex = '9999';
+            modal.innerHTML = '<div style="padding:20px;">جار التحميل...</div>';
+
+            document.body.appendChild(overlay);
+            document.body.appendChild(modal);
+
+            overlay.addEventListener('click', () => { modal.remove(); overlay.remove(); });
+
+            const correctionUrl = {{ url_for('exam.correction_modal', exam_id=exam.id) | tojson }};
+            fetch(correctionUrl)
+              .then(r => r.text())
+              .then(html => {
+                  modal.innerHTML = html;
+                  // بعد إدراج المحتوى، أربط الأحداث يدويًا لأن سكربتات innerHTML لا تُنفّذ تلقائيًا
+                  const saveBtn = modal.querySelector('#saveResultsBtn');
+                  const closeBtn = modal.querySelector('#closeModalBtn');
+                  const tableRows = modal.querySelectorAll('tbody tr');
+                  const saveUrl = {{ url_for('exam.save_results', exam_id=exam.id) | tojson }};
+
+                  if (closeBtn) {
+                      closeBtn.addEventListener('click', function() {
+                          modal.remove();
+                          overlay.remove();
+                      });
+                  }
+
+                  if (saveBtn) {
+                      saveBtn.addEventListener('click', function() {
+                          const originalHtml = saveBtn.innerHTML;
+                          saveBtn.disabled = true;
+                          saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جارٍ الحفظ...';
+
+                          const rows = [];
+                          tableRows.forEach(tr => {
+                              const scoreEl = tr.querySelector('.score-input');
+                              if (!scoreEl) return;
+                              rows.push({
+                                  student_id: scoreEl.getAttribute('data-student-id'),
+                                  score: scoreEl.value
+                              });
+                          });
+
+                          fetch(saveUrl, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ results: rows })
+                          })
+                          .then(r => r.json())
+                          .then(res => {
+                              if (res && res.success) {
+                                  saveBtn.innerHTML = '<i class="fas fa-check"></i> تم الحفظ';
+                                  setTimeout(() => { window.location.reload(); }, 600);
+                              } else {
+                                  alert('تعذر الحفظ: ' + ((res && res.message) || ''));
+                                  saveBtn.disabled = false;
+                                  saveBtn.innerHTML = originalHtml;
+                              }
+                          })
+                          .catch(() => {
+                              alert('تعذر الحفظ');
+                              saveBtn.disabled = false;
+                              saveBtn.innerHTML = originalHtml;
+                          });
+                      });
+                  }
+              })
+              .catch(() => { modal.innerHTML = '<div style="padding:20px;color:#dc3545">تعذر تحميل نافذة التصحيح</div>'; });
+        }
 
         // تأثير النبض للحالة الجارية
         const style = document.createElement('style');
