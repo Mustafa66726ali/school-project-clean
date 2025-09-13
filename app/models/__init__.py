@@ -11,9 +11,11 @@ from .teacher_bonus import TeacherBonus
 from .teacher_advance import TeacherAdvance
 from .timetable import Timetable
 from .exam_schedule import ExamSchedule, ExamScheduleHistory
+from .test_schedule import TestSchedule
 from .financial import StudentFee, Revenue, Expense, FinancialSummary
 from .attendance import Attendance
 from .grade import Grade
+from .approved_result import ApprovedResult
 from .message import Message
 from .teacher_notification import TeacherNotification
 from .admin_notification import AdminNotification

@@ -56,10 +56,10 @@
         <div class="grid md:grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-semibold text-slate-700 mb-1">اختر الفصل</label>
-            <select id="classroomSelect" data-selected="{{ selected_classroom_id or '' }}" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
+            <select id="classroomSelect" class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500">
               <option value="">— اختر —</option>
               {% for c in classrooms %}
-              <option value="{{ c.id }}">{{ c.name }}</option>
+              <option value="{{ c.id }}" {% if selected_classroom_id and c.id == selected_classroom_id %}selected{% endif %}>{{ c.name }}</option>
               {% endfor %}
             </select>
           </div>
@@ -107,6 +107,15 @@
       </div>
       <div class="overflow-auto">
         <div class="min-w-[980px]">
+          <!-- قائمة المواد غير المخصصة (لا تحتوي يوم/حصة) -->
+          <div id="unslottedWrap" class="hidden p-3">
+            <div class="mb-2 text-slate-700 font-semibold flex items-center gap-2">
+              <i class="fas fa-list"></i>
+              مواد بدون تحديد يوم/حصة
+              <span id="unslottedCount" class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs">0</span>
+            </div>
+            <div id="unslottedList" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+          </div>
           <div class="grid grid-cols-9" id="timetableGrid">
             <div class="bg-slate-800 text-white text-center py-2 font-bold">اليوم / الحصة</div>
             {% for period in range(1,9) %}
@@ -149,11 +158,17 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/js/all.min.js"></script>
   <script>
     const apiUrl = '{{ url_for('exam.api_classroom_exams') }}';
+    const IS_ADMIN = {{ (current_user.is_authenticated and current_user.role == 'admin') | tojson | safe }};
+    const CURRENT_TEACHER_ID = {{ (current_teacher_id or 0) | tojson | safe }};
+    const ADMIN_CORRECTION_BASE = {{ url_for('exam.admin_correction_modal', exam_id=0) | tojson | safe }}; // replace trailing /0
+    const ADMIN_SAVE_BASE = {{ url_for('exam.admin_save_results', exam_id=0) | tojson | safe }}; // replace trailing /0
+    const ADMIN_SAVE_TEST_BASE = {{ url_for('exam.admin_save_test_results', exam_id=0) | tojson | safe }}; // replace trailing /0
     const daysOrder = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
 
     function statusStyle(st){
       // ألوان قوية تُغطي البطاقة بالكامل
       switch(st){
+        case 'منشور': return {bg:'bg-emerald-700', text:'text-white'};
         case 'مصحح': return {bg:'bg-fuchsia-600', text:'text-white'};
         case 'ممتحن': return {bg:'bg-emerald-600', text:'text-white'};
         case 'جاري': return {bg:'bg-amber-500', text:'text-white'};
@@ -181,12 +196,52 @@
 
     function clearGrid(){
       document.querySelectorAll('#timetableGrid [data-day][data-period]').forEach(cell => { cell.innerHTML = ''; });
+      const list = document.getElementById('unslottedList');
+      if (list) list.innerHTML = '';
+      const wrap = document.getElementById('unslottedWrap');
+      if (wrap) wrap.classList.add('hidden');
+      const cnt = document.getElementById('unslottedCount');
+      if (cnt) cnt.textContent = '0';
     }
 
     function renderExams(exams){
       clearGrid();
+      let unslotted = 0;
       exams.forEach(ex => {
-        if (!ex.day || !ex.period) return; // لا نرسم إن لم يُشتق اليوم/الحصة
+        if (!ex.day || !ex.period) {
+          // ضع بطاقة في قائمة غير المخصصة
+          const list = document.getElementById('unslottedList');
+          const wrap = document.getElementById('unslottedWrap');
+          if (list && wrap){
+            const st = computeStatus(ex.exam_date, ex.start_time, ex.end_time, ex.status);
+            const sty = statusStyle(st);
+            const card = document.createElement('div');
+            card.className = `slot-card rounded-xl p-2 ${sty.bg} ${sty.text}`;
+            card.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-semibold text-sm">${ex.subject_name || ex.name || ''}</div>
+                <div class="text-[11px] opacity-90">${st}</div>
+              </div>
+              <div class="text-[11px] opacity-90 mt-1">${ex.exam_date || ''} ${ex.start_time ? ('— ' + ex.start_time) : ''}</div>
+            `;
+            // خزن البيانات للنقر
+            card.dataset.examId = ex.id;
+            card.dataset.serverStatus = ex.status || 'مجدول';
+            card.dataset.date = ex.exam_date || '';
+            card.dataset.start = ex.start_time || '';
+            card.dataset.end = ex.end_time || '';
+            card.dataset.name = ex.name || '';
+            card.dataset.subject = ex.subject_name || '';
+            card.dataset.min = (ex.min_mark ?? '');
+            card.dataset.max = (ex.max_mark ?? '');
+            card.dataset.teacherId = ex.teacher_id || '';
+            card.dataset.stkey = (ex.status === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
+            list.appendChild(card);
+            wrap.classList.remove('hidden');
+            unslotted++;
+          }
+          return;
+        }
         const cell = document.querySelector(`#timetableGrid [data-day="${ex.day}"][data-period="${ex.period}"]`);
         if (!cell) return;
         const st = computeStatus(ex.exam_date, ex.start_time, ex.end_time, ex.status);
@@ -205,12 +260,18 @@
         card.dataset.end = ex.end_time || '';
         card.dataset.serverStatus = ex.status || 'مجدول';
         card.dataset.stkey = stKey;
+        card.dataset.examId = ex.id;
         card.dataset.name = ex.name || '';
         card.dataset.subject = ex.subject_name || '';
         card.dataset.min = (ex.min_mark ?? '');
         card.dataset.max = (ex.max_mark ?? '');
+        card.dataset.teacherId = ex.teacher_id || '';
+        card.dataset.isTest = (ex.is_test ? '1' : '0');
         cell.appendChild(card);
       });
+      // عداد العناصر غير المخصصة
+      const cnt = document.getElementById('unslottedCount');
+      if (cnt) cnt.textContent = String(unslotted);
       updateCounters();
     }
 
@@ -281,7 +342,7 @@
                 </div>
               </div>
             </div>
-            <div class="mt-5 flex items-center justify-end gap-2">
+            <div class="mt-5 flex items-center justify-end gap-2" id="modalActions">
               <button type="button" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200" data-close>رجوع</button>
             </div>
           </div>
@@ -300,6 +361,75 @@
       overlay.querySelector('[data-field="date"]').textContent = data.date || '—';
       overlay.querySelector('[data-field="start"]').textContent = data.start || '—';
       overlay.querySelector('[data-field="end"]').textContent = data.end || '—';
+      // Inject correction button for admin when status is ممتحن
+      const actions = overlay.querySelector('#modalActions');
+      actions.querySelectorAll('[data-action]')?.forEach(el => el.remove());
+      const canTeacher = (CURRENT_TEACHER_ID && data.teacherId && CURRENT_TEACHER_ID === data.teacherId);
+      if ((IS_ADMIN || canTeacher) && data.status === 'ممتحن' && data.examId){
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-action','correct');
+        btn.className = 'px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700';
+        btn.innerHTML = '<i class="fas fa-clipboard-check"></i> تصحيح';
+        btn.addEventListener('click', async () => {
+          try{
+            const base = ADMIN_CORRECTION_BASE;
+            const url = base.replace(/\/?0$/, '/' + encodeURIComponent(String(data.examId)));
+            const res = await fetch(url, { headers: {'X-Requested-With':'XMLHttpRequest'} });
+            const html = await res.text();
+            // Open a large overlay for correction content
+            const corr = document.createElement('div');
+            corr.className = 'fixed inset-0 z-[60] bg-black/50 p-4 overflow-auto';
+            const inner = document.createElement('div');
+            inner.className = 'mx-auto max-w-5xl';
+            inner.innerHTML = html;
+            corr.appendChild(inner);
+            document.body.appendChild(corr);
+            corr.addEventListener('click', (e)=>{ if(e.target===corr){ corr.remove(); } });
+            // Bind buttons
+            const saveBtn = inner.querySelector('#saveResultsBtn');
+            const closeBtn = inner.querySelector('#closeModalBtn');
+            const closeBtn2 = inner.querySelector('#closeModalBtn2');
+            const tableRows = inner.querySelectorAll('tbody tr');
+            // اختر المسار حسب نوع الجدول باستخدام is_test القادم من API
+            const base = (data.isTest === '1') ? ADMIN_SAVE_TEST_BASE : ADMIN_SAVE_BASE;
+            const saveUrl = base.replace(/\/?0$/, '/' + encodeURIComponent(String(data.examId)));
+            const doClose = ()=> corr.remove();
+            if (closeBtn) closeBtn.addEventListener('click', doClose);
+            if (closeBtn2) closeBtn2.addEventListener('click', doClose);
+            if (saveBtn){
+              saveBtn.addEventListener('click', async ()=>{
+                const original = saveBtn.innerHTML;
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جارٍ الحفظ...';
+                try{
+                  const rows = [];
+                  tableRows.forEach(tr => {
+                    const input = tr.querySelector('.score-input');
+                    if (!input) return;
+                    rows.push({ student_id: input.getAttribute('data-student-id'), score: input.value });
+                  });
+                  const r = await fetch(saveUrl, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ results: rows }) });
+                  const js = await r.json();
+                  if (js && js.success){
+                    saveBtn.innerHTML = '<i class="fas fa-check"></i> تم الحفظ';
+                    setTimeout(()=>{ doClose(); location.reload(); }, 600);
+                  } else {
+                    alert('تعذر الحفظ: ' + ((js && js.message) || ''));
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = original;
+                  }
+                }catch(err){
+                  alert('تعذر الحفظ');
+                  saveBtn.disabled = false;
+                  saveBtn.innerHTML = original;
+                }
+              });
+            }
+          }catch(err){ alert('تعذر فتح نافذة التصحيح'); }
+        });
+        actions.insertBefore(btn, actions.firstChild);
+      }
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
     }
@@ -313,6 +443,55 @@
       document.querySelector('[data-counter="finished"]').textContent = `${counters.finished} تم`;
       document.querySelector('[data-counter="corrected"]').textContent = `${counters.corrected} مصحح`;
       document.getElementById('statusCounters').classList.remove('hidden');
+
+      // زر نشر النتائج: يظهر دائماً للمدير، مع تحقق عند النقر
+      const publishWrap = document.getElementById('publishWrap');
+      if (publishWrap){ publishWrap.remove(); }
+      if (IS_ADMIN){
+        const holder = document.createElement('div');
+        holder.id = 'publishWrap';
+        holder.className = 'no-print flex items-center gap-2';
+        holder.innerHTML = `
+          <button id=\"publishBtn\" type=\"button\" class=\"inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-sm\">
+            <i class=\"fas fa-bullhorn text-xs\"></i>
+            اعتماد
+          </button>`;
+        const gridInfo = document.getElementById('gridInfo');
+        const target = gridInfo ? gridInfo.parentElement : null;
+        if (target) { target.appendChild(holder); }
+        const btn = holder.querySelector('#publishBtn');
+        if (btn){ btn.addEventListener('click', handlePublishClick); }
+      }
+    }
+
+    function handlePublishClick(){
+      const exams = (window._lastExams || []);
+      if (exams.length === 0){ alert('لا توجد امتحانات لنشر نتائجها'); return; }
+      const classroomId = document.getElementById('classroomSelect')?.value;
+      if (!classroomId){ return; }
+      const btn = document.getElementById('publishBtn');
+      const original = btn ? btn.innerHTML : '';
+      if (btn){ btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري النشر...'; }
+      (async () => {
+        try{
+          const url = new URL('{{ url_for('exam.publish_classroom_results') }}', window.location.origin);
+          url.searchParams.set('classroom_id', classroomId);
+          const r = await fetch(url.toString(), { method:'POST' });
+          const js = await r.json();
+          if (js && js.success){
+            const select = document.getElementById('classroomSelect');
+            const clsName = (select && select.options[select.selectedIndex]) ? select.options[select.selectedIndex].text : '';
+            alert('تم نشر نتيجة امتحانات الفصل ' + clsName);
+            fetchAndRender(classroomId);
+          } else {
+            alert(js && js.message ? js.message : 'تعذر النشر');
+            if (btn){ btn.disabled = false; btn.innerHTML = original; }
+          }
+        }catch(_){
+          alert('تعذر النشر');
+          if (btn){ btn.disabled = false; btn.innerHTML = original; }
+        }
+      })();
     }
 
     function applyFilter(key){
@@ -326,26 +505,40 @@
     async function fetchAndRender(classroomId){
       if (!classroomId){ clearGrid(); document.getElementById('gridInfo').textContent = '—'; return; }
       document.getElementById('gridInfo').textContent = 'جارِ التحميل...';
+      console.log('Fetching exams for classroom:', classroomId);
       try {
         const url = new URL(apiUrl, window.location.origin);
         url.searchParams.set('classroom_id', classroomId);
+        console.log('API URL:', url.toString());
         const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
+        console.log('Response status:', res.status);
         const data = await res.json();
-        if (!data || !data.success){ document.getElementById('gridInfo').textContent = 'تعذر التحميل'; return; }
-        renderExams(data.exams || []);
+        console.log('API Response:', data);
+        if (!data || !data.success){ 
+          console.error('API failed:', data?.message);
+          document.getElementById('gridInfo').textContent = 'تعذر التحميل'; 
+          return; 
+        }
+        window._lastExams = data.exams || [];
+        console.log('Exams data:', window._lastExams);
+        renderExams(window._lastExams);
         const count = (data.exams || []).length;
         document.getElementById('gridInfo').textContent = `${count} مادة مجدولة`;
         tick();
-      } catch(_){ document.getElementById('gridInfo').textContent = 'تعذر التحميل'; }
+      } catch(err){ 
+        console.error('Fetch error:', err);
+        document.getElementById('gridInfo').textContent = 'تعذر التحميل'; 
+      }
     }
 
     document.addEventListener('DOMContentLoaded', function(){
       const select = document.getElementById('classroomSelect');
       select.addEventListener('change', function(){ fetchAndRender(this.value); });
-      // تحميل أول عنصر إن وجد
-      const pre = select.getAttribute('data-selected');
-      if (pre){ select.value = pre; }
-      if (select.value){ fetchAndRender(select.value); }
+      // تحميل فوري للفصل المحدد، أو اختر أول خيار فعلي
+      if (!select.value && select.options.length > 1) {
+        select.selectedIndex = 1; // أول خيار بعد "— اختر —"
+      }
+      if (select.value) { fetchAndRender(select.value); }
       setInterval(tick, 10000);
       // quick filters
       document.querySelectorAll('[data-filter]').forEach(btn => {
@@ -368,6 +561,9 @@
       document.addEventListener('click', function(e){
         const card = e.target.closest('.slot-card');
         if (!card) return;
+        // Determine current status shown
+        const serverStatus = card.dataset.serverStatus || 'مجدول';
+        const st = computeStatus(card.dataset.date, card.dataset.start, card.dataset.end, serverStatus);
         showModal({
           name: card.dataset.name || '',
           subject: card.dataset.subject || '',
@@ -375,7 +571,10 @@
           max: card.dataset.max || '',
           date: card.dataset.date || '',
           start: card.dataset.start || '',
-          end: card.dataset.end || ''
+          end: card.dataset.end || '',
+          status: (serverStatus === 'مصحح') ? 'مصحح' : (st === 'تم الامتحان' ? 'ممتحن' : st),
+          examId: card.dataset.examId ? parseInt(card.dataset.examId) : null,
+          teacherId: card.dataset.teacherId ? parseInt(card.dataset.teacherId) : null
         });
       });
     });

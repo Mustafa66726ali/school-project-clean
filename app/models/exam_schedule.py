@@ -20,6 +20,8 @@ class ExamSchedule(db.Model):
     # مكان الامتحان
     exam_room = db.Column(db.String(100), nullable=False, comment='قاعة الامتحان')
     exam_type = db.Column(db.String(50), nullable=False, default='تحريري', comment='نوع الامتحان')
+    # تمييز صريح بين اختبار/امتحان
+    is_test = db.Column(db.Boolean, nullable=False, default=False, comment='هل هو اختبار/كويز؟')
     
     # حالة الامتحان
     status = db.Column(db.String(20), nullable=False, default='مجدول', comment='حالة الامتحان')
@@ -149,6 +151,7 @@ class ExamSchedule(db.Model):
             'end_time': self.end_time.strftime('%H:%M'),
             'exam_room': self.exam_room,
             'exam_type': self.exam_type,
+            'is_test': bool(self.is_test),
             'status': dynamic_status,  # استخدام الحالة الديناميكية
             'status_color': self.status_color,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M'),

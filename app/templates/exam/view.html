@@ -231,6 +231,14 @@
             gap: 15px;
         }
 
+        /* Print brand header: hidden on screen, visible in print */
+        .print-brand { display: none; }
+        .print-brand .brand-wrap{ display:flex; align-items:center; gap:12px; padding: 8px 0 14px; border-bottom: 2px solid #e5e7eb; margin-bottom: 10px; }
+        .print-brand img { width: 46px; height: 46px; object-fit: contain; border-radius: 8px; border:1px solid #e5e7eb; background:#fff; }
+        .print-brand .meta { display:flex; flex-direction:column; }
+        .print-brand .meta .name { font-weight:800; font-size: 18px; color:#111827; }
+        .print-brand .meta .slogan { font-weight:600; font-size: 13px; color:#374151; }
+
         @media (max-width: 768px) {
             .container {
                 padding: 10px;
@@ -258,9 +266,12 @@
         }
 
         @media print {
+            @page { size: A4 portrait; margin: 8mm; }
             body {
                 background: white;
                 color: black;
+                font-size: 11px;
+                line-height: 1.25;
             }
             
             .header-actions,
@@ -271,32 +282,83 @@
             
             .container {
                 max-width: none;
-                padding: 0;
+                padding: 0 4mm;
             }
+            .print-brand { display:block; }
+            .no-print { display: none !important; visibility: hidden !important; }
+
+            /* مضغطة العناوين والبطاقات */
+            .header { padding: 10px 12px; margin-bottom: 8px; }
+            .exam-title { font-size: 18px; }
+            .status-badge { font-size: 11px; padding: 4px 8px; border-radius: 12px; }
+            .exam-details { padding: 10px 12px; margin-bottom: 8px; }
+            .status-header { margin-bottom: 8px; padding-bottom: 6px; }
+
+            /* شبكة التفاصيل مضغوطة */
+            .details-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; }
+            .detail-item { padding: 6px 8px !important; }
+            .detail-label { font-size: 11px !important; gap: 6px !important; }
+            .detail-value { font-size: 12px !important; }
+
+            /* الأقسام الوصفية بخط أصغر وهوامش أقل */
+            .description-section { margin-top: 8px !important; }
+            .description-title { font-size: 13px !important; margin-bottom: 6px !important; }
+            .description-content { font-size: 11px !important; padding: 8px !important; }
+
+            /* تجنب فواصل الصفحات داخل البطاقات */
+            .exam-details, .detail-item, .description-section, .print-brand { page-break-inside: avoid; break-inside: avoid; }
         }
     </style>
 </head>
-<body>
-    <div class="container max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8">
+<body class="min-h-screen bg-gradient-to-br from-indigo-400 to-fuchsia-600/60">
+    <div class="container max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <span id="examMeta" data-date="{{ exam.exam_date.strftime('%Y-%m-%d') }}" data-start="{{ exam.start_time.strftime('%H:%M') }}" data-end="{{ exam.end_time.strftime('%H:%M') }}" hidden></span>
+        <!-- Print-only school brand header -->
+        <div class="print-brand">
+            <div class="brand-wrap">
+                {% if school_settings and school_settings.logo_path %}
+                    <img src="{{ school_settings.logo_path }}" alt="شعار المدرسة">
+                {% endif %}
+                <div class="meta">
+                    <div class="name">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'مدرستنا') }}</div>
+                    {% if school_settings and school_settings.slogan %}
+                        <div class="slogan">{{ school_settings.slogan }}</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
         <!-- Header -->
-        <div class="header bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow flex flex-col lg:flex-row items-center justify-between gap-4">
-            <h1 class="m-0 text-xl sm:text-2xl font-bold text-indigo-600 flex items-center gap-2"><i class="fas fa-eye"></i> تفاصيل جدول الامتحان</h1>
-            <div class="header-actions flex flex-wrap items-center gap-2">
-                <a href="{{ url_for('exam.edit_exam', exam_id=exam.id) }}" class="btn btn-warning px-4 py-2 text-sm sm:text-base">
-                    <i class="fas fa-edit"></i> تعديل
-                </a>
-                <button onclick="printExam()" class="btn btn-primary px-4 py-2 text-sm sm:text-base">
-                    <i class="fas fa-print"></i> طباعة
-                </button>
-                <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary px-4 py-2 text-sm sm:text-base">
-                    <i class="fas fa-list"></i> قائمة الجداول
-                </a>
-                <button id="correctBtn" class="btn btn-primary px-4 py-2 text-sm sm:text-base">
-                    <i class="fas fa-clipboard-check"></i> تصحيح
-                </button>
+        <div class="header bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow flex flex-col items-start gap-3">
+            <h1 class="m-0 text-xl sm:text-2xl font-bold text-indigo-600 flex items-center gap-2"><i class="fas fa-eye"></i><span class="truncate">تفاصيل جدول الامتحان</span></h1>
+            <div class="header-actions w-full flex flex-row flex-wrap items-center gap-2 justify-start">
+                {% if not public_view %}
+                    <a href="{{ url_for('exam.edit_exam', exam_id=exam.id) }}" class="btn btn-warning px-4 py-2 text-sm sm:text-base no-print">
+                        <i class="fas fa-edit"></i> تعديل
+                    </a>
+                    <button onclick="printExam()" class="btn btn-primary px-4 py-2 text-sm sm:text-base no-print">
+                        <i class="fas fa-print"></i> طباعة
+                    </button>
+                    <a href="{{ url_for('exam.exam_list') }}" class="btn btn-secondary px-4 py-2 text-sm sm:text-base no-print">
+                        <i class="fas fa-list"></i> قائمة الجداول
+                    </a>
+                    {% set has_grades = (grade_summary and grade_summary.count and grade_summary.count|int > 0) %}
+                    {% set show_correction = (exam.status in ['ممتحن','منتهي','تم الامتحان']) %}
+                    {% if show_correction %}
+                    <button id="correctBtn" class="btn btn-primary px-4 py-2 text-sm sm:text-base no-print">
+                        <i class="fas fa-clipboard-check"></i> {{ 'تعديل النتيجة' if has_grades else 'تصحيح' }}
+                    </button>
+                    {% endif %}
+                {% else %}
+                    <button onclick="printExam()" class="btn btn-primary px-4 py-2 text-sm sm:text-base no-print">
+                        <i class="fas fa-print"></i> طباعة
+                    </button>
+                    <a href="{{ url_for('admin.landing_public') }}" class="btn btn-secondary px-4 py-2 text-sm sm:text-base no-print">
+                        ↩️ رجوع
+                    </a>
+                {% endif %}
             </div>
 
+        {% if not public_view %}
         <!-- Grades Summary -->
         <div class="exam-details bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow">
             <h3 class="description-title text-indigo-600 text-lg sm:text-xl font-semibold flex items-center gap-2"><i class="fas fa-chart-bar"></i> ملخص الدرجات</h3>
@@ -334,7 +396,7 @@
             </div>
             {% endif %}
         </div>
-        </div>
+        {% endif %}
 
         <!-- Exam Details -->
         <div class="exam-details bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow">
@@ -345,7 +407,7 @@
                 </span>
             </div>
 
-            <div class="details-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+            <div class="details-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-4">
                 <div class="detail-item bg-slate-50 border border-slate-200 rounded-xl p-4">
                     <div class="detail-label">
                         <i class="fas fa-book"></i> المادة
@@ -446,22 +508,9 @@
             {% endif %}
         </div>
 
-        <!-- Print Section -->
-        <div class="print-section bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow text-center">
-            <h3 class="print-title text-indigo-600 text-lg sm:text-xl font-semibold mb-3">طباعة وتصدير</h3>
-            <div class="print-actions flex flex-col sm:flex-row items-center justify-center gap-3">
-                <button onclick="printExam()" class="btn btn-primary px-4 py-2">
-                    <i class="fas fa-print"></i> طباعة الجدول
-                </button>
-                <button onclick="exportToPDF()" class="btn btn-success px-4 py-2">
-                    <i class="fas fa-file-pdf"></i> تصدير PDF
-                </button>
-                <button onclick="shareExam()" class="btn btn-secondary px-4 py-2">
-                    <i class="fas fa-share"></i> مشاركة
-                </button>
-            </div>
-        </div>
+        <!-- Print Section removed per request: top header holds actions; export hidden entirely. -->
 
+        {% if not public_view %}
         <!-- History Section -->
         <div class="history-section bg-white/95 backdrop-blur rounded-2xl p-5 mb-5 shadow">
             <h3 class="history-title text-indigo-600 text-lg sm:text-xl font-semibold flex items-center gap-2 mb-4">
@@ -487,6 +536,7 @@
                 </div>
             {% endif %}
         </div>
+        {% endif %}
     </div>
 
     <script>
@@ -514,14 +564,20 @@
             }
         }
 
-        // إظهار زر التصحيح دائمًا وفتح النافذة المنبثقة عند النقر
+        // إظهار زر التصحيح وفتح النافذة (وضع الإدارة فقط)
+        {% if not public_view %}
         document.addEventListener('DOMContentLoaded', function() {
             const correctBtn = document.getElementById('correctBtn');
-            correctBtn.addEventListener('click', function() {
-                openCorrectionModal();
-            });
+            if (correctBtn) {
+                correctBtn.addEventListener('click', function() {
+                    openCorrectionModal();
+                });
+            }
+        });
+        {% endif %}
 
-            // حساب الحالة الديناميكية وعرض اللون المطلوب
+        // حساب الحالة الديناميكية وعرض اللون المطلوب
+        document.addEventListener('DOMContentLoaded', function() {
             try {
                 const badge = document.getElementById('statusBadge');
                 const meta = document.getElementById('examMeta');
@@ -545,6 +601,7 @@
             } catch(_) {}
         });
 
+        {% if not public_view %}
         function openCorrectionModal() {
             // إنشاء طبقة تغطية ومربع حوار بسيط وتحميل المحتوى عبر AJAX
             const overlay = document.createElement('div');
@@ -572,7 +629,7 @@
 
             overlay.addEventListener('click', () => { modal.remove(); overlay.remove(); });
 
-            const correctionUrl = {{ url_for('exam.correction_modal', exam_id=exam.id) | tojson }};
+            const correctionUrl = {{ url_for('exam.admin_correction_modal', exam_id=exam.id) | tojson }};
             fetch(correctionUrl)
               .then(r => r.text())
               .then(html => {
@@ -581,7 +638,10 @@
                   const saveBtn = modal.querySelector('#saveResultsBtn');
                   const closeBtn = modal.querySelector('#closeModalBtn');
                   const tableRows = modal.querySelectorAll('tbody tr');
-                  const saveUrl = {{ url_for('exam.save_results', exam_id=exam.id) | tojson }};
+                  {% set _etype = (exam.exam_type or '') %}
+                  {% set _ename = (exam.name or '') %}
+                  {% set is_test_like = ('اختبار' in _etype) or ('Test' in _etype) or ('test' in _etype) or ('quiz' in _etype|lower) or ('اختبار' in _ename) or ('Test' in _ename) or ('test' in _ename) or ('quiz' in _ename|lower) %}
+                  const saveUrl = {{ (url_for('exam.admin_save_test_results', exam_id=exam.id) if is_test_like else url_for('exam.admin_save_results', exam_id=exam.id)) | tojson }};
 
                   if (closeBtn) {
                       closeBtn.addEventListener('click', function() {
@@ -632,6 +692,7 @@
               })
               .catch(() => { modal.innerHTML = '<div style="padding:20px;color:#dc3545">تعذر تحميل نافذة التصحيح</div>'; });
         }
+        {% endif %}
 
         // تأثير النبض للحالة الجارية
         const style = document.createElement('style');

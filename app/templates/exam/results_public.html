@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الاستعلام عن النتائج | {{ (settings.school_name if settings else 'مدرستنا') }}</title>
+  <link rel="icon" href="/static/school-icon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Cairo', Arial, sans-serif; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 9999px;
+      padding: 2px 8px;
+      font-size: 0.75rem; /* text-xs */
+      font-weight: 800; /* font-bold */
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50 to-sky-50">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Header / Hero -->
+    <div class="relative overflow-hidden rounded-3xl shadow ring-1 ring-indigo-200/60 mb-6">
+      <div class="absolute inset-0 bg-gradient-to-l from-indigo-700 via-violet-600 to-sky-600 opacity-90"></div>
+      <div class="relative z-10 p-6 md:p-8 text-white">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+          <div class="flex items-center gap-4">
+            {% if settings and (settings.logo_path or (settings.school_logo_path if settings else None)) %}
+              <img class="h-14 w-14 rounded-xl bg-white p-1 shadow" src="{{ settings.logo_path or settings.school_logo_path }}" alt="logo" />
+            {% else %}
+              <div class="h-14 w-14 rounded-xl bg-white/15 flex items-center justify-center text-2xl">🏫</div>
+            {% endif %}
+            <div>
+              <h1 class="m-0 text-2xl font-extrabold tracking-tight">الاستعلام عن النتائج</h1>
+              <div class="opacity-90">{{ (settings.school_name if settings and settings.school_name else 'مدرستنا') }}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <a href="{{ url_for('admin.landing_public') if request else '/' }}" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25">
+              <i class="fas fa-house"></i>
+              <span>العودة للصفحة الرئيسية</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <button id="cardTest" class="group text-right rounded-2xl p-5 ring-1 ring-indigo-200/60 bg-white hover:bg-indigo-50/60 hover:shadow transition flex items-start gap-4" onclick="var p=document.getElementById('panelTest'); if(p){ p.classList.remove('hidden'); p.scrollIntoView({behavior:'smooth',block:'start'});} return false;">
+        <div class="shrink-0 w-12 h-12 rounded-xl bg-indigo-600 text-white inline-flex items-center justify-center text-xl"><i class="fas fa-clipboard-check"></i></div>
+        <div class="flex-1">
+          <div class="font-extrabold text-lg mb-1">استعلام عن نتيجة اختبار</div>
+          <div class="text-slate-600 text-sm">اختر المستوى والفصل ثم حدد الاختبار المصحح لعرض نتيجة الطالب عبر ماسح الكيو آر.</div>
+        </div>
+        <i class="fas fa-chevron-left text-slate-400 group-hover:text-indigo-700"></i>
+      </button>
+      <button id="cardExam" class="group text-right rounded-2xl p-5 ring-1 ring-emerald-200/60 bg-white hover:bg-emerald-50/60 hover:shadow transition flex items-start gap-4">
+        <div class="shrink-0 w-12 h-12 rounded-xl bg-emerald-600 text-white inline-flex items-center justify-center text-xl"><i class="fas fa-poll"></i></div>
+        <div class="flex-1">
+          <div class="font-extrabold text-lg mb-1">استعلام عن نتيجة امتحان</div>
+          <div class="text-slate-600 text-sm">قريباً: استعلام شامل لنتائج الامتحانات النهائية/الفصلية.</div>
+        </div>
+        <span class="text-emerald-700 font-bold text-xs bg-emerald-100 rounded-full px-2 py-0.5">قريباً</span>
+      </button>
+    </div>
+
+    <!-- Panel: Test Results -->
+    <div id="panelTest" class="hidden">
+      <div class="bg-white rounded-2xl shadow ring-1 ring-slate-200 overflow-hidden">
+        <div class="h-1.5 bg-gradient-to-l from-indigo-500 via-violet-500 to-sky-500"></div>
+        <div class="p-4 sm:p-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-sm text-slate-600 mb-1">المستوى الدراسي</label>
+              <div class="relative">
+                <i class="fas fa-sitemap absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <select id="levelSelect" class="w-full rounded-lg border-slate-200 pr-10 appearance-none focus:border-indigo-400 focus:ring-indigo-200 text-sm py-1.5">
+                  <option value="">اختر المستوى</option>
+                  {% if levels_list %}
+                    {% for l in levels_list %}
+                      <option value="{{ l }}">{{ l }}</option>
+                    {% endfor %}
+                  {% endif %}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm text-slate-600 mb-1">الفصل</label>
+              <div class="relative">
+                <i class="fas fa-door-open absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <select id="classroomSelect" class="w-full rounded-lg border-slate-200 pr-10 appearance-none focus:border-indigo-400 focus:ring-indigo-200 text-sm py-1.5" disabled>
+                  <option value="">اختر الفصل</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex items-end">
+              <button id="reloadTestsBtn" class="w-full inline-flex items-center gap-2 justify-center px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" disabled>
+                <i class="fas fa-rotate"></i>
+                تحديث الاختبارات
+              </button>
+            </div>
+          </div>
+
+          <div id="testsWrap" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            <!-- Cards will be injected here -->
+          </div>
+
+          <div class="mt-4 flex items-center justify-between">
+            <div id="selectedInfo" class="text-sm text-slate-600">لم يتم اختيار اختبار بعد.</div>
+            <button id="goScanBtn" class="inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 disabled:opacity-50" disabled>
+              <i class="fas fa-qrcode text-sm sm:text-base"></i>
+              الاستعلام عبر QR
+            </button>
+            <button id="openByIdBtn" class="inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" disabled>
+              <i class="fas fa-id-card text-sm sm:text-base"></i>
+              استعلام برقم الطالب
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="text-slate-500 text-sm mt-3">ملاحظة: لا يمكن اختيار إلا الاختبارات التي حالتها <span class="font-bold text-fuchsia-700">مصحح</span>.</div>
+    </div>
+  </div>
+
+  <!-- Modal: Enter Student ID -->
+  <div id="byIdModal" class="fixed inset-0 z-40 hidden">
+    <div class="absolute inset-0 bg-black/50" data-close="byId"></div>
+    <div class="relative z-10 mx-4 sm:mx-auto mt-24 max-w-md w-full bg-white rounded-2xl shadow-xl ring-1 ring-slate-200 overflow-hidden">
+      <div class="h-1.5 bg-gradient-to-l from-indigo-500 via-violet-500 to-sky-500"></div>
+      <div class="p-5 max-h-[90vh] overflow-auto">
+        <div class="flex items-center justify-between mb-2">
+          <div class="font-extrabold text-lg">الاستعلام برقم الطالب</div>
+          <button class="text-slate-500 hover:text-slate-700" data-close="byId"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="text-sm text-slate-600 mb-3">أدخل رقم الطالب ثم اضغط استعلام لعرض نتيجته في الاختبار المحدد.</div>
+        <label class="block text-sm text-slate-600 mb-1">رقم الطالب</label>
+        <input id="studentIdInput" type="number" class="w-full rounded-lg border-slate-200 focus:border-indigo-400 focus:ring-indigo-200 text-sm py-2 px-3" placeholder="مثال: 12345" />
+        <div id="byIdError" class="hidden mt-2 text-sm text-rose-600"></div>
+        <div class="mt-4 flex items-center justify-end gap-2">
+          <button class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200" data-close="byId">إلغاء</button>
+          <button id="submitByIdBtn" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">استعلام</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Result Preview -->
+  <div id="resultModal" class="fixed inset-0 z-40 hidden">
+    <div class="absolute inset-0 bg-black/50" data-close="result"></div>
+    <div class="relative z-10 mx-4 sm:mx-auto mt-16 max-w-md sm:max-w-xl w-full bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 overflow-hidden">
+      <div class="h-1.5 bg-gradient-to-l from-emerald-500 via-sky-500 to-indigo-500"></div>
+      <div class="p-4 sm:p-5 max-h-[90vh] overflow-auto">
+        <div class="flex items-center justify-between mb-3 sticky top-0 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80 border-b border-slate-100 pb-2 z-10">
+          <div class="font-extrabold text-lg">نتيجة الطالب</div>
+          <div class="flex items-center gap-2">
+            <button id="printResultBtn" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"><i class="fas fa-print"></i> طباعة</button>
+            <button id="closeResultBtn" class="text-slate-500 hover:text-slate-700" data-close="result"><i class="fas fa-times"></i></button>
+          </div>
+        </div>
+
+        <div id="resultCard" class="print-area">
+          <div class="flex items-center gap-3 mb-4">
+            <div id="schoolLogoWrap" class="h-12 w-12 rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden">
+              <i class="fas fa-school text-slate-500"></i>
+            </div>
+            <div>
+              <div id="schoolNameTxt" class="font-bold text-slate-800">مدرستنا</div>
+              <div class="text-slate-500 text-xs">استعلام نتيجة اختبار</div>
+              <div class="text-slate-600 text-xs mt-0.5">اسم الطالب: <span id="studentNameTxt">—</span></div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 p-3 bg-slate-50 mb-3">
+            <div class="font-bold text-slate-800 text-base sm:text-lg" id="examNameTxt">اسم الاختبار</div>
+            <div class="text-slate-600 text-[13px] sm:text-sm mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              <div><i class="fas fa-user-tie text-slate-400"></i> <span id="teacherTxt">—</span></div>
+              <div><i class="fas fa-book text-slate-400"></i> <span id="subjectTxt">—</span></div>
+              <div><i class="fas fa-calendar-day text-slate-400"></i> <span id="dateTxt">—</span></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-xl p-4 text-center bg-white ring-1 ring-emerald-200">
+              <div class="text-xs text-slate-500">درجة الطالب</div>
+              <div id="scoreTxt" class="mt-1 text-2xl font-extrabold text-emerald-700">—</div>
+            </div>
+            <div class="rounded-xl p-4 text-center bg-white ring-1 ring-indigo-200">
+              <div class="text-xs text-slate-500">الدرجة الصغرى</div>
+              <div id="minTxt" class="mt-1 text-2xl font-extrabold text-indigo-700">—</div>
+            </div>
+            <div class="rounded-xl p-4 text-center bg-white ring-1 ring-fuchsia-200">
+              <div class="text-xs text-slate-500">الدرجة الكبرى</div>
+              <div id="maxTxt" class="mt-1 text-2xl font-extrabold text-fuchsia-700">—</div>
+            </div>
+          </div>
+          <div class="mt-3 rounded-xl p-3 bg-white ring-1 ring-slate-200 flex items-center justify-between">
+            <div class="text-slate-600"><span class="font-bold">التقدير:</span> <span id="evalTxt" class="font-extrabold">—</span></div>
+            <div class="text-slate-400 text-xs">ID الطالب: <span id="studentIdTxt">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/all.min.js"></script>
+  <script>
+    (function(){
+      const CLASSROOMS_BY_LEVEL = {{ (classrooms_by_level or {})|tojson|safe }};
+      const cardTest = document.getElementById('cardTest');
+      const panelTest = document.getElementById('panelTest');
+      const cardExam = document.getElementById('cardExam');
+
+      const levelSelect = document.getElementById('levelSelect');
+      const classroomSelect = document.getElementById('classroomSelect');
+      const reloadBtn = document.getElementById('reloadTestsBtn');
+      const testsWrap = document.getElementById('testsWrap');
+      const goScanBtn = document.getElementById('goScanBtn');
+      const openByIdBtn = document.getElementById('openByIdBtn');
+      const selectedInfo = document.getElementById('selectedInfo');
+
+      let selectedTestId = null;
+
+      function openPanelTest(){ panelTest.classList.remove('hidden'); panelTest.scrollIntoView({behavior:'smooth', block:'start'}); }
+
+      if(cardTest){ cardTest.addEventListener('click', openPanelTest); }
+      if(cardExam){ cardExam.addEventListener('click', function(){ alert('قريباً سيتم دعم الاستعلام عن نتائج الامتحانات النهائية.'); }); }
+
+      async function fetchLevels(){
+        try{
+          const res = await fetch('{{ url_for('exam.public_levels') }}');
+          const data = await res.json();
+          if(!data.success) return;
+          levelSelect.innerHTML = '<option value="">اختر المستوى</option>' + (data.levels||[]).map(l=>`<option value="${l}">${l}</option>`).join('');
+        }catch(e){ console.error(e); }
+      }
+
+      async function fetchClassrooms(level){
+        try{
+          classroomSelect.disabled = true;
+          classroomSelect.innerHTML = '<option value="">جارِ التحميل...</option>';
+          const params = new URLSearchParams({ level });
+          const res = await fetch('{{ url_for('exam.public_classrooms_by_level') }}' + '?' + params.toString());
+          const data = await res.json();
+          if(!data.success) throw new Error('api');
+          classroomSelect.innerHTML = '<option value="">اختر الفصل</option>' + (data.classrooms||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+          classroomSelect.disabled = false;
+        }catch(e){
+          classroomSelect.innerHTML = '<option value="">تعذر التحميل</option>';
+        }
+      }
+
+      async function fetchTests(classroomId){
+        try{
+          testsWrap.innerHTML = '<div class="col-span-full text-center text-slate-500">جارِ تحميل الاختبارات...</div>';
+          const params = new URLSearchParams({ classroom_id: classroomId });
+          const res = await fetch('{{ url_for('exam.public_tests_by_classroom') }}' + '?' + params.toString());
+          const data = await res.json();
+          if(!data.success){ throw new Error('api'); }
+          const tests = (data.tests||[]).filter(t => t.is_test && t.selectable);
+          if(!tests.length){ testsWrap.innerHTML = '<div class="col-span-full text-center text-slate-500">لا توجد اختبارات مصححة لعرض النتائج حالياً</div>'; return; }
+
+          const colors = { 'مجدول':'bg-indigo-100 text-indigo-700', 'جاري':'bg-amber-100 text-amber-700', 'ممتحن':'bg-emerald-100 text-emerald-700', 'مصحح':'bg-fuchsia-100 text-fuchsia-700' };
+          testsWrap.innerHTML = tests.map(t => {
+            const selectable = !!t.selectable;
+            const selCls = selectable ? 'hover:ring-indigo-300 hover:shadow cursor-pointer' : 'opacity-60 cursor-not-allowed';
+            return `
+              <div class="test-card rounded-xl border border-slate-200 bg-white p-3 ring-1 ring-slate-100 ${selCls}" data-id="${t.id}" data-name="${t.name}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-slate-800">${t.name||''}</div>
+                    <div class="text-slate-500 text-xs mt-0.5">${t.subject||''} • ${t.date||''}</div>
+                  </div>
+                  <span class="pill ${colors[t.status]||'bg-slate-100 text-slate-700'}">${t.status}</span>
+                </div>
+              </div>`;
+          }).join('');
+
+          // bind click
+          testsWrap.querySelectorAll('.test-card').forEach(card => {
+            card.addEventListener('click', function(){
+              const id = this.getAttribute('data-id');
+              const name = this.getAttribute('data-name');
+              const isDisabled = this.classList.contains('cursor-not-allowed');
+              if(isDisabled) return;
+              testsWrap.querySelectorAll('.test-card').forEach(c=> c.classList.remove('ring-2','ring-indigo-500'));
+              this.classList.add('ring-2','ring-indigo-500');
+              selectedTestId = id;
+              selectedInfo.textContent = `تم اختيار الاختبار: ${name}`;
+              goScanBtn.disabled = false;
+              openByIdBtn.disabled = false;
+            });
+          });
+        }catch(e){
+          console.error(e);
+          testsWrap.innerHTML = '<div class="col-span-full text-center text-rose-600">تعذر تحميل بيانات الاختبارات، يرجى المحاولة لاحقاً</div>';
+        }
+      }
+
+      // Events
+      levelSelect.addEventListener('change', function(){
+        selectedTestId = null; goScanBtn.disabled = true; openByIdBtn.disabled = true; selectedInfo.textContent = 'لم يتم اختيار اختبار بعد.'; testsWrap.innerHTML = '';
+        const level = this.value;
+        if(!level){
+          classroomSelect.innerHTML = '<option value="">اختر الفصل</option>';
+          classroomSelect.disabled = true; reloadBtn.disabled = true; return;
+        }
+        // Populate classrooms from server-provided map if available
+        const list = (CLASSROOMS_BY_LEVEL && CLASSROOMS_BY_LEVEL[level]) ? CLASSROOMS_BY_LEVEL[level] : null;
+        if(list && list.length){
+          classroomSelect.innerHTML = '<option value="">اختر الفصل</option>' + list.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+          classroomSelect.disabled = false;
+          reloadBtn.disabled = true;
+        } else {
+          // fallback to AJAX
+          fetchClassrooms(level); reloadBtn.disabled = true;
+        }
+      });
+      classroomSelect.addEventListener('change', function(){ selectedTestId = null; goScanBtn.disabled = true; openByIdBtn.disabled = true; selectedInfo.textContent = 'لم يتم اختيار اختبار بعد.'; testsWrap.innerHTML=''; reloadBtn.disabled = !this.value; });
+      reloadBtn.addEventListener('click', function(){ const cid = classroomSelect.value; if(cid){ fetchTests(cid); } });
+      goScanBtn.addEventListener('click', function(){ if(!selectedTestId) return; window.location.href = `/exam/tests_results/${encodeURIComponent(selectedTestId)}/scan`; });
+
+      // --- Query by Student ID flow ---
+      const byIdModal = document.getElementById('byIdModal');
+      const resultModal = document.getElementById('resultModal');
+      const studentIdInput = document.getElementById('studentIdInput');
+      const submitByIdBtn = document.getElementById('submitByIdBtn');
+      const byIdError = document.getElementById('byIdError');
+      const printResultBtn = document.getElementById('printResultBtn');
+      const closeResultBtn = document.getElementById('closeResultBtn');
+      let lastResultData = null;
+
+      function openModal(m){ m.classList.remove('hidden'); document.body.classList.add('overflow-hidden'); }
+      function closeModal(m){ m.classList.add('hidden'); document.body.classList.remove('overflow-hidden'); }
+      function openById(){ if(!selectedTestId){ alert('يرجى اختيار اختبار مصحح أولاً.'); return; } byIdError.classList.add('hidden'); studentIdInput.value=''; openModal(byIdModal); studentIdInput.focus(); }
+      function closeById(){ closeModal(byIdModal); }
+      function openResult(){ openModal(resultModal); }
+      function closeResult(){ closeModal(resultModal); }
+
+      // close on backdrop or [x]
+      document.addEventListener('click', function(e){
+        const t = e.target;
+        if(t && t.dataset && t.dataset.close === 'byId'){ closeById(); }
+        if(t && t.dataset && t.dataset.close === 'result'){ closeResult(); }
+      });
+
+      // explicit close button safety net
+      if(closeResultBtn){ closeResultBtn.addEventListener('click', function(){ closeResult(); }); }
+
+      // close on Escape key
+      document.addEventListener('keydown', function(e){
+        if(e.key === 'Escape'){
+          if(!byIdModal.classList.contains('hidden')) closeById();
+          if(!resultModal.classList.contains('hidden')) closeResult();
+        }
+      });
+
+      if(openByIdBtn){ openByIdBtn.addEventListener('click', openById); }
+      if(submitByIdBtn){
+        submitByIdBtn.addEventListener('click', async function(){
+          const sid = (studentIdInput.value||'').trim();
+          if(!sid){ byIdError.textContent = 'يرجى إدخال رقم الطالب أولاً.'; byIdError.classList.remove('hidden'); return; }
+          byIdError.classList.add('hidden');
+          try{
+            const params = new URLSearchParams({ exam_id: selectedTestId, student_id: sid });
+            const res = await fetch('{{ url_for('exam.public_test_result_by_student') }}' + '?' + params.toString());
+            const data = await res.json();
+            if(!data.success){ throw new Error(data.message||'تعذر جلب النتيجة'); }
+            // fill modal
+            const d = data.data||{};
+            // branding
+            const logoWrap = document.getElementById('schoolLogoWrap');
+            if(d.school_logo){ logoWrap.innerHTML = `<img src="${d.school_logo}" class="h-12 w-12 object-contain"/>`; }
+            document.getElementById('schoolNameTxt').textContent = d.school_name || 'مدرستنا';
+            // exam info
+            document.getElementById('examNameTxt').textContent = (d.exam&&d.exam.name)||'';
+            document.getElementById('teacherTxt').textContent = (d.exam&&d.exam.teacher)||'';
+            document.getElementById('subjectTxt').textContent = (d.exam&&d.exam.subject)||'';
+            document.getElementById('dateTxt').textContent = (d.exam&&d.exam.date)||'';
+            // result
+            document.getElementById('scoreTxt').textContent = (d.result&&d.result.score)!=null ? d.result.score : '—';
+            document.getElementById('minTxt').textContent = (d.result&&d.result.min)!=null ? d.result.min : '—';
+            document.getElementById('maxTxt').textContent = (d.result&&d.result.max)!=null ? d.result.max : '—';
+            const evalTxtEl = document.getElementById('evalTxt');
+            const evalVal = (d.result&&d.result.evaluation)||'—';
+            evalTxtEl.textContent = evalVal;
+            // colorize evaluation
+            const evalLower = (evalVal||'').toString().trim();
+            const colorClasses = [
+              'text-emerald-700','text-sky-700','text-indigo-700','text-amber-700','text-rose-700'
+            ];
+            evalTxtEl.classList.remove(...colorClasses);
+            if(/ممتاز/.test(evalLower)) evalTxtEl.classList.add('text-emerald-700');
+            else if(/جيد\s*جداً|جيد جدا/.test(evalLower)) evalTxtEl.classList.add('text-sky-700');
+            else if(/جيد/.test(evalLower)) evalTxtEl.classList.add('text-indigo-700');
+            else if(/مقبول|متوسط/.test(evalLower)) evalTxtEl.classList.add('text-amber-700');
+            else if(/راسب|ضعيف/.test(evalLower)) evalTxtEl.classList.add('text-rose-700');
+
+            document.getElementById('studentIdTxt').textContent = (d.student&&d.student.id)||sid;
+            document.getElementById('studentNameTxt').textContent = (d.student&&d.student.name)||'—';
+
+            lastResultData = d; // save for printing
+            closeById();
+            openResult();
+          }catch(err){
+            byIdError.textContent = err.message || 'تعذر الاستعلام، يرجى المحاولة لاحقاً';
+            byIdError.classList.remove('hidden');
+          }
+        });
+      }
+
+      if(printResultBtn){
+        printResultBtn.addEventListener('click', function(){
+          if(!lastResultData){ alert('لا توجد بيانات جاهزة للطباعة. يرجى الاستعلام أولاً.'); return; }
+          var d = lastResultData;
+          var schoolLogo = d.school_logo ? '<img src="'+d.school_logo+'" style="height:48px;width:48px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid #e5e7eb;padding:2px;"/>' : '🏫';
+          var signature = d.signature ? ('<div style="margin-top:10px;text-align:left"><div style="font-size:10px;color:#64748b;margin-bottom:4px">توقيع الإدارة</div><img src="'+d.signature+'" style="height:40px;object-fit:contain"/></div>') : '';
+          // compute color for evaluation for print
+          var evalVal = (d.result && d.result.evaluation) ? (''+d.result.evaluation) : '—';
+          var evalColor = '#334155';
+          if(/ممتاز/.test(evalVal)) evalColor = '#047857';
+          else if(/جيد\s*جداً|جيد جدا/.test(evalVal)) evalColor = '#0369a1';
+          else if(/جيد/.test(evalVal)) evalColor = '#3730a3';
+          else if(/مقبول|متوسط/.test(evalVal)) evalColor = '#92400e';
+          else if(/راسب|ضعيف/.test(evalVal)) evalColor = '#b91c1c';
+
+          var htmlCard = ''
+            + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">'
+            + '  <div>'+schoolLogo+'</div>'
+            + '  <div>'
+            + '    <div style="font-weight:800;color:#0f172a">'+(d.school_name||'مدرستنا')+'</div>'
+            + '    <div style="font-size:12px;color:#64748b">استعلام نتيجة اختبار</div>'
+            + '    <div style="font-size:11px;color:#334155;margin-top:2px">اسم الطالب: '+((d.student&&d.student.name)||'—')+'</div>'
+            + '  </div>'
+            + '</div>'
+            + '<div style="border:1px solid #e5e7eb;border-radius:12px;background:#f8fafc;padding:10px;margin-bottom:8px">'
+            + '  <div style="font-weight:800;color:#0f172a;margin-bottom:4px">'+(d.exam&&d.exam.name?d.exam.name:'')+'</div>'
+            + '  <div style="display:flex;flex-wrap:wrap;gap:12px;color:#334155;font-size:12px">'
+            + '    <div>👤 '+((d.exam&&d.exam.teacher)||'')+'</div>'
+            + '    <div>📘 '+((d.exam&&d.exam.subject)||'')+'</div>'
+            + '    <div>📅 '+((d.exam&&d.exam.date)||'')+'</div>'
+            + '  </div>'
+            + '</div>'
+            + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'
+            + '  <div style="text-align:center;border:1px solid #d1fae5;border-radius:12px;background:#fff;padding:10px">'
+            + '    <div style="font-size:11px;color:#64748b">درجة الطالب</div>'
+            + '    <div style="margin-top:4px;font-size:22px;font-weight:800;color:#047857">'+(d.result&&d.result.score!=null?d.result.score:'—')+'</div>'
+            + '  </div>'
+            + '  <div style="text-align:center;border:1px solid #c7d2fe;border-radius:12px;background:#fff;padding:10px">'
+            + '    <div style="font-size:11px;color:#64748b">الدرجة الصغرى</div>'
+            + '    <div style="margin-top:4px;font-size:22px;font-weight:800;color:#3730a3">'+(d.result&&d.result.min!=null?d.result.min:'—')+'</div>'
+            + '  </div>'
+            + '  <div style="text-align:center;border:1px solid #f5d0fe;border-radius:12px;background:#fff;padding:10px">'
+            + '    <div style="font-size:11px;color:#64748b">الدرجة الكبرى</div>'
+            + '    <div style="margin-top:4px;font-size:22px;font-weight:800;color:#86198f">'+(d.result&&d.result.max!=null?d.result.max:'—')+'</div>'
+            + '  </div>'
+            + '</div>'
+            + '<div style="margin-top:8px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;padding:10px;display:flex;align-items:center;justify-content:space-between">'
+            + '  <div style="color:#334155">'
+            + '    <span style="font-weight:800">التقدير:</span> <span style="font-weight:800;color:'+evalColor+'">'+evalVal+'</span>'
+            + '  </div>'
+            + '  <div style="color:#94a3b8;font-size:11px">ID الطالب: '+((d.student&&d.student.id)||'—')+'</div>'
+            + '</div>'
+            + signature;
+
+          var w = window.open('', '_blank', 'width=800,height=900');
+          if(!w) return;
+          var html = ''
+            + '<!DOCTYPE html>'
+            + '<html lang="ar" dir="rtl">'
+            + '<head>'
+            + '<meta charset="utf-8"/>'
+            + '<title>طباعة النتيجة</title>'
+            + '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet" />'
+            + '<style>'
+            + "@page{size:A5;margin:8mm;}" /* Half A4 */
+            + "html,body{height:auto;}"
+            + "body{font-family:'Cairo',Arial,sans-serif;background:#fff;color:#0f172a;margin:0;padding:0;display:flex;justify-content:center;}"
+            + '.wrap{width:130mm;margin:6mm auto;}'
+            + '*{break-inside:avoid;page-break-inside:avoid;}'
+            + '@media print{ body{zoom:0.95;} }'
+            + '</style>'
+            + '</head>'
+            + '<body><div class="wrap">' + htmlCard + '</div></body>'
+            + '</html>';
+          w.document.open();
+          w.document.write(html);
+          w.document.close();
+          w.focus();
+          setTimeout(function(){ w.print(); w.close(); }, 200);
+        });
+      }
+
+      // init: fetch levels only if not rendered server-side
+      if ((levelSelect && levelSelect.options && levelSelect.options.length <= 1)) {
+        fetchLevels();
+      }
+    })();
+  </script>
+</body>
+</html>

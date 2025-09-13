@@ -219,6 +219,9 @@ def teacher_card(teacher_id):
         flash('المدرّس غير موجود', 'danger')
         return redirect(url_for('teacher.index'))
     settings = SchoolSettings.get_cached()
+    # جلب أحدث الجداول الدراسية لعرضها كبطاقات في صفحة الهبوط
+    from app.models.timetable import Timetable
+    recent_timetables = db.session.query(Timetable).order_by(Timetable.created_at.desc()).limit(12).all()
     import time as _time
     cache_bust = int(_time.time())
     import time as _time
@@ -505,6 +508,7 @@ def timetable_add():
 @admin_required
 def timetable_info(timetable_id):
     from app.models import Timetable, Subject, Classroom
+    from app.models.school_settings import SchoolSettings
     import json
     timetable = Timetable.query.get_or_404(timetable_id)
     schedule = {}
@@ -524,12 +528,43 @@ def timetable_info(timetable_id):
         for cell in day_data.values():
             if isinstance(cell, dict) and 'subject_id' in cell and cell['subject_id']:
                 subject_ids.add(str(cell['subject_id']))
-    subjects = Subject.query.filter(Subject.id.in_(subject_ids)).all() if subject_ids else []
+    # حوِّل المعرّفات إلى أعداد صحيحة لتطابق نوع الحقل في قاعدة البيانات
+    subject_ids_int = []
+    for sid in subject_ids:
+        try:
+            subject_ids_int.append(int(sid))
+        except (TypeError, ValueError):
+            pass
+    subjects = Subject.query.filter(Subject.id.in_(subject_ids_int)).all() if subject_ids_int else []
     subject_map = {str(s.id): s.name for s in subjects}
     # جلب جميع مواد الفصل المرتبط بهذا الجدول
     classroom = Classroom.query.get(timetable.classroom_id)
-    classroom_subjects = classroom.subjects if classroom else []
-    return render_template('admin/timetable_info.html', timetable=timetable, schedule=schedule, period_times=period_times, subject_map=subject_map, classroom_subjects=classroom_subjects)
+    # إذا لم يكن للفصل مواد مرتبطة، اعرض كل المواد كحل بديل حتى لا تكون القائمة فارغة
+    try:
+        from sqlalchemy import asc
+    except Exception:
+        asc = None
+    if classroom:
+        classroom_subjects = list(classroom.subjects) if getattr(classroom, 'subjects', None) else []
+    else:
+        classroom_subjects = []
+    if not classroom_subjects:
+        # بديل: كل المواد مرتبة بالاسم
+        try:
+            classroom_subjects = Subject.query.order_by(Subject.name.asc()).all()
+        except Exception:
+            classroom_subjects = Subject.query.all()
+    settings = SchoolSettings.get_cached()
+    return render_template(
+        'admin/timetable_info.html',
+        timetable=timetable,
+        schedule=schedule,
+        period_times=period_times,
+        subject_map=subject_map,
+        classroom_subjects=classroom_subjects,
+        school_settings=settings,
+        public_view=False
+    )
 
 @admin_bp.route('/admin/timetable/<int:timetable_id>/edit_cell', methods=['POST'])
 @admin_required
@@ -565,7 +600,11 @@ def edit_timetable_cell(timetable_id):
         from app.models import Subject
         subject_name = 'غير مخصص'
         if subject_id:
-            subj = Subject.query.get(subject_id)
+            try:
+                subj_id_int = int(subject_id)
+            except (TypeError, ValueError):
+                subj_id_int = None
+            subj = Subject.query.get(subj_id_int) if subj_id_int is not None else None
             if subj:
                 subject_name = subj.name
         return jsonify({'success': True, 'subject_id': subject_id, 'subject_name': subject_name}), 200
@@ -1036,6 +1075,31 @@ def landing_public():
     # استخدم قيمة زمنية لتحديث الصور فوراً وتجاوز كاش المتصفح
     import time as _time
     cache_bust = int(_time.time())
+    # أحدث الجداول الدراسية لعرضها كبطاقات في صفحة الهبوط
+    from app.models.timetable import Timetable
+    recent_timetables = db.session.query(Timetable).order_by(Timetable.created_at.desc()).limit(12).all()
+    # أحدث جداول الاختبارات/الامتحانات (للقسم العام في الهبوط)
+    from app.models.exam_schedule import ExamSchedule
+    try:
+        # أظهر فقط جداول الاختبارات (أنواع شائعة: اختبار/تجريبي/Quiz/Test)
+        types = ['اختبار', 'تجريبي', 'Quiz', 'Test']
+        public_tests = (
+            db.session.query(ExamSchedule)
+            .filter(ExamSchedule.exam_type.in_(types))
+            .order_by(ExamSchedule.created_at.desc())
+            .limit(12)
+            .all()
+        )
+        if not public_tests:
+            # fallback: آخر الجداول إذا لم توجد أنواع مطابقة
+            public_tests = (
+                db.session.query(ExamSchedule)
+                .order_by(ExamSchedule.created_at.desc())
+                .limit(12)
+                .all()
+            )
+    except Exception:
+        public_tests = []
     return render_template(
         'landing/index.html',
         lp=lp,
@@ -1048,6 +1112,59 @@ def landing_public():
         public_classrooms=public_classrooms,
         settings=settings,
         cache_bust=cache_bust,
+        timetables=recent_timetables,
+        public_tests=public_tests,
+    )
+
+# ===================== عرض عام لصفحة معلومات الجدول =====================
+@admin_bp.route('/timetable/<int:timetable_id>/public')
+def timetable_public_info(timetable_id):
+    """عرض صفحة معلومات الجدول للاطلاع العام (بدون أدوات الإدارة)."""
+    from app.models import Timetable, Subject, Classroom
+    from app.models.school_settings import SchoolSettings
+    import json
+    timetable = Timetable.query.get_or_404(timetable_id)
+    # قراءة JSON
+    try:
+        schedule = json.loads(timetable.schedule) if timetable.schedule else {}
+    except Exception:
+        schedule = {}
+    try:
+        period_times = json.loads(timetable.period_times) if timetable.period_times else {}
+    except Exception:
+        period_times = {}
+    # بناء subject_map كما في مسار الإدارة
+    subject_ids = set()
+    for day_data in schedule.values():
+        for cell in day_data.values():
+            if isinstance(cell, dict) and 'subject_id' in cell and cell['subject_id']:
+                subject_ids.add(str(cell['subject_id']))
+    subject_ids_int = []
+    for sid in subject_ids:
+        try:
+            subject_ids_int.append(int(sid))
+        except (TypeError, ValueError):
+            pass
+    subjects = Subject.query.filter(Subject.id.in_(subject_ids_int)).all() if subject_ids_int else []
+    subject_map = {str(s.id): s.name for s in subjects}
+    # مواد الفصل أو جميع المواد كبديل
+    classroom = Classroom.query.get(timetable.classroom_id)
+    classroom_subjects = list(classroom.subjects) if classroom and getattr(classroom, 'subjects', None) else []
+    if not classroom_subjects:
+        try:
+            classroom_subjects = Subject.query.order_by(Subject.name.asc()).all()
+        except Exception:
+            classroom_subjects = Subject.query.all()
+    settings = SchoolSettings.get_cached()
+    return render_template(
+        'admin/timetable_info.html',
+        timetable=timetable,
+        schedule=schedule,
+        period_times=period_times,
+        subject_map=subject_map,
+        classroom_subjects=classroom_subjects,
+        school_settings=settings,
+        public_view=True
     )
 
 # ===================== إدارة خدمات صفحة الهبوط =====================

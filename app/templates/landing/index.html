@@ -27,8 +27,38 @@
     .exams-dots .dot { width:8px; height:8px; border-radius:999px; background:#cbd5e1; transition: all .2s ease; }
     .exams-dots .dot.active { background: var(--primary); width:20px; }
     @media (min-width: 801px){ .exam-card{ flex: 0 0 40%; max-width: 40%; } }
+
+    /* Tests slider */
+    .tests-slider { position: relative; }
+    .tests-strip { display:flex; gap:14px; overflow-x:auto; padding-bottom: 8px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+    .test-card { position: relative; flex: 0 0 80%; max-width: 80%; scroll-snap-align: start; border-radius: 14px; overflow: hidden; box-shadow:0 10px 22px rgba(0,0,0,.08); background:#fff; }
+    .test-card img { width:100%; height:200px; object-fit:cover; display:block; }
+    .tests-dots { display:flex; gap:6px; justify-content:center; margin-top:8px; }
+    .tests-dots .dot { width:8px; height:8px; border-radius:999px; background:#cbd5e1; transition: all .2s ease; }
+    .tests-dots .dot.active { background: var(--primary); width:20px; }
+    @media (min-width: 801px){ .test-card{ flex: 0 0 40%; max-width: 40%; } }
+
+    /* Levels slider */
+    .levels-slider { position: relative; }
+    .levels-strip { display:flex; gap:14px; overflow-x:auto; padding-bottom: 8px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+    .level-card { background:var(--card); border-radius:14px; box-shadow:0 10px 22px rgba(0,0,0,.08); overflow:hidden; flex: 0 0 80%; max-width: 80%; scroll-snap-align:start; }
+    .level-card .thumb { position:relative; }
+    .level-card .thumb img { width:100%; height:200px; object-fit:cover; display:block; }
+    .level-card .body { padding:12px; }
+    .level-card .title { font-weight:800; font-size:16px; margin: 4px 0 6px; }
+    .level-card .text { color:var(--muted); font-size:14px; position:relative; }
+    .levels-dots { display:flex; gap:6px; justify-content:center; margin-top:8px; }
+    .levels-dots .dot { width:8px; height:8px; border-radius:999px; background:#cbd5e1; transition: all .2s ease; }
+    .levels-dots .dot.active { background: var(--primary); width:20px; }
+    @media (min-width: 801px){ .level-card{ flex: 0 0 40%; max-width: 40%; } }
+
+    /* Clamp text with reveal button */
+    .clamp { max-height: 60px; overflow: hidden; }
+    .clamp.fade:after { content:''; position:absolute; right:0; left:0; bottom:0; height:34px; background:linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,1)); }
+    .more-btn { display:inline-block; margin-top:8px; background: #f1f5f9; color:#0f172a; border:1px solid #e5e7eb; padding:4px 8px; border-radius:8px; font-weight:700; font-size:12px; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:'Cairo', Arial, sans-serif; background:var(--bg); color:var(--text); }
+    body.no-scroll { overflow: hidden; }
     a { color: inherit; text-decoration: none; }
 
     .container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
@@ -151,10 +181,31 @@
     .fab .btn.whatsapp { background: #22c55e; color:#fff; }
     @media (max-width: 480px){ .fab { left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); gap: 10px; } .fab .btn span { display:none; } .fab .btn { padding: 12px !important; border-radius: 50% !important; width: 52px; height: 52px; min-width: 52px; } }
   </style>
+  <script>
+    // Early, safe definitions to guarantee the drawer works even if later scripts fail
+    (function(){
+      function _open(){
+        var s = document.getElementById('sidenav');
+        var ov = document.getElementById('sideOverlay');
+        if (s) s.classList.add('open');
+        if (ov) ov.classList.add('show');
+        try { document.body.classList.add('no-scroll'); } catch(_) {}
+      }
+      function _close(){
+        var s = document.getElementById('sidenav');
+        var ov = document.getElementById('sideOverlay');
+        if (s) s.classList.remove('open');
+        if (ov) ov.classList.remove('show');
+        try { document.body.classList.remove('no-scroll'); } catch(_) {}
+      }
+      window.openSide = window.openSide || _open;
+      window.closeSide = window.closeSide || _close;
+    })();
+  </script>
 </head>
 <body>
   <!-- Mobile drawer toggle -->
-  <div class="side-toggle"><a class="btn" href="#" onclick="openSide(); return false;"><i class="fas fa-bars"></i> القائمة</a></div>
+  <div class="side-toggle"><a class="btn" href="javascript:void(0)" onclick="openSide(); return false;"><i class="fas fa-bars"></i> القائمة</a></div>
 
   <!-- Sidebar / Drawer -->
   <aside class="side-nav" id="sidenav">
@@ -170,7 +221,7 @@
     <div class="nav">
       <a href="#timetables"><i class="fas fa-table"></i> <span>الجداول الدراسية</span></a>
       <a href="#exams"><i class="fas fa-file-circle-check"></i> <span>جداول الامتحانات</span></a>
-      <a href="{{ lp.cta_results_link or '/results' }}"><i class="fas fa-magnifying-glass"></i> <span>الاستعلام عن النتائج</span></a>
+      <a href="{{ url_for('exam.public_results_home') }}"><i class="fas fa-magnifying-glass"></i> <span>الاستعلام عن النتائج</span></a>
       <a href="/online/register"><i class="fas fa-pen-to-square"></i> <span>التسجيل الإلكتروني</span></a>
       {% if settings and settings.admin_whatsapp %}
         <a href="{{ whatsapp_link(settings.admin_whatsapp) }}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> <span>تواصل واتساب</span></a>
@@ -191,7 +242,7 @@
             <div class="subtitle">{{ lp.hero_subtitle or settings.slogan }}</div>
           {% endif %}
           <div class="cta-row">
-            <a class="btn secondary" href="{{ lp.cta_results_link or '/results' }}"><i class="fas fa-magnifying-glass"></i> {{ lp.cta_results_text or 'الاستعلام عن النتائج' }}</a>
+            <a class="btn secondary" href="{{ url_for('exam.public_results_home') }}"><i class="fas fa-magnifying-glass"></i> {{ lp.cta_results_text or 'الاستعلام عن النتائج' }}</a>
             <a class="btn secondary" href="/login"><i class="fas fa-right-to-bracket"></i> دخول</a>
           </div>
           </div>
@@ -230,21 +281,29 @@
       <div class="section-header">
         <div class="section-title"><i class="fas fa-sitemap"></i> المستويات</div>
       </div>
-      <div class="grid">
-        {% for lv in levels or [] %}
-        <div class="card">
-          <div class="thumb">
-            {% if lv.image_path %}
-              <img src="{{ url_for('static', filename=lv.image_path) }}" alt="level" />
-            {% else %}
-              <img src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?q=80&w=1200&auto=format&fit=crop" alt="level" />
-            {% endif %}
+      <div class="levels-slider">
+        <div class="levels-strip" id="levelsStrip">
+          {% for lv in levels or [] %}
+          <div class="level-card">
+            <div class="thumb">
+              {% if lv.image_path %}
+                <img src="{{ url_for('static', filename=lv.image_path) }}" alt="level" />
+              {% else %}
+                <img src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?q=80&w=1200&auto=format&fit=crop" alt="level" />
+              {% endif %}
+            </div>
+            <div class="body">
+              <div class="title">{{ lv.name }}</div>
+              {% if lv.body_text %}
+              <div class="text clamp fade" data-full="{{ lv.body_text|e }}">{{ lv.body_text }}</div>
+              <a href="#" class="more-btn" onclick="return toggleMore(this)">المزيد</a>
+              {% endif %}
+              {% if lv.link_url %}<div class="cta-row" style="margin-top:8px;"><a class="btn secondary" href="{{ lv.link_url }}" target="_blank"><i class="fas fa-link"></i> المزيد</a></div>{% endif %}
+            </div>
           </div>
-          <div class="title">{{ lv.name }}</div>
-          {% if lv.body_text %}<div class="text">{{ lv.body_text }}</div>{% endif %}
-          {% if lv.link_url %}<div style="margin-top:10px"><a class="btn primary" href="{{ lv.link_url }}">المزيد</a></div>{% endif %}
+          {% endfor %}
         </div>
-        {% endfor %}
+        <div class="levels-dots" id="levelsDots"></div>
       </div>
     </section>
     {% endif %}
@@ -343,12 +402,23 @@
     <section class="section" id="timetables">
       <div class="section-header">
         <div class="section-title"><i class="fas fa-table"></i> الجداول الدراسية</div>
-        <a class="btn secondary" href="/timetables"><i class="fas fa-arrow-left"></i> عرض الكل</a>
+        <!-- يمكن لاحقاً إضافة صفحة عرض الكل -->
       </div>
       <div class="grid" id="timetablesStrip">
-        <div class="card"><div class="title">المرحلة الأساسية</div><div class="text">جداول الصفوف الأساسية.</div><div style="margin-top:10px"><a class="btn primary" href="{{ lp.timetable_basic_link or '/timetables/basic' }}">عرض الجدول</a></div></div>
-        <div class="card"><div class="title">المرحلة المتوسطة</div><div class="text">جداول الصفوف المتوسطة.</div><div style="margin-top:10px"><a class="btn primary" href="{{ lp.timetable_middle_link or '/timetables/middle' }}">عرض الجدول</a></div></div>
-        <div class="card"><div class="title">المرحلة الثانوية</div><div class="text">جداول الصفوف الثانوية.</div><div style="margin-top:10px"><a class="btn primary" href="{{ lp.timetable_high_link or '/timetables/high' }}">عرض الجدول</a></div></div>
+        {% if timetables and timetables|length > 0 %}
+          {% for tt in timetables %}
+          <div class="card">
+            <div class="title">{{ tt.name or ('جدول #' ~ tt.id) }}</div>
+            <div class="text">الفصل: {{ tt.classroom.name if tt.classroom else '—' }}</div>
+            <div class="text">تاريخ الإنشاء: {{ tt.created_at.strftime('%Y-%m-%d') }}</div>
+            <div style="margin-top:10px">
+              <a class="btn primary" href="{{ url_for('admin.timetable_public_info', timetable_id=tt.id) }}"><i class="fas fa-eye"></i> عرض</a>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="grid-column:1/-1; text-align:center; color:#64748b;">لا توجد جداول دراسية متاحة حالياً</div>
+        {% endif %}
       </div>
     </section>
     {% endif %}
@@ -382,6 +452,21 @@
       <div class="section-header">
         <div class="section-title"><i class="fas fa-file-lines"></i> الاختبارات</div>
       </div>
+      {% if public_tests and public_tests|length > 0 %}
+      <div class="tests-slider">
+        <div class="tests-strip" id="testsStrip">
+          {% for e in public_tests %}
+          <a class="test-card" href="{{ url_for('exam.view_exam_public', exam_id=e.id) }}" title="{{ e.name }}">
+            <img src="https://images.unsplash.com/photo-1519452575417-564c1401ecc0?q=80&w=1200&auto=format&fit=crop" alt="exams-focus" />
+            <div class="caption" style="position:absolute;right:0;left:0;bottom:0;background:linear-gradient(180deg,rgba(0,0,0,0) 0%, rgba(0,0,0,.55) 85%);color:#fff;padding:8px 10px;font-weight:700;">
+              {{ e.name }} — {{ e.classroom.name if e.classroom else '' }}
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+        <div class="tests-dots" id="testsDots"></div>
+      </div>
+      {% elif exam_cards %}
       <div class="grid">
         {% for c in exam_cards or [] if (c.card_type or 'exam') == 'test' %}
         <div class="card">
@@ -395,6 +480,9 @@
         </div>
         {% endfor %}
       </div>
+      {% else %}
+      <div style="text-align:center; color:#64748b;">لا توجد اختبارات لعرضها حالياً</div>
+      {% endif %}
     </section>
     {% endif %}
 
@@ -488,6 +576,91 @@
     </div>
   </div>
 
+  <script>
+    // ----- Exams slider autoplay and dots (in case not already active) -----
+    (function(){
+      const strip = document.getElementById('examsStrip');
+      const dotsWrap = document.getElementById('examsDots');
+      if(!strip || !dotsWrap) return;
+
+      function getCards(){ return Array.from(strip.querySelectorAll('.exam-card')); }
+      function indexFromScroll(){
+        const cards = getCards();
+        if(!cards.length) return 0;
+        let minDist = Infinity, idx = 0;
+        const baseLeft = strip.getBoundingClientRect().left;
+        cards.forEach((c,i)=>{
+          const dist = Math.abs(c.getBoundingClientRect().left - baseLeft);
+          if(dist < minDist){ minDist = dist; idx = i; }
+        });
+        return idx;
+      }
+      function snapTo(index){
+        const cards = getCards();
+        if(!cards.length) return;
+        const i = Math.max(0, Math.min(index, cards.length-1));
+        const target = cards[i];
+        const left = target.offsetLeft - strip.offsetLeft;
+        strip.scrollTo({ left, behavior: 'smooth' });
+        updateDots(i);
+      }
+      function buildDots(){
+        const cards = getCards();
+        dotsWrap.innerHTML = '';
+        cards.forEach((_, i)=>{
+          const d = document.createElement('span');
+          d.className = 'dot'+(i===0?' active':'');
+          d.dataset.index = i;
+          d.onclick = function(){ snapTo(i); pauseAutoTemp(); };
+          dotsWrap.appendChild(d);
+        });
+      }
+      function updateDots(activeIdx){
+        const dots = Array.from(dotsWrap.querySelectorAll('.dot'));
+        dots.forEach((dot,i)=>{ if(i===activeIdx) dot.classList.add('active'); else dot.classList.remove('active'); });
+      }
+
+      let autoTimer = null, pauseTimer = null;
+      function stop(){ if(autoTimer){ clearInterval(autoTimer); autoTimer = null; } }
+      function start(){
+        stop();
+        autoTimer = setInterval(()=>{
+          const cards = getCards(); if(!cards.length) return;
+          const cur = indexFromScroll();
+          const nxt = (cur + 1) % cards.length;
+          snapTo(nxt);
+        }, 4500);
+      }
+      function pauseAutoTemp(){
+        stop();
+        if(pauseTimer) clearTimeout(pauseTimer);
+        pauseTimer = setTimeout(()=>{ start(); }, 7000);
+      }
+
+      // Build
+      buildDots();
+      updateDots(0);
+      start();
+
+      // Drag/touch/wheel support
+      let isDown = false, startX = 0, scrollLeft = 0;
+      strip.addEventListener('mousedown', (e)=>{ isDown = true; startX = e.pageX - strip.offsetLeft; scrollLeft = strip.scrollLeft; pauseAutoTemp(); });
+      strip.addEventListener('mouseleave', ()=>{ isDown = false; });
+      strip.addEventListener('mouseup', ()=>{ isDown = false; snapTo(indexFromScroll()); });
+      strip.addEventListener('mousemove', (e)=>{ if(!isDown) return; e.preventDefault(); const x = e.pageX - strip.offsetLeft; const walk = (x - startX); strip.scrollLeft = scrollLeft - walk; });
+      strip.addEventListener('touchstart', (e)=>{ const t = e.touches[0]; startX = t.clientX; scrollLeft = strip.scrollLeft; pauseAutoTemp(); }, {passive:true});
+      strip.addEventListener('touchmove', (e)=>{ const t = e.touches[0]; const dx = t.clientX - startX; strip.scrollLeft = scrollLeft - dx; }, {passive:true});
+      strip.addEventListener('touchend', ()=>{ snapTo(indexFromScroll()); });
+      strip.addEventListener('wheel', (e)=>{ if(Math.abs(e.deltaY) > Math.abs(e.deltaX)){ strip.scrollBy({ left: e.deltaY, behavior: 'auto' }); e.preventDefault(); } }, { passive:false });
+
+      // Update dots on scroll (debounced)
+      let scrollDebounce = null;
+      strip.addEventListener('scroll', ()=>{
+        if(scrollDebounce) cancelAnimationFrame(scrollDebounce);
+        scrollDebounce = requestAnimationFrame(()=>{ updateDots(indexFromScroll()); });
+      });
+    })();
+  </script>
   <script>
     // Slider helpers (snap-to-card, dots, autoplay)
     let staffAutoTimer = null;
@@ -600,6 +773,8 @@
         scrollDebounce = requestAnimationFrame(()=>{ staffUpdateDots(staffIndexFromScroll()); });
       });
     })();
+  </script>
+  <script>
     // تشغيل داخل البطاقة: استبدال الصورة بإطار يوتيوب
     function openInlineVideo(el, url){
       try{
@@ -675,12 +850,14 @@
       var ov = document.getElementById('sideOverlay');
       s.classList.add('open');
       if (ov) ov.classList.add('show');
+      try { document.body.classList.add('no-scroll'); } catch(_) {}
     }
     function closeSide(){
       var s = document.getElementById('sidenav');
       var ov = document.getElementById('sideOverlay');
       s.classList.remove('open');
       if (ov) ov.classList.remove('show');
+      try { document.body.classList.remove('no-scroll'); } catch(_) {}
     }
     // Close/collapse when clicking outside
     document.addEventListener('click', function(e){
@@ -787,6 +964,108 @@
 
       loadSnapshots();
     })();
+  <script>
+    // ----- Levels slider autoplay and dots + read more toggle -----
+    (function(){
+      const strip = document.getElementById('levelsStrip');
+      const dotsWrap = document.getElementById('levelsDots');
+      if(!strip || !dotsWrap) return;
+
+      function getCards(){ return Array.from(strip.querySelectorAll('.level-card')); }
+      function indexFromScroll(){
+        const cards = getCards(); if(!cards.length) return 0;
+        let minDist = Infinity, idx = 0; const baseLeft = strip.getBoundingClientRect().left;
+        cards.forEach((c,i)=>{ const dist = Math.abs(c.getBoundingClientRect().left - baseLeft); if(dist < minDist){ minDist = dist; idx = i; } });
+        return idx;
+      }
+      function snapTo(index){
+        const cards = getCards(); if(!cards.length) return;
+        const i = Math.max(0, Math.min(index, cards.length-1));
+        const target = cards[i]; const left = target.offsetLeft - strip.offsetLeft;
+        strip.scrollTo({ left, behavior: 'smooth' }); updateDots(i);
+      }
+      function buildDots(){
+        const cards = getCards(); dotsWrap.innerHTML = '';
+        cards.forEach((_, i)=>{ const d = document.createElement('span'); d.className = 'dot'+(i===0?' active':''); d.onclick = function(){ snapTo(i); pauseAutoTemp(); }; dotsWrap.appendChild(d); });
+      }
+      function updateDots(activeIdx){ const dots = Array.from(dotsWrap.querySelectorAll('.dot')); dots.forEach((dot,i)=>{ if(i===activeIdx) dot.classList.add('active'); else dot.classList.remove('active'); }); }
+
+      let autoTimer = null, pauseTimer = null;
+      function stop(){ if(autoTimer){ clearInterval(autoTimer); autoTimer = null; } }
+      function start(){ stop(); autoTimer = setInterval(()=>{ const cards = getCards(); if(!cards.length) return; const cur = indexFromScroll(); const nxt = (cur+1)%cards.length; snapTo(nxt); }, 4500); }
+      function pauseAutoTemp(){ stop(); if(pauseTimer) clearTimeout(pauseTimer); pauseTimer = setTimeout(()=> start(), 7000); }
+
+      // build & start
+      buildDots(); updateDots(0); start();
+
+      // interactions
+      let isDown=false, startX=0, scrollLeft=0;
+      strip.addEventListener('mousedown', (e)=>{ isDown=true; startX=e.pageX - strip.offsetLeft; scrollLeft = strip.scrollLeft; pauseAutoTemp(); });
+      strip.addEventListener('mouseleave', ()=>{ isDown=false; });
+      strip.addEventListener('mouseup', ()=>{ isDown=false; snapTo(indexFromScroll()); });
+      strip.addEventListener('mousemove', (e)=>{ if(!isDown) return; e.preventDefault(); const x = e.pageX - strip.offsetLeft; const walk = (x - startX); strip.scrollLeft = scrollLeft - walk; });
+      strip.addEventListener('touchstart', (e)=>{ const t=e.touches[0]; startX=t.clientX; scrollLeft=strip.scrollLeft; pauseAutoTemp(); }, {passive:true});
+      strip.addEventListener('touchmove', (e)=>{ const t=e.touches[0]; const dx=t.clientX - startX; strip.scrollLeft = scrollLeft - dx; }, {passive:true});
+      strip.addEventListener('touchend', ()=>{ snapTo(indexFromScroll()); });
+      strip.addEventListener('wheel', (e)=>{ if(Math.abs(e.deltaY) > Math.abs(e.deltaX)){ strip.scrollBy({ left: e.deltaY, behavior:'auto' }); e.preventDefault(); } }, {passive:false});
+
+      // read more / less
+      window.toggleMore = function(el){
+        const cardBody = el.closest('.body'); if(!cardBody) return false;
+        const txt = cardBody.querySelector('.text'); if(!txt) return false;
+        const expanded = el.getAttribute('data-expanded') === '1';
+        if(expanded){
+          txt.classList.add('clamp','fade'); el.textContent = 'المزيد'; el.setAttribute('data-expanded','0');
+        } else {
+          txt.classList.remove('clamp','fade'); el.textContent = 'أقل'; el.setAttribute('data-expanded','1');
+        }
+        return false;
+      };
+    })();
   </script>
-</body>
-</html>
+  <script>
+    // Enhance side-nav on mobile: smooth-scroll and close drawer on link click
+    (function(){
+      function bindSideNavLinks(){
+        const links = document.querySelectorAll('.side-nav .nav a[href^="#"]');
+        links.forEach(a => {
+          a.addEventListener('click', function(e){
+            const hash = this.getAttribute('href');
+            if (!hash || hash === '#') return;
+            const target = document.querySelector(hash);
+            if (target){
+              e.preventDefault();
+              // close drawer on mobile
+              try { closeSide(); } catch(_) {}
+              // smooth scroll to section
+              setTimeout(()=>{ target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+            }
+          });
+        });
+      }
+      function bindToggle(){
+        const toggleBtn = document.querySelector('.side-toggle .btn');
+        const overlay = document.getElementById('sideOverlay');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', function(e){ e.preventDefault(); openSide(); });
+        }
+        if (overlay) {
+          overlay.addEventListener('click', function(){ closeSide(); });
+        }
+        document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeSide(); });
+        // Desktop: clicking inside the sidebar expands it back from collapsed
+        const sidenav = document.getElementById('sidenav');
+        if (sidenav) {
+          sidenav.addEventListener('click', function(){
+            if (window.matchMedia('(min-width: 981px)').matches) {
+              this.classList.remove('collapsed');
+            }
+          });
+        }
+      }
+      document.addEventListener('DOMContentLoaded', function(){ bindSideNavLinks(); bindToggle(); });
+    })();
+  </script>
+  
+  </body>
+  </html>

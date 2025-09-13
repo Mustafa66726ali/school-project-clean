@@ -85,6 +85,12 @@
             gap: 7px;
             min-width: 90px;
         }
+        /* رأس علامة المدرسة */
+        .brand-header { display:flex; align-items:center; gap:14px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 12px 16px; margin: 0 auto 14px auto; max-width: 1200px; }
+        .brand-logo { width: 52px; height: 52px; border-radius: 10px; object-fit: contain; background:#fff; border:1px solid #eef0ff; }
+        .brand-text { display:flex; flex-direction:column; }
+        .brand-text .school-name { font-weight: 800; font-size: 1.3em; color: var(--brand-1); line-height:1.1; }
+        .brand-text .slogan { font-weight: 600; font-size: 0.98em; color: var(--ink-2); }
         .timetable-title {
             color: var(--brand-1);
             font-size: 1.8em;
@@ -237,34 +243,41 @@
         }
         /* تحسينات الطباعة: الإبقاء على الألوان وإظهار الجدول كاملاً */
         @media print {
+            /* إعدادات عامة للطباعة لضمان صفحة واحدة */
+            @page { size: A4 landscape; margin: 6mm; }
             html, body { width: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             body { background: #fff; }
             .print-header { display: block !important; }
             /* إخفاء عناصر التحكم خارج منطقة الطباعة */
-            .topbar, .info-cards, .legend-card, .scroll-hint, .action-bar, #editModal { display: none !important; }
+            .topbar, .info-cards, .legend-card, .scroll-hint, .action-bar, #editModal, .brand-header { display: none !important; }
             .container { box-shadow: none !important; margin: 0 !important; padding: 0 !important; }
             /* إظهار فقط print-area داخل الحاوية */
             .container > :not(.print-area) { display: none !important; }
             /* منع القص داخل عناصر الشبكة */
             .grid-scroll { overflow: visible !important; }
+            /* تقليص المسافات والخطوط لتناسب صفحة واحدة */
             .timetable-grid {
                 min-width: auto !important;
                 width: 100% !important;
                 box-shadow: none !important;
                 border: 1px solid #cfd3ff !important;
-                gap: 6px !important;
-                grid-template-columns: 120px repeat(8, 1fr) !important;
+                gap: 4px !important;
+                grid-template-columns: 95px repeat(8, 1fr) !important;
             }
-            .timetable-header { background: #eef0ff !important; color: #28307a !important; padding: 8px 0 !important; }
-            .day-cell { background: #eef0ff !important; color: #28307a !important; min-width: 90px !important; padding: 8px 0 !important; box-shadow: none !important; }
-            .period-cell, .period-time-cell { min-width: 90px !important; padding: 6px 0 !important; font-size: 0.85em !important; border-width: 1px !important; }
-            /* الحفاظ على الألوان الأصلية للخلايا المعبأة والحالية */
+            .timetable-header { background: #eef0ff !important; color: #28307a !important; padding: 6px 0 !important; font-size: 0.9em !important; }
+            .day-cell { background: #eef0ff !important; color: #28307a !important; min-width: 80px !important; padding: 6px 0 !important; box-shadow: none !important; font-size: 0.9em !important; }
+            .period-cell, .period-time-cell { min-width: auto !important; padding: 5px 0 !important; font-size: 0.82em !important; border-width: 1px !important; }
+            .period-time-cell label { font-size: 0.8em !important; margin: 0 0 1px 0 !important; }
+            .period-time-cell .time-val { font-size: 0.82em !important; padding: 2px 0 !important; }
+            /* الحفاظ على الألوان الأصلية للخلايا */
             .period-cell.filled { background: linear-gradient(180deg, var(--brand-2), var(--brand-1)) !important; color: #fff !important; }
             .period-cell.unassigned { background: #4b5563 !important; color: #ffffff !important; border-color: #c7ccd1 !important; }
             .period-cell.current { background: linear-gradient(180deg, #5be46a, #2ec24a) !important; color: #fff !important; }
             .period-time-cell { background: #f0f2ff !important; color: var(--brand-1) !important; }
             .period-time-cell label { color: var(--brand-2) !important; }
             .period-time-cell .time-val { color: var(--brand-1) !important; }
+            /* تجنب فواصل الصفحات داخل الجدول */
+            .timetable-grid, .timetable-row, .period-cell, .period-time-cell, .day-cell { page-break-inside: avoid !important; break-inside: avoid !important; }
         }
         /* رأس الطباعة (يظهر فقط بالطباعة) */
         .print-header{ display:none; margin: 6px 0 8px; }
@@ -275,6 +288,7 @@
         .print-header .school-name{ font-weight:800; font-size:1.35em; color:var(--brand-1); }
         .print-header .tt-name{ font-weight:700; font-size:1.15em; color:var(--brand-1); }
         .print-header .tt-class{ font-weight:700; font-size:1.05em; color:var(--brand-1); }
+        .print-header img.logo { width: 40px; height: 40px; object-fit: contain; border:1px solid #cfd3ff; border-radius:6px; background:#fff; }
         /* تجاوب */
         @media (max-width: 700px) {
             .info-cards { gap: 12px; }
@@ -300,7 +314,8 @@
         body[data-density="compact"] .timetable-grid{ min-width: 680px; }
     </style>
 </head>
-<body>
+<body data-public="{{ 1 if public_view else 0 }}">
+    {% if not public_view %}
     <div class="topbar">
         <div class="nav">
             <a href="/admin/dashboard" title="رجوع للوحة التحكم">🛡️ لوحة التحكم</a>
@@ -312,12 +327,40 @@
             </div>
         </div>
     </div>
+    {% else %}
+    <div class="topbar" style="justify-content:center;">
+        <div class="timetable-title">معلومات الجدول الدراسي</div>
+        <div class="top-actions">
+            <div class="clock-box">
+                <span>⏰</span> <span id="clock-time"></span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    <!-- شريط تعريف المدرسة -->
+    <div class="brand-header">
+        {% if school_settings and school_settings.logo_path %}
+            <img class="brand-logo" src="{{ school_settings.logo_path }}" alt="شعار المدرسة">
+        {% else %}
+            <div class="brand-logo" style="display:flex;align-items:center;justify-content:center;color:#9aa0ff;">🏫</div>
+        {% endif %}
+        <div class="brand-text">
+            <div class="school-name">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'اسم المدرسة') }}</div>
+            {% if school_settings and school_settings.slogan %}
+                <div class="slogan">{{ school_settings.slogan }}</div>
+            {% endif %}
+        </div>
+    </div>
     <div class="action-bar">
         <div style="display:flex; gap:10px;">
             <button onclick="window.print()" style="padding:10px 18px;background:#4e54c8;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">🖨️ طباعة</button>
-            <form method="POST" action="{{ url_for('admin.timetable_delete', timetable_id=timetable.id) }}" onsubmit="return confirm('هل أنت متأكد من حذف الجدول؟');" style="display:inline;">
-                <button type="submit" class="icon-btn small danger" title="حذف الجدول">🗑️ حذف</button>
-            </form>
+            {% if public_view %}
+                <a class="icon-btn small" href="{{ url_for('admin.landing_public') }}" title="رجوع">↩️ رجوع</a>
+            {% else %}
+                <form method="POST" action="{{ url_for('admin.timetable_delete', timetable_id=timetable.id) }}" onsubmit="return confirm('هل أنت متأكد من حذف الجدول؟');" style="display:inline;">
+                    <button type="submit" class="icon-btn small danger" title="حذف الجدول">🗑️ حذف</button>
+                </form>
+            {% endif %}
         </div>
     </div>
     <div class="info-cards">
@@ -332,7 +375,13 @@
         <div class="print-area">
         <div class="print-header">
             <div class="print-line">
-                <span class="school-name">{{ school_name or 'اسم المدرسة' }}</span>
+                {% if school_settings and school_settings.logo_path %}
+                    <img class="logo" src="{{ school_settings.logo_path }}" alt="شعار المدرسة">
+                {% endif %}
+                <span class="school-name">{{ (school_settings.school_name if school_settings and school_settings.school_name else 'اسم المدرسة') }}</span>
+                {% if school_settings and school_settings.slogan %}
+                    <span class="tt-name">{{ school_settings.slogan }}</span>
+                {% endif %}
                 <span class="tt-name">اسم الجدول: {{ timetable.name.split(' - ', 1)[0] }}</span>
                 <span class="tt-class">— الفصل: {{ timetable.classroom.name if timetable.classroom else '-' }}</span>
             </div>
@@ -430,8 +479,10 @@
     <script>
     // --- فتح نافذة التعديل عند الضغط على أي خانة ---
     document.addEventListener('DOMContentLoaded', function() {
+        const isPublicView = (document.body.getAttribute('data-public') === '1');
         // عند الضغط على خانة مادة الحصة
-        document.querySelectorAll('.editable-period-cell').forEach(function(cell) {
+        if (!isPublicView) {
+          document.querySelectorAll('.editable-period-cell').forEach(function(cell) {
             cell.addEventListener('click', function() {
                 var day = cell.getAttribute('data-day');
                 var period = cell.getAttribute('data-period');
@@ -453,9 +504,9 @@
                 document.getElementById('editEnd').parentElement.style.display = 'none';
                 document.getElementById('editModal').style.display = 'flex';
             });
-        });
-        // عند الضغط على خانة زمن الحصة
-        document.querySelectorAll('.editable-time-cell').forEach(function(cell) {
+          });
+          // عند الضغط على خانة زمن الحصة
+          document.querySelectorAll('.editable-time-cell').forEach(function(cell) {
             cell.addEventListener('click', function() {
                 var period = cell.getAttribute('data-period');
                 document.getElementById('editDay').value = '';
@@ -471,7 +522,15 @@
                 document.getElementById('editEnd').parentElement.style.display = '';
                 document.getElementById('editModal').style.display = 'flex';
             });
-        });
+          });
+        } else {
+          // عطّل مؤشر الفأرة للتعديل في العرض العام
+          document.querySelectorAll('.editable-period-cell, .editable-time-cell').forEach(function(cell){
+            cell.classList.remove('editable-period-cell');
+            cell.classList.remove('editable-time-cell');
+            cell.style.cursor = 'default';
+          });
+        }
         // زر إغلاق النافذة
         document.getElementById('closeEditModal').onclick = function() {
             document.getElementById('editModal').style.display = 'none';
@@ -481,7 +540,7 @@
             if (e.target === this) this.style.display = 'none';
         });
         // عند الضغط على زر حفظ
-        document.getElementById('editCellForm').onsubmit = function(e) {
+        if (!isPublicView) document.getElementById('editCellForm').onsubmit = function(e) {
             e.preventDefault();
             var day = document.getElementById('editDay').value;
             var period = document.getElementById('editPeriod').value;
