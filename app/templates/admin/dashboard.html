@@ -140,28 +140,6 @@
             font-weight: 700;
         }
         
-        .datetime-info {
-            display: flex;
-            gap: 15px;
-            align-items: center;
-        }
-        
-        .current-time, .current-date {
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-weight: 600;
-            font-size: 14px;
-            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-            transition: all 0.3s ease;
-        }
-        
-        .current-time:hover, .current-date:hover {
-            transform: scale(1.05);
-            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
-        }
-        
         .topbar-actions {
             display: flex;
             gap: 15px;
@@ -218,6 +196,15 @@
             padding: 30px;
             max-width: 1400px;
             margin: 0 auto;
+        }
+        
+        /* شريط التاريخ والوقت داخل المحتوى بدل الشريط العلوي */
+        .datetime-banner {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
         }
         
         /* بطاقات الإحصائيات */
@@ -672,30 +659,31 @@
                 <i class="fas fa-tachometer-alt"></i>
                 لوحة تحكم المدير
             </div>
-            <div class="datetime-info">
-                <div class="current-time" id="currentTime"></div>
-                <div class="current-date" id="currentDate"></div>
-                <div class="topbar-actions">
-                    <a href="/admin/messages" class="topbar-btn" title="الرسائل">
-                        <i class="fas fa-envelope"></i>
-                        {% if unread_messages_count and unread_messages_count > 0 %}
-                        <span class="notification-badge">{{ unread_messages_count }}</span>
-                        {% endif %}
-                    </a>
-                    <button class="topbar-btn" title="الإشعارات" onclick="toggleNotifications()">
-                        <i class="fas fa-bell"></i>
-                        {% if unread_notifications_count and unread_notifications_count > 0 %}
-                        <span class="notification-badge">{{ unread_notifications_count }}</span>
-                        {% endif %}
-                    </button>
-                    <a href="/logout" class="topbar-btn logout-btn" title="تسجيل الخروج" onclick="return confirm('هل أنت متأكد من تسجيل الخروج؟');">
-                        <i class="fas fa-sign-out-alt"></i>
-                    </a>
-                </div>
+            <div class="topbar-actions">
+                <a href="/admin/messages" class="topbar-btn" title="الرسائل">
+                    <i class="fas fa-envelope"></i>
+                    {% if unread_messages_count and unread_messages_count > 0 %}
+                    <span class="notification-badge">{{ unread_messages_count }}</span>
+                    {% endif %}
+                </a>
+                <button class="topbar-btn" title="الإشعارات" onclick="toggleNotifications()">
+                    <i class="fas fa-bell"></i>
+                    {% if unread_notifications_count and unread_notifications_count > 0 %}
+                    <span class="notification-badge">{{ unread_notifications_count }}</span>
+                    {% endif %}
+                </button>
+                <a href="/logout" class="topbar-btn logout-btn" title="تسجيل الخروج" onclick="return confirm('هل أنت متأكد من تسجيل الخروج؟');">
+                    <i class="fas fa-sign-out-alt"></i>
+                </a>
             </div>
         </div>
     
     <div class="main-container">
+        <!-- شريط التاريخ والوقت داخل الصفحة -->
+        <div class="datetime-banner">
+            <div class="current-time" id="currentTime"></div>
+            <div class="current-date" id="currentDate"></div>
+        </div>
         <!-- الإحصائيات الرئيسية -->
         <div class="stats-section">
             <h2 class="section-title">الإحصائيات الرئيسية</h2>
