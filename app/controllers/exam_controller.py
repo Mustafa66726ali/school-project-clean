@@ -95,16 +95,16 @@ def api_classroom_exams():
     from flask import current_app
     current_app.logger.info(f"API call for classroom_id: {classroom_id}")
 
-    # اجلب كل الامتحانات الخاصة بالفصل (استبعد الملغى)
+    # اجلب كل الامتحانات الخاصة بالفصل (بما فيها الملغاة)
     exams = ExamSchedule.query.filter(
-        ExamSchedule.classroom_id == classroom_id,
-        ExamSchedule.status != 'ملغي'
+        ExamSchedule.classroom_id == classroom_id
     ).all()
     
     current_app.logger.info(f"Found {len(exams)} exams for classroom {classroom_id}")
     # توحيد الحالة: أي امتحان لديه درجات لكنه ليس معلماً كمصحح/منشور → نضبطه إلى مصحح (تصحيح لسجلات قديمة)
     changed = False
     for e in exams:
+        # لا تغيّر حالة الامتحان إذا كانت ملغاة/مصححة/منشورة
         if e.status not in ('مصحح','منشور','ملغي'):
             try:
                 if Grade.query.filter(Grade.exam_schedule_id == e.id).count() > 0:

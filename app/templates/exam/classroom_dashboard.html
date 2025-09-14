@@ -94,12 +94,14 @@
               <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-amber-100 text-amber-800 hover:bg-amber-200" data-filter="ongoing">جاري</button>
               <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-200" data-filter="finished">تم</button>
               <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-fuchsia-100 text-fuchsia-700 hover:bg-fuchsia-200" data-filter="corrected">مصحح</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-xs bg-rose-100 text-rose-700 hover:bg-rose-200" data-filter="canceled">ملغي</button>
             </div>
             <div id="statusCounters" class="flex items-center gap-2 text-[12px]">
               <span class="inline-flex items-center px-2 py-1 rounded bg-blue-100 text-blue-700 font-semibold" data-counter="scheduled">0 مجدول</span>
               <span class="inline-flex items-center px-2 py-1 rounded bg-amber-100 text-amber-800 font-semibold" data-counter="ongoing">0 جاري</span>
               <span class="inline-flex items-center px-2 py-1 rounded bg-emerald-100 text-emerald-700 font-semibold" data-counter="finished">0 تم</span>
               <span class="inline-flex items-center px-2 py-1 rounded bg-fuchsia-100 text-fuchsia-700 font-semibold" data-counter="corrected">0 مصحح</span>
+              <span class="inline-flex items-center px-2 py-1 rounded bg-rose-100 text-rose-700 font-semibold" data-counter="canceled">0 ملغي</span>
             </div>
           </div>
           <div id="gridInfo" class="text-slate-500 text-sm whitespace-nowrap">—</div>
@@ -171,6 +173,7 @@
         case 'منشور': return {bg:'bg-emerald-700', text:'text-white'};
         case 'مصحح': return {bg:'bg-fuchsia-600', text:'text-white'};
         case 'ممتحن': return {bg:'bg-emerald-600', text:'text-white'};
+        case 'ملغي': return {bg:'bg-rose-600', text:'text-white'};
         case 'جاري': return {bg:'bg-amber-500', text:'text-white'};
         case 'جاري الامتحان':
         case 'جاري الامتحان الآن': return {bg:'bg-amber-500', text:'text-white'};
@@ -179,6 +182,7 @@
     }
 
     function computeStatus(dateStr, startStr, endStr, serverStatus){
+      if (serverStatus === 'ملغي') return 'ملغي'; // الملغي دائمًا ملغي
       if (serverStatus === 'مصحح') return serverStatus; // لا نتجاوز المصحح
       try {
         const now = new Date();
@@ -235,7 +239,7 @@
             card.dataset.min = (ex.min_mark ?? '');
             card.dataset.max = (ex.max_mark ?? '');
             card.dataset.teacherId = ex.teacher_id || '';
-            card.dataset.stkey = (ex.status === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
+            card.dataset.stkey = (ex.status === 'ملغي') ? 'canceled' : (ex.status === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
             list.appendChild(card);
             wrap.classList.remove('hidden');
             unslotted++;
@@ -245,7 +249,7 @@
         const cell = document.querySelector(`#timetableGrid [data-day="${ex.day}"][data-period="${ex.period}"]`);
         if (!cell) return;
         const st = computeStatus(ex.exam_date, ex.start_time, ex.end_time, ex.status);
-        const stKey = (ex.status === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
+        const stKey = (ex.status === 'ملغي') ? 'canceled' : (ex.status === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
         const sty = statusStyle(st);
         const card = document.createElement('div');
         card.className = `slot-card rounded-xl p-2 ${sty.bg} ${sty.text}`;
@@ -288,7 +292,7 @@
         if (textNode){ textNode.textContent = st; }
         card.className = `slot-card rounded-xl p-2 ${sty.bg} ${sty.text}`;
         // update status key
-        card.dataset.stkey = (serverStatus === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
+        card.dataset.stkey = (serverStatus === 'ملغي') ? 'canceled' : (serverStatus === 'مصحح') ? 'corrected' : (st.includes('جاري') ? 'ongoing' : (st === 'ممتحن' ? 'finished' : 'scheduled'));
       });
       updateCounters();
     }
@@ -373,8 +377,8 @@
         btn.innerHTML = '<i class="fas fa-clipboard-check"></i> تصحيح';
         btn.addEventListener('click', async () => {
           try{
-            const base = ADMIN_CORRECTION_BASE;
-            const url = base.replace(/\/?0$/, '/' + encodeURIComponent(String(data.examId)));
+            const corrBase = ADMIN_CORRECTION_BASE;
+            const url = corrBase.replace(/\/?0$/, '/' + encodeURIComponent(String(data.examId)));
             const res = await fetch(url, { headers: {'X-Requested-With':'XMLHttpRequest'} });
             const html = await res.text();
             // Open a large overlay for correction content
@@ -392,8 +396,8 @@
             const closeBtn2 = inner.querySelector('#closeModalBtn2');
             const tableRows = inner.querySelectorAll('tbody tr');
             // اختر المسار حسب نوع الجدول باستخدام is_test القادم من API
-            const base = (data.isTest === '1') ? ADMIN_SAVE_TEST_BASE : ADMIN_SAVE_BASE;
-            const saveUrl = base.replace(/\/?0$/, '/' + encodeURIComponent(String(data.examId)));
+            const saveBase = (data.isTest === '1') ? ADMIN_SAVE_TEST_BASE : ADMIN_SAVE_BASE;
+            const saveUrl = saveBase.replace(/\/?0$/, '/' + encodeURIComponent(String(data.examId)));
             const doClose = ()=> corr.remove();
             if (closeBtn) closeBtn.addEventListener('click', doClose);
             if (closeBtn2) closeBtn2.addEventListener('click', doClose);
@@ -436,12 +440,13 @@
     function hideModal(){ const overlay = document.getElementById('examModal'); if (!overlay) return; overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
 
     function updateCounters(){
-      const counters = {scheduled:0, ongoing:0, finished:0, corrected:0};
+      const counters = {scheduled:0, ongoing:0, finished:0, corrected:0, canceled:0};
       document.querySelectorAll('.slot-card').forEach(c => { const k = c.dataset.stkey || 'scheduled'; if (c.offsetParent !== null) counters[k]++; });
       document.querySelector('[data-counter="scheduled"]').textContent = `${counters.scheduled} مجدول`;
       document.querySelector('[data-counter="ongoing"]').textContent = `${counters.ongoing} جاري`;
       document.querySelector('[data-counter="finished"]').textContent = `${counters.finished} تم`;
       document.querySelector('[data-counter="corrected"]').textContent = `${counters.corrected} مصحح`;
+      document.querySelector('[data-counter="canceled"]').textContent = `${counters.canceled} ملغي`;
       document.getElementById('statusCounters').classList.remove('hidden');
 
       // زر نشر النتائج: يظهر دائماً للمدير، مع تحقق عند النقر
