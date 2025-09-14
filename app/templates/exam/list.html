@@ -492,8 +492,13 @@
             });
         });
 
-        // Dynamic status coloring by current time
-        function computeStatus(dateStr, startStr, endStr, fallback){
+        // Determine display status respecting server status
+        function computeDisplayStatus(serverStatus, dateStr, startStr, endStr){
+            // If server has a decisive status, don't override it
+            if (serverStatus === 'ملغي' || serverStatus === 'مصحح' || serverStatus === 'منشور' || serverStatus === 'ممتحن') {
+                return serverStatus;
+            }
+            // For other statuses (e.g., مجدول), compute dynamic ongoing/finished
             try {
                 const now = new Date();
                 const yyyy = now.getFullYear();
@@ -502,10 +507,12 @@
                 const todayStr = `${yyyy}-${mm}-${dd}`;
                 const start = new Date(`${dateStr}T${startStr}`);
                 const end = new Date(`${dateStr}T${endStr}`);
-                if (end < now) return 'تم الامتحان';
-                if (dateStr === todayStr && start <= now && end > now) return 'جاري الامتحان الآن';
+                if (end < now) return 'ممتحن';
+                if (dateStr === todayStr && start <= now && end > now) return 'جاري';
                 return 'مجدول';
-            } catch(_) { return fallback || 'مجدول'; }
+            } catch(_) {
+                return serverStatus || 'مجدول';
+            }
         }
         function applyRowStatuses(){
             document.querySelectorAll('tbody tr[data-date]').forEach(tr => {
@@ -514,10 +521,17 @@
                 const endStr = tr.getAttribute('data-end');
                 const badge = tr.querySelector('.list-status');
                 if (!badge) return;
-                const st = computeStatus(dateStr, startStr, endStr, badge.getAttribute('data-default'));
+                const serverStatus = badge.getAttribute('data-default');
+                const st = computeDisplayStatus(serverStatus, dateStr, startStr, endStr);
                 badge.textContent = st;
                 // recolor inline for consistency with the rest of UI
-                badge.style.background = (st === 'تم الامتحان') ? '#27ae60' : (st.startsWith('جاري') ? '#f39c12' : '#3498db');
+                let color = '#3498db'; // مجدول
+                if (st === 'جاري') color = '#f39c12';
+                else if (st === 'ممتحن') color = '#27ae60';
+                else if (st === 'مصحح') color = '#c026d3';
+                else if (st === 'منشور') color = '#059669';
+                else if (st === 'ملغي') color = '#e74c3c';
+                badge.style.background = color;
                 badge.style.color = '#fff';
             });
         }
