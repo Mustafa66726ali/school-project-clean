@@ -74,6 +74,8 @@
               <option value="">— اختر النوع —</option>
               <option value="ابتدائي">ابتدائي</option>
               <option value="متوسط">متوسط</option>
+              <option value="ثانوي">ثانوي</option>
+              <option value="رياض أطفال">رياض أطفال</option>
             </select>
           </div>
           <div>
@@ -163,6 +165,10 @@
         items = ['الأول ابتدائي','الثاني ابتدائي','الثالث ابتدائي','الرابع ابتدائي','الخامس ابتدائي','السادس ابتدائي'];
       }else if(level === 'متوسط'){
         items = ['الأول متوسط','الثاني متوسط','الثالث متوسط'];
+      }else if(level === 'ثانوي'){
+        items = ['الأول ثانوي','الثاني ثانوي','الثالث ثانوي'];
+      }else if(level === 'رياض أطفال'){
+        items = ['براعم','متوسط','تمهيدي'];
       }
       items.forEach(v=> grade.appendChild(opt(v,v)));
       grade.disabled = items.length === 0;
