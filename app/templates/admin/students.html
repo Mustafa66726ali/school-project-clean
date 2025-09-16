@@ -497,6 +497,30 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div class="filter-group">
+                    <label class="filter-label">
+                        <i class="fas fa-layer-group"></i>
+                        المستوى
+                    </label>
+                    <select name="level_type" class="filter-select" id="level-filter">
+                        <option value="">كل المستويات</option>
+                        {% for lv in levels %}
+                        <option value="{{ lv }}" {% if selected_level == lv %}selected{% endif %}>{{ lv }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">
+                        <i class="fas fa-graduation-cap"></i>
+                        الصف
+                    </label>
+                    <select name="class_grade" class="filter-select" id="grade-filter">
+                        <option value="">كل الصفوف</option>
+                        {% for gr in grades %}
+                        <option value="{{ gr }}" {% if selected_grade == gr %}selected{% endif %}>{{ gr }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 
                 <div class="filter-group">
                     <label class="filter-label">

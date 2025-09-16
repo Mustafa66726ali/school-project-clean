@@ -4324,6 +4324,8 @@ def students():
     classroom = request.args.get('classroom', '').strip()
     fees_paid = request.args.get('fees_paid', '')
     registration_method = request.args.get('registration_method', '').strip()
+    level_type = request.args.get('level_type', '').strip()
+    class_grade = request.args.get('class_grade', '').strip()
     query = Student.query
     if q:
         query = query.filter(Student.name.ilike(f'%{q}%'))
@@ -4335,23 +4337,52 @@ def students():
             query = query.filter_by(classroom_id=classroom_obj.id)
         else:
             query = query.filter_by(classroom_id=0)  # لا يوجد فصل بهذا الاسم
+
+    # فلترة بحسب المستوى/الصف عبر join على Classroom
+    if level_type or class_grade:
+        from app.models import Classroom
+        query = query.join(Classroom, Student.classroom_id == Classroom.id)
+        if level_type:
+            query = query.filter(Classroom.type == level_type)
+        if class_grade:
+            query = query.filter(Classroom.grade == class_grade)
     if fees_paid == '1':
         query = query.filter_by(fees_paid=True)
     elif fees_paid == '0':
         query = query.filter_by(fees_paid=False)
-    if registration_method in {'in_person', 'online'}:
+    if registration_method:
         query = query.filter_by(registration_method=registration_method)
+
     students = query.order_by(Student.id.asc()).all()
     from app.models import Classroom
     classrooms = Classroom.query.all()
+
+    # Distinct levels and grades (grades optionally filtered by selected level)
+    try:
+        levels = db.session.query(Classroom.type).distinct().order_by(Classroom.type.asc()).all()
+        levels = [lv[0] for lv in levels if lv[0]]
+        if level_type:
+            grades_q = db.session.query(Classroom.grade).filter(Classroom.type == level_type).distinct().order_by(Classroom.grade.asc()).all()
+        else:
+            grades_q = db.session.query(Classroom.grade).distinct().order_by(Classroom.grade.asc()).all()
+        grades = [gr[0] for gr in grades_q if gr[0]]
+    except Exception:
+        levels = []
+        grades = []
+
+    # Get unique registration methods from database (أي قيمة موجودة)
+    registration_methods = [rm[0] for rm in db.session.query(Student.registration_method).distinct().all() if rm[0]]
     
-    # Get unique registration methods from database
-    registration_methods = db.session.query(Student.registration_method).distinct().filter(
-        Student.registration_method.in_(['in_person', 'online'])
-    ).all()
-    registration_methods = [rm[0] for rm in registration_methods if rm[0]]
-    
-    return render_template('admin/students.html', students=students, classrooms=classrooms, registration_methods=registration_methods)
+    return render_template(
+        'admin/students.html',
+        students=students,
+        classrooms=classrooms,
+        registration_methods=registration_methods,
+        levels=levels,
+        grades=grades,
+        selected_level=level_type,
+        selected_grade=class_grade,
+    )
 
 @admin_bp.route('/admin/student/<int:student_id>')
 @admin_required
