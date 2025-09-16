@@ -10,6 +10,8 @@ from app.models.employee_salary import EmployeeSalary
 from app.models.financial import FinancialSummary, Expense
 from app import db
 from werkzeug.utils import secure_filename
+from PIL import Image
+import io
 import os
 import time
 from app.models.teacher_notification import TeacherNotification
@@ -223,7 +225,7 @@ def add():
             db.session.add(teacher)
             db.session.flush()  # للحصول على ID المدرس
 
-            # معالجة رفع الصورة إن وُجدت
+            # معالجة رفع الصورة إن وُجدت (قبول أي حجم ثم ضغط/تصغير للتخزين)
             file = request.files.get('photo')
             if file and getattr(file, 'filename', '').strip():
                 filename = secure_filename(file.filename)
@@ -238,9 +240,28 @@ def add():
                 upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'teachers')
                 os.makedirs(upload_dir, exist_ok=True)
                 unique = f"t_{teacher.id}_{int(time.time())}"
-                final_name = f"{unique}{ext}"
+                # نحفظ كـ WEBP مضغوط دائمًا لتقليل الحجم على القرص
+                final_name = f"{unique}.webp"
                 abs_path = os.path.join(upload_dir, final_name)
-                file.save(abs_path)
+                try:
+                    img = Image.open(file.stream)
+                    img = img.convert('RGB')
+                    # تقليص الأبعاد القصوى إلى 1600 بكسل للمحور الأكبر
+                    max_dim = 1600
+                    w, h = img.size
+                    if max(w, h) > max_dim:
+                        scale = max_dim / float(max(w, h))
+                        new_size = (int(w * scale), int(h * scale))
+                        try:
+                            resample = Image.Resampling.LANCZOS
+                        except Exception:
+                            resample = Image.LANCZOS
+                        img = img.resize(new_size, resample)
+                    img.save(abs_path, format='WEBP', quality=85, method=6)
+                except Exception as e:
+                    db.session.rollback()
+                    flash('تعذّر معالجة الصورة. يرجى اختيار ملف صورة صالح', 'error')
+                    return render_template('teachers/add_edit.html', teacher=None, degrees=DEGREES, teaching_grades=TEACHING_GRADES, contract_types=CONTRACT_TYPES)
                 # تخزين المسار النسبي داخل static/
                 teacher.photo_filename = os.path.join('uploads', 'teachers', final_name).replace('\\', '/')
 
@@ -350,7 +371,7 @@ def edit(id):
                     # لا نمنع استمرار العملية بسبب خطأ حذف ملف
                     pass
 
-            # استبدال/إضافة صورة جديدة إن وُجدت
+            # استبدال/إضافة صورة جديدة إن وُجدت (ضغط/تصغير للتخزين)
             file = request.files.get('photo')
             if file and getattr(file, 'filename', '').strip():
                 filename = secure_filename(file.filename)
@@ -374,9 +395,26 @@ def edit(id):
                 upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'teachers')
                 os.makedirs(upload_dir, exist_ok=True)
                 unique = f"t_{teacher.id}_{int(time.time())}"
-                final_name = f"{unique}{ext}"
+                final_name = f"{unique}.webp"
                 abs_path = os.path.join(upload_dir, final_name)
-                file.save(abs_path)
+                try:
+                    img = Image.open(file.stream)
+                    img = img.convert('RGB')
+                    max_dim = 1600
+                    w, h = img.size
+                    if max(w, h) > max_dim:
+                        scale = max_dim / float(max(w, h))
+                        new_size = (int(w * scale), int(h * scale))
+                        try:
+                            resample = Image.Resampling.LANCZOS
+                        except Exception:
+                            resample = Image.LANCZOS
+                        img = img.resize(new_size, resample)
+                    img.save(abs_path, format='WEBP', quality=85, method=6)
+                except Exception:
+                    db.session.rollback()
+                    flash('تعذّر معالجة الصورة. يرجى اختيار ملف صورة صالح', 'error')
+                    return render_template('teachers/add_edit.html', teacher=teacher, degrees=DEGREES, teaching_grades=TEACHING_GRADES, contract_types=CONTRACT_TYPES)
                 teacher.photo_filename = os.path.join('uploads', 'teachers', final_name).replace('\\', '/')
 
             # تحديث/إنشاء بيانات المستخدم المرتبط

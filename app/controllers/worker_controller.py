@@ -5,6 +5,8 @@ from app.models import Worker
 from flask_login import login_required, current_user
 from datetime import datetime
 from werkzeug.utils import secure_filename
+from PIL import Image
+import io
 import os
 import time
 from app.models.school_settings import SchoolSettings
@@ -96,9 +98,26 @@ def add():
         upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'workers')
         os.makedirs(upload_dir, exist_ok=True)
         unique = f"w_{worker.id}_{int(time.time())}"
-        final_name = f"{unique}{ext}"
+        # نخزن كـ WEBP مضغوط لتخفيف الحجم
+        final_name = f"{unique}.webp"
         abs_path = os.path.join(upload_dir, final_name)
-        file.save(abs_path)
+        try:
+            img = Image.open(file.stream)
+            img = img.convert('RGB')
+            max_dim = 1600
+            w, h = img.size
+            if max(w, h) > max_dim:
+                scale = max_dim / float(max(w, h))
+                new_size = (int(w * scale), int(h * scale))
+                try:
+                    resample = Image.Resampling.LANCZOS
+                except Exception:
+                    resample = Image.LANCZOS
+                img = img.resize(new_size, resample)
+            img.save(abs_path, format='WEBP', quality=85, method=6)
+        except Exception:
+            flash('تعذّر معالجة صورة العامل. يرجى اختيار ملف صورة صالح', 'danger')
+            return render_template('workers/add_standalone.html', worker=None)
         worker.photo_filename = os.path.join('uploads', 'workers', final_name).replace('\\', '/')
 
         db.session.commit()
@@ -160,9 +179,26 @@ def edit(id):
             upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'workers')
             os.makedirs(upload_dir, exist_ok=True)
             unique = f"w_{worker.id}_{int(time.time())}"
-            final_name = f"{unique}{ext}"
+            final_name = f"{unique}.webp"
             abs_path = os.path.join(upload_dir, final_name)
-            file.save(abs_path)
+            try:
+                img = Image.open(file.stream)
+                img = img.convert('RGB')
+                max_dim = 1600
+                w, h = img.size
+                if max(w, h) > max_dim:
+                    scale = max_dim / float(max(w, h))
+                    new_size = (int(w * scale), int(h * scale))
+                    try:
+                        resample = Image.Resampling.LANCZOS
+                    except Exception:
+                        resample = Image.LANCZOS
+                    img = img.resize(new_size, resample)
+                img.save(abs_path, format='WEBP', quality=85, method=6)
+            except Exception:
+                db.session.rollback()
+                flash('تعذّر معالجة صورة العامل. يرجى اختيار ملف صورة صالح', 'danger')
+                return render_template('workers/edit_standalone.html', worker=worker)
             worker.photo_filename = os.path.join('uploads', 'workers', final_name).replace('\\', '/')
         db.session.commit()
         flash('تم تحديث بيانات العامل بنجاح', 'success')
