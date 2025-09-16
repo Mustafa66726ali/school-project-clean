@@ -1986,21 +1986,33 @@ def public_online_registration():
             if not file_storage or not getattr(file_storage, 'filename', ''):
                 return None
             try:
-                import os
+                import os, time
                 from werkzeug.utils import secure_filename
+                from PIL import Image
                 # تحقق من نوع الملف (صورة فقط)
                 content_type = (getattr(file_storage, 'mimetype', '') or '').lower()
                 if not content_type.startswith('image/'):
                     flash('الملف المرفوع يجب أن يكون صورة فقط', 'warning')
                     return None
-                filename = secure_filename(file_storage.filename)
-                base, ext = os.path.splitext(filename)
-                ext = ext.lower() or '.jpg'
-                unique = f"{prefix}_{int(__import__('time').time())}{ext}"
+                _ = secure_filename(file_storage.filename)  # sanitize (not used further)
                 upload_dir = os.path.join(current_app.static_folder, 'uploads')
                 os.makedirs(upload_dir, exist_ok=True)
+                unique = f"{prefix}_{int(time.time())}.webp"
                 file_path = os.path.join(upload_dir, unique)
-                file_storage.save(file_path)
+                # فتح بالصورة وضغط/تصغير
+                img = Image.open(file_storage.stream)
+                img = img.convert('RGB')
+                max_dim = 1600
+                w, h = img.size
+                if max(w, h) > max_dim:
+                    scale = max_dim / float(max(w, h))
+                    new_size = (int(w * scale), int(h * scale))
+                    try:
+                        resample = Image.Resampling.LANCZOS
+                    except Exception:
+                        resample = Image.LANCZOS
+                    img = img.resize(new_size, resample)
+                img.save(file_path, format='WEBP', quality=85, method=6)
                 return f"uploads/{unique}"
             except Exception:
                 return None
@@ -2009,18 +2021,28 @@ def public_online_registration():
             if not data_url or not data_url.startswith('data:image/'):
                 return None
             try:
-                import os, base64, re
-                m = re.match(r'^data:image/(png|jpeg|jpg);base64,(.+)$', data_url)
+                import os, base64, re, time, io
+                from PIL import Image
+                m = re.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', data_url)
                 if not m:
                     return None
-                ext = '.png' if m.group(1) == 'png' else '.jpg'
                 raw = base64.b64decode(m.group(2))
+                img = Image.open(io.BytesIO(raw)).convert('RGB')
+                max_dim = 1600
+                w, h = img.size
+                if max(w, h) > max_dim:
+                    scale = max_dim / float(max(w, h))
+                    new_size = (int(w * scale), int(h * scale))
+                    try:
+                        resample = Image.Resampling.LANCZOS
+                    except Exception:
+                        resample = Image.LANCZOS
+                    img = img.resize(new_size, resample)
                 upload_dir = os.path.join(current_app.static_folder, 'uploads')
                 os.makedirs(upload_dir, exist_ok=True)
-                unique = f"{prefix}_{int(__import__('time').time())}{ext}"
+                unique = f"{prefix}_{int(time.time())}.webp"
                 file_path = os.path.join(upload_dir, unique)
-                with open(file_path, 'wb') as f:
-                    f.write(raw)
+                img.save(file_path, format='WEBP', quality=85, method=6)
                 return f"uploads/{unique}"
             except Exception:
                 return None
