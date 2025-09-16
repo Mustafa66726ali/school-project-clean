@@ -124,36 +124,38 @@
         </div>
         <div class="note" style="margin-top:8px;">ستظهر معلومات الحساب البنكي في صفحات التسجيل أونلاين ورسائل واتساب للإيصالات.</div>
       </div>
-
-      <div class="full card">
-        <h3 style="margin:0 0 12px; color:#333;">دورة صرف المرتبات</h3>
-        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:14px; align-items:end;">
-          <form method="post" action="{{ url_for('admin.settings_payroll') }}">
-            <label>عدد الأيام بين كل دورة صرف (مثال: 30)</label>
-            <input name="payroll_cycle_days" type="text" value="{{ settings.payroll_cycle_days or '' }}" placeholder="30">
-            <div class="note">آخر توزيع: {{ settings.payroll_last_distributed_at.strftime('%Y-%m-%d %H:%M') if settings.payroll_last_distributed_at else '—' }}</div>
-            <div class="actions" style="padding:0; margin-top:10px;">
-              <button class="btn" type="submit">حفظ دورة الصرف</button>
-            </div>
-          </form>
-
-          <form method="post" action="{{ url_for('admin.distribute_salaries') }}" onsubmit="return confirm('سيتم توزيع مرتبات جميع المدرسين والعمّال وخصم الإجمالي من ميزانية المدرسة. هل أنت متأكد؟');">
-            <div class="full">
-              <label>توزيع المرتبات</label>
-              <div class="note">يضيف المرتبات الشهرية لكل العاملين والمدرسين إلى رصيدهم المتاح ويخصم الإجمالي من الميزانية</div>
-            </div>
-            <div class="actions" style="padding:0; margin-top:10px;">
-              <button class="btn" type="submit" style="background:#16a34a;">توزيع المرتبات الآن</button>
-            </div>
-          </form>
-        </div>
-      </div>
-
+      
+      <!-- أزرار حفظ إعدادات المدرسة -->
       <div class="actions">
         <button class="btn" type="submit">حفظ الإعدادات</button>
         <a class="btn secondary" href="/admin/dashboard">عودة للوحة التحكم</a>
       </div>
     </form>
+
+    <!-- قسم المرتبات: نماذج مستقلة خارج نموذج إعدادات المدرسة لمنع تداخل النماذج -->
+    <div class="full card" style="margin-top:16px;">
+      <h3 style="margin:0 0 12px; color:#333;">دورة صرف المرتبات</h3>
+      <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:14px; align-items:end;">
+        <form method="post" action="{{ url_for('admin.settings_payroll') }}">
+          <label>عدد الأيام بين كل دورة صرف (مثال: 30)</label>
+          <input name="payroll_cycle_days" type="text" value="{{ settings.payroll_cycle_days or '' }}" placeholder="30">
+          <div class="note">آخر توزيع: {{ settings.payroll_last_distributed_at.strftime('%Y-%m-%d %H:%M') if settings.payroll_last_distributed_at else '—' }}</div>
+          <div class="actions" style="padding:0; margin-top:10px;">
+            <button class="btn" type="submit">حفظ دورة الصرف</button>
+          </div>
+        </form>
+
+        <form method="post" action="{{ url_for('admin.distribute_salaries') }}" onsubmit="return confirm('سيتم توزيع مرتبات جميع المدرسين والعمّال وخصم الإجمالي من ميزانية المدرسة. هل أنت متأكد؟');">
+          <div class="full">
+            <label>توزيع المرتبات</label>
+            <div class="note">يضيف المرتبات الشهرية لكل العاملين والمدرسين إلى رصيدهم المتاح ويخصم الإجمالي من الميزانية</div>
+          </div>
+          <div class="actions" style="padding:0; margin-top:10px;">
+            <button class="btn" type="submit" style="background:#16a34a;">توزيع المرتبات الآن</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </body>
 </html>
