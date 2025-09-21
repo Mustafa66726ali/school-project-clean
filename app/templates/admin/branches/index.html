@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة الفروع</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <div class="max-w-7xl mx-auto p-4 sm:p-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-2 text-slate-800">
+        <i class="fa-solid fa-code-branch text-indigo-600 text-xl"></i>
+        <h1 class="text-2xl font-extrabold">إدارة الفروع</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/admin/dashboard" class="inline-flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg px-3 py-2 shadow-sm">
+          <i class="fa-solid fa-arrow-right"></i>
+          رجوع للوحة التحكم
+        </a>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm mb-4">
+      <form method="get" id="branches-filters" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-sm text-slate-500 mb-1">بحث باسم الفرع</label>
+          <input type="text" name="q" id="searchInput" value="{{ request.args.get('q','') }}" placeholder="اكتب اسم الفرع..." class="w-full rounded-lg border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-500 mb-1">نوع الفرع</label>
+          <select name="gender" id="genderFilter" class="w-full rounded-lg border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <option value="">الكل</option>
+            <option value="بنين" {% if request.args.get('gender')=='بنين' %}selected{% endif %}>بنين</option>
+            <option value="بنات" {% if request.args.get('gender')=='بنات' %}selected{% endif %}>بنات</option>
+          </select>
+        </div>
+        <div class="flex items-end gap-2">
+          <button type="button" id="openAddModal" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-4 py-2 shadow">
+            <i class="fa-solid fa-plus"></i>
+            إضافة فرع جديد
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Branch selector -->
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm mb-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-sm text-slate-500 mb-1">اختيار الفرع</label>
+          <select id="branchSelect" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <option value="">— اختر الفرع —</option>
+            {% for b in branches %}
+              <option value="{{ b.id }}">{{ b.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="flex items-end">
+          <button type="button" id="goToBranch" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg px-4 py-2 shadow">
+            <i class="fa-solid fa-arrow-left"></i>
+            فتح الفرع
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- List -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <table class="min-w-full">
+        <thead class="bg-slate-800 text-white">
+          <tr>
+            <th class="px-4 py-3 text-center text-sm font-bold">#</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">اسم الفرع</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">الوصف</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">العنوان</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">النوع</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">الإجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in branches %}
+          <tr class="border-b border-slate-100 hover:bg-indigo-50/30">
+            <td class="px-4 py-3 text-center">{{ b.id }}</td>
+            <td class="px-4 py-3 text-center font-semibold">{{ b.name }}</td>
+            <td class="px-4 py-3 text-center text-slate-600">{{ b.description or '-' }}</td>
+            <td class="px-4 py-3 text-center text-slate-600">{{ b.address or '-' }}</td>
+            <td class="px-4 py-3 text-center">
+              {% if b.gender_type == 'بنين' %}
+                <span class="inline-flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-1 rounded-full text-xs font-bold">بنين</span>
+              {% else %}
+                <span class="inline-flex items-center gap-1 bg-pink-100 text-pink-700 px-2 py-1 rounded-full text-xs font-bold">بنات</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex items-center justify-center gap-2">
+                <a href="{{ url_for('admin.branch_show', branch_id=b.id) }}" class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 px-3 py-1.5 rounded text-sm" title="عرض"><i class="fa-solid fa-eye"></i> عرض</a>
+                <button type="button" class="inline-flex items-center gap-1 bg-amber-100 text-amber-700 hover:bg-amber-200 px-3 py-1.5 rounded text-sm" title="تعديل" onclick="openEdit({{ b.id }}, '{{ b.name|e }}', '{{ (b.description or '')|e }}', '{{ (b.address or '')|e }}', '{{ (b.map_location or '')|e }}', '{{ b.gender_type|e }}')"><i class="fa-solid fa-pen"></i> تعديل</button>
+                <form method="post" action="{{ url_for('admin.branch_delete', branch_id=b.id) }}" onsubmit="return confirm('تأكيد حذف الفرع {{ b.name }}؟');">
+                  <button type="submit" class="inline-flex items-center gap-1 bg-rose-100 text-rose-700 hover:bg-rose-200 px-3 py-1.5 rounded text-sm" title="حذف"><i class="fa-solid fa-trash"></i> حذف</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="px-4 py-6 text-center text-slate-500">لا توجد فروع حالياً</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-6">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm h-64">
+        <div class="text-slate-700 font-bold mb-2 flex items-center gap-2"><i class="fa-solid fa-chart-pie text-indigo-600"></i> الطلاب لكل فرع</div>
+        <div class="w-full h-full"><canvas id="studentsPerBranch" class="w-full h-full"></canvas></div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm h-64">
+        <div class="text-slate-700 font-bold mb-2 flex items-center gap-2"><i class="fa-solid fa-chart-pie text-indigo-600"></i> الفصول لكل فرع</div>
+        <div class="w-full h-full"><canvas id="classesPerBranch" class="w-full h-full"></canvas></div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm h-64">
+        <div class="text-slate-700 font-bold mb-2 flex items-center gap-2"><i class="fa-solid fa-venus-mars text-indigo-600"></i> الفروع حسب النوع</div>
+        <div class="w-full h-full"><canvas id="branchesByGender" class="w-full h-full"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div id="branchModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="font-extrabold text-slate-800" id="modalTitle">إضافة فرع</div>
+        <button class="text-slate-500 hover:text-slate-700" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="branchForm" method="post" class="p-5 grid grid-cols-1 gap-3">
+        <div>
+          <label class="block text-sm text-slate-600 mb-1">اسم الفرع</label>
+          <input type="text" name="name" id="f_name" required class="w-full rounded-lg border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-600 mb-1">وصف الفرع</label>
+          <textarea name="description" id="f_description" class="w-full rounded-lg border border-slate-200 px-3 py-2 min-h-[90px]"></textarea>
+        </div>
+        <div>
+          <label class="block text-sm text-slate-600 mb-1">العنوان</label>
+          <input type="text" name="address" id="f_address" class="w-full rounded-lg border border-slate-200 px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-600 mb-1">رابط الخريطة أو الإحداثيات</label>
+          <input type="text" name="map_location" id="f_map" class="w-full rounded-lg border border-slate-200 px-3 py-2" placeholder="https://maps.google.com/... أو 15.6,32.5" />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-600 mb-1">نوع الفرع</label>
+          <select name="gender_type" id="f_gender" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <option value="بنين">بنين</option>
+            <option value="بنات">بنات</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50" onclick="closeModal()">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    // Filters submit
+    const filtersForm = document.getElementById('branches-filters');
+    const searchInput = document.getElementById('searchInput');
+    const genderFilter = document.getElementById('genderFilter');
+    let t;
+    searchInput.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => filtersForm.submit(), 300); });
+    genderFilter.addEventListener('change', () => filtersForm.submit());
+
+    // Open branch
+    document.getElementById('goToBranch').addEventListener('click', () => {
+      const sel = document.getElementById('branchSelect');
+      const id = sel.value;
+      if (!id) { alert('يرجى اختيار فرع'); return; }
+      window.location.href = `/admin/branch/${id}`;
+    });
+
+    // Modal handlers
+    const modal = document.getElementById('branchModal');
+    const openBtn = document.getElementById('openAddModal');
+    const form = document.getElementById('branchForm');
+    const title = document.getElementById('modalTitle');
+    const nameEl = document.getElementById('f_name');
+    const descEl = document.getElementById('f_description');
+    const addrEl = document.getElementById('f_address');
+    const mapEl = document.getElementById('f_map');
+    const genEl = document.getElementById('f_gender');
+
+    openBtn.addEventListener('click', () => {
+      title.textContent = 'إضافة فرع';
+      form.action = '/admin/branches';
+      nameEl.value = '';
+      descEl.value = '';
+      addrEl.value = '';
+      mapEl.value = '';
+      genEl.value = 'بنين';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      nameEl.focus();
+    });
+    function closeModal(){ modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    window.closeModal = closeModal;
+    function openEdit(id, name, description, address, map_location, gender_type){
+      title.textContent = 'تعديل فرع';
+      form.action = `/admin/branch/${id}/edit`;
+      nameEl.value = name || '';
+      descEl.value = description || '';
+      addrEl.value = address || '';
+      mapEl.value = map_location || '';
+      genEl.value = gender_type || 'بنين';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      nameEl.focus();
+    }
+    window.openEdit = openEdit;
+
+    // Charts
+    const labels = [{% for b in branches %}'{{ b.name|e }}'{% if not loop.last %}, {% endif %}{% endfor %}];
+    const studentsData = [{% for b in branches %}{% set st = (stats | selectattr('branch_id','equalto', b.id) | list)[0] if stats else None %}{{ (st.students if st else 0) }}{% if not loop.last %}, {% endif %}{% endfor %}];
+    const classesData = [{% for b in branches %}{% set st = (stats | selectattr('branch_id','equalto', b.id) | list)[0] if stats else None %}{{ (st.classrooms if st else 0) }}{% if not loop.last %}, {% endif %}{% endfor %}];
+
+    const ctx1 = document.getElementById('studentsPerBranch').getContext('2d');
+    new Chart(ctx1, { type: 'bar', data: { labels, datasets: [{ label: 'عدد الطلاب', data: studentsData, backgroundColor: '#6366f1' }] }, options: { responsive:true, maintainAspectRatio:false } });
+
+    const ctx2 = document.getElementById('classesPerBranch').getContext('2d');
+    new Chart(ctx2, { type: 'bar', data: { labels, datasets: [{ label: 'عدد الفصول', data: classesData, backgroundColor: '#10b981' }] }, options: { responsive:true, maintainAspectRatio:false } });
+
+    const ctx3 = document.getElementById('branchesByGender').getContext('2d');
+    new Chart(ctx3, { type: 'doughnut', data: { labels: ['بنين','بنات'], datasets: [{ data: [{{ gender_stats['بنين'] }}, {{ gender_stats['بنات'] }}], backgroundColor: ['#3b82f6','#ec4899'] }] }, options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { position: 'bottom' } } } });
+  </script>
+</body>
+</html>

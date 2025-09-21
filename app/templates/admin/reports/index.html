@@ -5,42 +5,48 @@
 {# إبقاء السايدبار ظاهرًا بالاعتماد على التخطيط الافتراضي with-sidebar #}
 
 {% block header %}
-  <div class="container" style="text-align:center;">
-    <h1>لوحة التحكم الإحصائية</h1>
-    <div class="actions" style="justify-content:center; margin-top:8px;">
-      <a class="btn" href="{{ url_for('admin.dashboard') }}">↩️ العودة للوحة التحكم الرئيسية</a>
+  <div class="text-center">
+    <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800">لوحة التحكم الإحصائية</h1>
+    <div class="mt-3 flex items-center justify-center">
+      <a class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white text-indigo-700 shadow hover:shadow-md border border-indigo-100" href="{{ url_for('admin.dashboard') }}">
+        ↩️ العودة للوحة التحكم الرئيسية
+      </a>
     </div>
   </div>
 {% endblock %}
 
 {% block content %}
-  <div class="container">
-    <div class="kpis">
-      <div class="kpi">
-        <div class="kpi-title">إجمالي الإيرادات (12 شهرًا)</div>
-        <div class="kpi-value" id="kpiRevenues">—</div>
-        <div class="kpi-sub">آخر 12 شهرًا</div>
+  <div>
+    <!-- KPIs Responsive Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl shadow p-4 border-r-4 border-emerald-500">
+        <div class="text-slate-500 text-sm">إجمالي الإيرادات (12 شهرًا)</div>
+        <div class="mt-1 text-2xl font-extrabold text-emerald-700" id="kpiRevenues">{{ dash.kpis.total_revenues_12m if dash and dash.kpis else '—' }}{% if dash and dash.kpis %} ج.م{% endif %}</div>
+        <div class="text-slate-400 text-xs mt-1">آخر 12 شهرًا</div>
       </div>
-      <div class="kpi">
-        <div class="kpi-title">إجمالي المصروفات (12 شهرًا)</div>
-        <div class="kpi-value" id="kpiExpenses">—</div>
-        <div class="kpi-sub">آخر 12 شهرًا</div>
+      <div class="bg-white rounded-xl shadow p-4 border-r-4 border-rose-500">
+        <div class="text-slate-500 text-sm">إجمالي المصروفات (12 شهرًا)</div>
+        <div class="mt-1 text-2xl font-extrabold text-rose-700" id="kpiExpenses">{{ dash.kpis.total_expenses_12m if dash and dash.kpis else '—' }}{% if dash and dash.kpis %} ج.م{% endif %}</div>
+        <div class="text-slate-400 text-xs mt-1">آخر 12 شهرًا</div>
       </div>
-      <div class="kpi">
-        <div class="kpi-title">الرصيد المتاح</div>
-        <div class="kpi-value" id="kpiBalance">—</div>
-        <div class="kpi-sub">حتى اليوم</div>
+      <div class="bg-white rounded-xl shadow p-4 border-r-4 border-indigo-500">
+        <div class="text-slate-500 text-sm">الرصيد المتاح</div>
+        <div class="mt-1 text-2xl font-extrabold text-indigo-700" id="kpiBalance">{{ dash.kpis.available_balance if dash and dash.kpis else '—' }}{% if dash and dash.kpis %} ج.م{% endif %}</div>
+        <div class="text-slate-400 text-xs mt-1">حتى اليوم</div>
       </div>
-      <div class="kpi">
-        <div class="kpi-title">إجمالي الطلاب</div>
-        <div class="kpi-value" id="kpiStudents">—</div>
-        <div class="kpi-sub">الحالي</div>
+      <div class="bg-white rounded-xl shadow p-4 border-r-4 border-amber-500">
+        <div class="text-slate-500 text-sm">إجمالي الطلاب</div>
+        <div class="mt-1 text-2xl font-extrabold text-amber-700" id="kpiStudents">{{ dash.kpis.students_count if dash and dash.kpis else '—' }}</div>
+        <div class="text-slate-400 text-xs mt-1">الحالي</div>
       </div>
     </div>
-    <div class="charts">
-      <div class="chart-card">
-        <div class="header"><h3>الإيرادات مقابل المصروفات (شهرية)</h3>
-          <select id="revExpType">
+
+    <!-- Charts Responsive Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+      <div class="bg-white rounded-xl shadow p-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-slate-800">الإيرادات مقابل المصروفات (شهرية)</h3>
+          <select id="revExpType" class="rounded-md border-slate-200 text-sm">
             <option value="line">خطّي</option>
             <option value="bar">أعمدة</option>
             <option value="radar">رادار</option>
@@ -49,11 +55,13 @@
             <option value="polarArea">مناطق قطبية (إجمالي)</option>
           </select>
         </div>
-        <canvas id="revExp"></canvas>
+        <div class="mt-3"><canvas id="revExp"></canvas></div>
       </div>
-      <div class="chart-card">
-        <div class="header"><h3>توزيع الطلاب على الفصول</h3>
-          <select id="studDistType">
+
+      <div class="bg-white rounded-xl shadow p-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-slate-800">توزيع الطلاب على الفصول</h3>
+          <select id="studDistType" class="rounded-md border-slate-200 text-sm">
             <option value="doughnut">دونات</option>
             <option value="pie">باي</option>
             <option value="polarArea">مناطق قطبية</option>
@@ -61,11 +69,13 @@
             <option value="radar">رادار</option>
           </select>
         </div>
-        <canvas id="studentsDistribution"></canvas>
+        <div class="mt-3"><canvas id="studentsDistribution"></canvas></div>
       </div>
-      <div class="chart-card">
-        <div class="header"><h3>حوافز مقابل سلفيات المدرسين</h3>
-          <select id="bonusAdvType">
+
+      <div class="bg-white rounded-xl shadow p-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-slate-800">حوافز مقابل سلفيات المدرسين</h3>
+          <select id="bonusAdvType" class="rounded-md border-slate-200 text-sm">
             <option value="bar">أعمدة</option>
             <option value="line">خطّي</option>
             <option value="radar">رادار</option>
@@ -74,23 +84,26 @@
             <option value="polarArea">مناطق قطبية (إجمالي)</option>
           </select>
         </div>
-        <canvas id="bonusAdvance"></canvas>
+        <div class="mt-3"><canvas id="bonusAdvance"></canvas></div>
       </div>
-      <div class="chart-card">
-        <div class="header"><h3>معدل الإشغال للفصول</h3>
-          <select id="occType">
+
+      <div class="bg-white rounded-xl shadow p-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-slate-800">معدل الإشغال للفصول</h3>
+          <select id="occType" class="rounded-md border-slate-200 text-sm">
             <option value="radar">رادار</option>
             <option value="bar">أعمدة</option>
             <option value="line">خطّي</option>
             <option value="polarArea">مناطق قطبية</option>
           </select>
         </div>
-        <canvas id="classroomsOccupancy"></canvas>
+        <div class="mt-3"><canvas id="classroomsOccupancy"></canvas></div>
       </div>
     </div>
   </div>
+{% endblock %}
 
-  <script>
+<script>
     (async function(){
       const brand = '#4e54c8';
       const brand2 = '#8f94fb';
@@ -184,4 +197,4 @@
       }
     })();
   </script>
-{% endblock %}
+ 

@@ -601,6 +601,23 @@
                     <div class="help-text">الفصول المتاحة من قاعدة البيانات</div>
                 </div>
             </div>
+
+            <div class="form-group">
+                <label class="form-label" for="branch_id">
+                    <i class="fas fa-code-branch" style="margin-left: 8px; color: #667eea;"></i>
+                    الفرع
+                    <span class="optional-mark">(اختياري)</span>
+                </label>
+                <select name="branch_id" id="branch_id" class="form-select">
+                    <option value="">— بدون فرع —</option>
+                    {% if branches %}
+                        {% for b in branches %}
+                            <option value="{{ b.id }}">{{ b.name }}</option>
+                        {% endfor %}
+                    {% endif %}
+                </select>
+                <div class="help-text">يمكن تركه فارغًا إذا لم ترغب بربط الفصل بفرع.</div>
+            </div>
             
             <div class="form-row">
                 <div class="form-group">

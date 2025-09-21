@@ -758,35 +758,34 @@
         
         <!-- شريط الأدوات -->
         <div class="action-bar">
-            <div class="filters-container">
-                <select id="filterType" class="filter-select">
-                    <option value="name">البحث باسم الفصل</option>
-                    <option value="type">البحث بنوع الفصل</option>
-                    <option value="grade">البحث بالصف الدراسي</option>
-                </select>
-                
-                <select id="typeFilter" class="filter-select">
+            <form class="filters-container" id="classes-filters" method="get">
+                <select name="type" class="filter-select" id="typeFilter">
                     <option value="">جميع الأنواع</option>
-                    <option value="ابتدائي">ابتدائي</option>
-                    <option value="متوسط">متوسط</option>
+                    {% for t in types %}
+                    <option value="{{ t }}" {% if selected_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
                 </select>
                 
-                <select id="gradeFilter" class="filter-select">
+                <select name="grade" class="filter-select" id="gradeFilter">
                     <option value="">جميع الصفوف</option>
-                    <option value="الأول">الأول</option>
-                    <option value="الثاني">الثاني</option>
-                    <option value="الثالث">الثالث</option>
-                    <option value="الرابع">الرابع</option>
-                    <option value="الخامس">الخامس</option>
-                    <option value="السادس">السادس</option>
-                    <option value="السابع">السابع</option>
-                    <option value="الثامن">الثامن</option>
+                    {% for g in grades %}
+                    <option value="{{ g }}" {% if selected_grade == g %}selected{% endif %}>{{ g }}</option>
+                    {% endfor %}
+                </select>
+
+                <select name="branch_id" class="filter-select" id="branchFilter">
+                    <option value="">جميع الفروع</option>
+                    {% if branches %}
+                        {% for b in branches %}
+                            <option value="{{ b.id }}" {% if selected_branch == (b.id|string) %}selected{% endif %}>{{ b.name }}</option>
+                        {% endfor %}
+                    {% endif %}
                 </select>
                 
                 <div class="search-container">
-                    <input type="text" id="searchInput" class="search-input" placeholder="ابحث باسم الفصل...">
+                    <input type="text" name="q" id="searchInput" class="search-input" placeholder="ابحث باسم الفصل..." value="{{ query_text or '' }}">
                 </div>
-            </div>
+            </form>
             <a href="{{ url_for('admin.add_class') }}" class="add-btn">
                 <i class="fas fa-plus"></i>
                 إضافة فصل جديد
@@ -901,109 +900,27 @@
         updateDateTime();
         setInterval(updateDateTime, 1000);
         
-        // البحث والفلترة المحدثة
+        // البحث والفلترة (إرسال للسيرفر)
         const searchInput = document.getElementById('searchInput');
-        const filterType = document.getElementById('filterType');
         const typeFilter = document.getElementById('typeFilter');
         const gradeFilter = document.getElementById('gradeFilter');
+        const filtersForm = document.getElementById('classes-filters');
         
-        function highlightText(element, searchTerm) {
-            if (!searchTerm) return;
-            
-            const originalText = element.getAttribute('data-original-text') || element.textContent;
-            if (!element.getAttribute('data-original-text')) {
-                element.setAttribute('data-original-text', originalText);
-            }
-            
-            const regex = new RegExp(`(${searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-            const highlightedText = originalText.replace(regex, '<span class="search-highlight">$1</span>');
-            element.innerHTML = highlightedText;
+        let debounceTimer;
+        function submitFiltersDebounced() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => { filtersForm.submit(); }, 300);
         }
         
-        function removeHighlight(element) {
-            const originalText = element.getAttribute('data-original-text');
-            if (originalText) {
-                element.textContent = originalText;
-            }
-        }
+        // إرسال تلقائي عند تغيير الفلاتر
+        typeFilter.addEventListener('change', () => { filtersForm.submit(); });
+        gradeFilter.addEventListener('change', () => { filtersForm.submit(); });
+        const branchFilter = document.getElementById('branchFilter');
+        if (branchFilter) branchFilter.addEventListener('change', () => { filtersForm.submit(); });
+        searchInput.addEventListener('input', submitFiltersDebounced);
         
-        function filterClasses() {
-            const searchTerm = searchInput.value.trim();
-            const searchTermLower = searchTerm.toLowerCase();
-            const filterBy = filterType.value;
-            const typeFilterValue = typeFilter.value;
-            const gradeFilterValue = gradeFilter.value;
-            const rows = document.querySelectorAll('.class-row');
-            
-            rows.forEach(row => {
-                let targetElement, searchText = '';
-                let showRow = true;
-                
-                // إزالة التمييز السابق
-                row.querySelectorAll('[data-original-text]').forEach(el => removeHighlight(el));
-                
-                // فلترة حسب النوع
-                if (typeFilterValue) {
-                    const rowType = row.querySelector('.type-badge').textContent.trim();
-                    if (rowType !== typeFilterValue) {
-                        showRow = false;
-                    }
-                }
-                
-                // فلترة حسب الصف الدراسي
-                if (gradeFilterValue && showRow) {
-                    const rowGrade = row.querySelector('.grade-cell').textContent.trim();
-                    if (rowGrade !== gradeFilterValue) {
-                        showRow = false;
-                    }
-                }
-                
-                // البحث النصي
-                if (searchTerm && showRow) {
-                    if (filterBy === 'name') {
-                        targetElement = row.querySelector('.class-name-cell');
-                        searchText = targetElement.textContent.toLowerCase();
-                    } else if (filterBy === 'type') {
-                        targetElement = row.querySelector('.type-badge');
-                        searchText = targetElement.textContent.toLowerCase();
-                    } else if (filterBy === 'grade') {
-                        targetElement = row.querySelector('.grade-cell');
-                        searchText = targetElement.textContent.toLowerCase();
-                    }
-                    
-                    if (!searchText.includes(searchTermLower)) {
-                        showRow = false;
-                    }
-                }
-                
-                if (showRow) {
-                    row.style.display = '';
-                    if (searchTerm && targetElement) {
-                        highlightText(targetElement, searchTerm);
-                    }
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-        }
-        
-        // أحداث البحث والفلترة
-        searchInput.addEventListener('input', filterClasses);
-        typeFilter.addEventListener('change', filterClasses);
-        gradeFilter.addEventListener('change', filterClasses);
-        filterType.addEventListener('change', function() {
-            searchInput.value = '';
-            filterClasses();
-            
-            // تحديث placeholder
-            if (this.value === 'name') {
-                searchInput.placeholder = 'ابحث باسم الفصل...';
-            } else if (this.value === 'type') {
-                searchInput.placeholder = 'ابحث بنوع الفصل...';
-            } else if (this.value === 'grade') {
-                searchInput.placeholder = 'ابحث بالصف الدراسي...';
-            }
-        });
+        // placeholder ثابت للبحث بالاسم
+        searchInput.placeholder = 'ابحث باسم الفصل...';
         
         // إعداد الرسم البياني
         const ctx = document.getElementById('studentsChart').getContext('2d');

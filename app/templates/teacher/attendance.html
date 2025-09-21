@@ -2,77 +2,154 @@
 {% block title %}تسجيل الحضور{% endblock %}
 {% block header %}تسجيل الحضور{% endblock %}
 {% block content %}
-<form method="get" class="row g-2 align-items-end mb-3">
-  <div class="col-12 col-md-4">
-    <label class="form-label">الفصل</label>
-    <select class="form-select" name="classroom_id" required>
-      <option value="">اختر فصلاً</option>
-      {% for c in classrooms %}
-        <option value="{{ c.id }}" {% if classroom_id==c.id %}selected{% endif %}>{{ c.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="col-12 col-md-4">
-    <label class="form-label">المادة</label>
-    <select class="form-select" name="subject_id" required>
-      <option value="">اختر مادة</option>
-      {% for s in subjects %}
-        <option value="{{ s.id }}" {% if subject_id==s.id %}selected{% endif %}>{{ s.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="col-12 col-md-4">
-    <label class="form-label">اليوم</label>
-    <input type="date" class="form-control" name="day" value="{{ day }}">
-  </div>
-  <div class="col-12">
-    <button class="btn btn-primary">عرض الطلاب</button>
-  </div>
-</form>
+<div class="bg-white rounded-2xl shadow p-4 md:p-6">
+  <form method="get" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+    <div>
+      <label class="block text-sm font-bold text-primary mb-1">الفصل</label>
+      <select class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary" name="classroom_id" required>
+        <option value="">اختر فصلاً</option>
+        {% for c in classrooms %}
+          <option value="{{ c.id }}" {% if classroom_id==c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-bold text-primary mb-1">المادة</label>
+      <select class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary" name="subject_id" required>
+        <option value="">اختر مادة</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}" {% if subject_id==s.id %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-bold text-primary mb-1">اليوم</label>
+      <input type="date" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary" name="day" value="{{ day }}">
+    </div>
+    <div class="md:col-span-3">
+      <button class="inline-flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg hover:brightness-95"><i class="fas fa-users"></i> عرض الطلاب</button>
+    </div>
+  </form>
 
-{% if students %}
-<form method="post" class="table-responsive">
-  <input type="hidden" name="classroom_id" value="{{ classroom_id }}">
-  <input type="hidden" name="subject_id" value="{{ subject_id }}">
-  <input type="hidden" name="day" value="{{ day }}">
-  <table class="table table-striped align-middle">
-    <thead>
-      <tr>
-        <th>الطالب</th>
-        <th class="text-center">حاضر</th>
-        <th class="text-center">غائب</th>
-        <th class="text-center">متأخر</th>
-        <th>ملاحظات</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for st in students %}
-      {% set rec = records.get(st.id) %}
-      {% set cur_status = rec.status if rec else 'present' %}
-      <tr>
-        <td>{{ st.name }}</td>
-        <td class="text-center">
-          <input type="radio" name="status_{{ st.id }}" value="present" {% if cur_status=='present' %}checked{% endif %}>
-        </td>
-        <td class="text-center">
-          <input type="radio" name="status_{{ st.id }}" value="absent" {% if cur_status=='absent' %}checked{% endif %}>
-        </td>
-        <td class="text-center">
-          <input type="radio" name="status_{{ st.id }}" value="late" {% if cur_status=='late' %}checked{% endif %}>
-        </td>
-        <td>
-          <input type="text" class="form-control form-control-sm" name="notes_{{ st.id }}" value="{{ rec.notes if rec else '' }}" placeholder="اختياري">
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  <div class="d-flex gap-2">
-    <button class="btn btn-success">حفظ الحضور</button>
-    <a class="btn btn-outline-secondary" href="{{ url_for('teacher_portal.dashboard') }}">رجوع</a>
-  </div>
-</form>
-{% elif classroom_id and subject_id %}
-<div class="alert alert-info">لا يوجد طلاب في هذا الفصل.</div>
-{% endif %}
+  {% if students %}
+  <form method="post">
+    <input type="hidden" name="classroom_id" value="{{ classroom_id }}">
+    <input type="hidden" name="subject_id" value="{{ subject_id }}">
+    <input type="hidden" name="day" value="{{ day }}">
+    <!-- أدوات الجدول -->
+    <div class="flex flex-col md:flex-row items-stretch md:items-center gap-2 mb-3">
+      <div class="relative md:ms-auto">
+        <input id="studentSearch" type="text" placeholder="ابحث عن طالب.." class="w-full md:w-64 border rounded-lg ps-9 pe-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary" />
+        <i class="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+      </div>
+      <button type="button" id="markAllPresent" class="inline-flex items-center gap-2 bg-emerald-600 text-white px-3 py-2 rounded-lg hover:brightness-95">
+        <i class="fas fa-check-double"></i>
+        تحديد الكل حاضر
+      </button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-[720px] w-full text-center">
+        <thead>
+          <tr class="bg-indigo-50 text-primary">
+            <th class="p-3 text-right">اسم الطالب</th>
+            <th class="p-3">حاضر</th>
+            <th class="p-3">غائب</th>
+            <th class="p-3">متأخر</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y" id="studentsBody">
+          {% for st in students %}
+          {% set rec = records.get(st.id) %}
+          {% set cur_status = rec.status if rec else 'present' %}
+          <tr class="hover:bg-gray-50" data-st-name="{{ st.name | lower }}">
+            <td class="p-3 text-right font-bold text-gray-700">{{ st.name }}</td>
+            <td class="p-3">
+              <input type="checkbox" class="status-toggle" data-st-id="{{ st.id }}" data-val="present" {% if cur_status=='present' %}checked{% endif %}>
+            </td>
+            <td class="p-3">
+              <input type="checkbox" class="status-toggle" data-st-id="{{ st.id }}" data-val="absent" {% if cur_status=='absent' %}checked{% endif %}>
+            </td>
+            <td class="p-3">
+              <input type="checkbox" class="status-toggle" data-st-id="{{ st.id }}" data-val="late" {% if cur_status=='late' %}checked{% endif %}>
+            </td>
+          </tr>
+          <input type="hidden" name="status_{{ st.id }}" id="status_{{ st.id }}" value="{{ cur_status }}">
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center gap-2 mt-4">
+      <button class="bg-green-600 text-white px-5 py-2 rounded-lg hover:brightness-95"><i class="fas fa-save"></i> حفظ الحضور</button>
+      <a class="px-4 py-2 rounded-lg border text-primary hover:bg-gray-50" href="{{ url_for('teacher_portal.timetables') }}">رجوع</a>
+    </div>
+  </form>
+  {% elif classroom_id and subject_id %}
+    <div class="bg-blue-50 text-blue-700 rounded-lg p-4">لا يوجد طلاب في هذا الفصل.</div>
+  {% endif %}
+</div>
+
+<script>
+  // جعل checkboxes متبادلة لكل طالب وتحديث القيمة المخفية status_{id}
+  (function(){
+    function setDefaultIfNone(stId){
+      const inputs = document.querySelectorAll(`.status-toggle[data-st-id='${stId}']`);
+      const anyChecked = Array.from(inputs).some(i => i.checked);
+      if(!anyChecked){
+        const present = document.querySelector(`.status-toggle[data-st-id='${stId}'][data-val='present']`);
+        if(present){ present.checked = true; document.getElementById(`status_${stId}`).value = 'present'; }
+      }
+    }
+    function bumpRow(stId){
+      try{
+        const row = document.querySelector(`.status-toggle[data-st-id='${stId}']`)?.closest('tr');
+        if(!row) return;
+        row.classList.add('ring-2','ring-primary/40','bg-amber-50');
+        setTimeout(()=>{ row.classList.remove('ring-2','ring-primary/40','bg-amber-50'); }, 500);
+      }catch{}
+    }
+    document.addEventListener('change', function(e){
+      const el = e.target;
+      if(!el.classList || !el.classList.contains('status-toggle')) return;
+      const stId = el.getAttribute('data-st-id');
+      const val = el.getAttribute('data-val');
+      // ألغِ بقية الخيارات لنفس الطالب
+      document.querySelectorAll(`.status-toggle[data-st-id='${stId}']`).forEach(cb => {
+        cb.checked = (cb === el);
+      });
+      // حدّث الحقل المخفي
+      const hidden = document.getElementById(`status_${stId}`);
+      if(hidden){ hidden.value = val; }
+      // ضمان افتراضي حاضر لو ألغى الكلّ
+      setTimeout(()=>setDefaultIfNone(stId), 0);
+      bumpRow(stId);
+    });
+
+    // تحديد الكل حاضر
+    const btnAll = document.getElementById('markAllPresent');
+    if(btnAll){
+      btnAll.addEventListener('click', function(){
+        document.querySelectorAll('.status-toggle[data-val="present"]').forEach(cb => {
+          const stId = cb.getAttribute('data-st-id');
+          cb.checked = true;
+          document.querySelectorAll(`.status-toggle[data-st-id='${stId}']`).forEach(other => { if(other !== cb) other.checked = false; });
+          const hidden = document.getElementById(`status_${stId}`);
+          if(hidden) hidden.value = 'present';
+        });
+      });
+    }
+
+    // بحث الطلاب
+    const search = document.getElementById('studentSearch');
+    if(search){
+      search.addEventListener('input', function(){
+        const q = (this.value || '').trim().toLowerCase();
+        document.querySelectorAll('#studentsBody tr').forEach(tr => {
+          const name = (tr.getAttribute('data-st-name') || '').toLowerCase();
+          tr.style.display = (!q || name.includes(q)) ? '' : 'none';
+        });
+      });
+    }
+  })();
+</script>
 {% endblock %}

@@ -4,38 +4,106 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}لوحة التقارير{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="stylesheet" href="/static/reports/reports.css">
 </head>
 <body>
-  <div class="layout {% block layout_class %}with-sidebar{% endblock %}">
+  <!-- ترويسة بسيطة -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-row-reverse items-center justify-between">
+      <div class="font-extrabold text-slate-800 flex items-center gap-2">
+        <span class="text-xl">📊</span>
+        <span>لوحة التقارير</span>
+      </div>
+      <!-- زر القائمة للجوال -->
+      <button id="reportsMenuBtn" class="md:hidden inline-flex items-center gap-2 px-3 py-2 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none">
+        <i class="fa fa-bars"></i>
+        <span>القائمة</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="min-h-screen">
     {% block sidebar %}
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-icon">📊</div>
-        <div class="brand-text">
-          <div class="brand-title">لوحة التقارير</div>
-          <div class="brand-sub">تقارير النظام</div>
+    <aside id="reportsSidebar"
+           class="fixed top-0 right-0 h-screen w-64 bg-slate-800 text-slate-100 z-40 transform translate-x-full md:translate-x-0 transition-transform duration-300">
+      <div class="px-4 py-4 border-b border-slate-700 flex items-center gap-3">
+        <div class="text-2xl">📊</div>
+        <div>
+          <div class="text-white font-extrabold">لوحة التقارير</div>
+          <div class="text-slate-300 text-xs">تقارير النظام</div>
         </div>
       </div>
-      <nav class="nav">
-        <div class="nav-section">التقارير</div>
-        <a class="nav-item{% if request.path == '/admin/reports/subjects' %} active{% endif %}" href="/admin/reports/subjects">📚 المواد</a>
-        <a class="nav-item{% if request.path == '/admin/reports/teachers' %} active{% endif %}" href="/admin/reports/teachers">👨‍🏫 المدرسون</a>
-        <a class="nav-item{% if request.path == '/admin/reports/students' %} active{% endif %}" href="/admin/reports/students">👨‍🎓 الطلاب</a>
-        <a class="nav-item{% if request.path == '/admin/reports/exams' %} active{% endif %}" href="/admin/reports/exams">🗓️ الامتحانات</a>
-        <a class="nav-item{% if request.path == '/admin/reports/finance' %} active{% endif %}" href="/admin/reports/finance">💰 المالية</a>
-        <a class="nav-item{% if request.path == '/admin/reports/classrooms' %} active{% endif %}" href="/admin/reports/classrooms">🏫 الفصول</a>
-        <a class="nav-item{% if request.path == '/admin/reports/timetables' %} active{% endif %}" href="/admin/reports/timetables">📅 الجداول</a>
+      <nav class="py-3 px-2 space-y-1">
+        <div class="px-2 text-xs uppercase tracking-wide text-slate-400">التقارير</div>
+        <a class="block px-3 py-2 rounded-lg hover:bg-slate-700 {% if request.path == '/admin/reports/subjects' %} bg-slate-900 {% endif %}"
+           href="/admin/reports/subjects">📚 المواد</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-slate-700 {% if request.path == '/admin/reports/teachers' %} bg-slate-900 {% endif %}"
+           href="/admin/reports/teachers">👨‍🏫 المدرسون</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-slate-700 {% if request.path == '/admin/reports/students' %} bg-slate-900 {% endif %}"
+           href="/admin/reports/students">👨‍🎓 الطلاب</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-slate-700 {% if request.path == '/admin/reports/exams' %} bg-slate-900 {% endif %}"
+           href="/admin/reports/exams">🗓️ الامتحانات</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-slate-700 {% if request.path == '/admin/reports/finance' %} bg-slate-900 {% endif %}"
+           href="/admin/reports/finance">💰 المالية</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-slate-700 {% if request.path == '/admin/reports/classrooms' %} bg-slate-900 {% endif %}"
+           href="/admin/reports/classrooms">🏫 الفصول</a>
+        <a class="block px-3 py-2 rounded-lg hover:bg-slate-700 {% if request.path == '/admin/reports/timetables' %} bg-slate-900 {% endif %}"
+           href="/admin/reports/timetables">📅 الجداول</a>
       </nav>
     </aside>
     {% endblock %}
 
-    <main class="content">
-      {% block header %}{% endblock %}
-      {% block content %}{% endblock %}
+    <!-- غطاء للجوال يظهر عند فتح القائمة -->
+    <div id="reportsOverlay" class="fixed inset-0 bg-black/40 z-30 hidden md:hidden"></div>
+
+    <main class="bg-slate-50 min-w-0 md:pr-64">
+      <div class="max-w-7xl mx-auto px-4 py-4">
+        {% block header %}{% endblock %}
+        {% block content %}{% endblock %}
+      </div>
     </main>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="/static/reports/charts.js"></script>
+  {# Flash toast notifications #}
+  {% include 'partials/flash_toast.html' %}
+  <script>
+    (function(){
+      const btn = document.getElementById('reportsMenuBtn');
+      const sb  = document.getElementById('reportsSidebar');
+      const ovl = document.getElementById('reportsOverlay');
+      function openSidebar(){
+        if(!sb) return;
+        sb.classList.remove('translate-x-full');
+        sb.classList.add('translate-x-0');
+        if(ovl) ovl.classList.remove('hidden');
+      }
+      function closeSidebar(){
+        if(!sb) return;
+        sb.classList.add('translate-x-full');
+        sb.classList.remove('translate-x-0');
+        if(ovl) ovl.classList.add('hidden');
+      }
+      if(btn){ btn.addEventListener('click', (e)=>{ e.stopPropagation(); openSidebar(); }); }
+      if(ovl){ ovl.addEventListener('click', closeSidebar); }
+      document.addEventListener('click', function(e){
+        if(window.innerWidth >= 768) return; // desktop stays open
+        const inside = sb && sb.contains(e.target);
+        const onBtn = btn && btn.contains(e.target);
+        if(!inside && !onBtn){ closeSidebar(); }
+      });
+      // Ensure correct state on resize
+      window.addEventListener('resize', ()=>{
+        if(window.innerWidth >= 768){
+          if(sb){ sb.classList.remove('translate-x-full'); sb.classList.add('translate-x-0'); }
+          if(ovl){ ovl.classList.add('hidden'); }
+        } else {
+          if(sb){ sb.classList.add('translate-x-full'); sb.classList.remove('translate-x-0'); }
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

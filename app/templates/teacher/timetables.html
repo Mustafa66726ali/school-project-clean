@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}الجداول الدراسية{% endblock %}
+{% block header %}الجداول الدراسية{% endblock %}
+
+{% block content %}
+<div class="layout">
+  <aside class="sidebar" aria-label="قائمة المدرّس">
+    <div class="sb-head">
+      <span class="logo">مدرّس</span>
+    </div>
+    <nav class="sb-nav">
+      <a class="sb-link" href="{{ url_for('teacher_portal.accounting') }}"><i class="fas fa-calculator"></i> المحاسبة</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.classes') }}"><i class="fas fa-chalkboard"></i> فصولي</a>
+      <a class="sb-link active" href="{{ url_for('teacher_portal.timetables') }}"><i class="fas fa-table"></i> الجداول الدراسية</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.attendance_manage') }}"><i class="fas fa-user-check"></i> الحضور</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.grades') }}"><i class="fas fa-marker"></i> النتائج</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.messages') }}"><i class="fas fa-paper-plane"></i> الرسائل</a>
+    </nav>
+  </aside>
+
+  <main class="content">
+    <header class="flex items-center gap-3 bg-white/80 backdrop-blur rounded-xl shadow-sm p-4 mb-4">
+      <div class="flex items-center gap-2 text-primary">
+        <i class="fas fa-table text-primary"></i>
+        <h2 class="m-0 text-lg font-bold">الجداول الدراسية</h2>
+      </div>
+      <div class="ms-auto"></div>
+    </header>
+
+    <section class="bg-white rounded-2xl shadow p-4 md:p-6">
+      <div class="flex flex-col md:flex-row md:items-center gap-3 mb-4">
+        <div class="text-primary font-bold">اختر الفصل</div>
+        <form method="get" id="classForm" class="ms-auto">
+          <select name="classroom_id" id="classroom_id" class="border rounded-lg px-3 py-2 min-w-[220px] focus:outline-none focus:ring-2 focus:ring-primary" onchange="document.getElementById('classForm').submit()">
+            {% if not classrooms %}
+              <option value="">لا توجد فصول مرتبطة بحسابك</option>
+            {% else %}
+              {% for c in classrooms %}
+                <option value="{{ c.id }}" {% if selected_classroom and c.id == selected_classroom.id %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            {% endif %}
+          </select>
+        </form>
+      </div>
+
+      {% if not selected_classroom %}
+        <div class="bg-blue-50 text-blue-700 rounded-lg p-4">لا توجد فصول مرتبطة بحسابك لعرض جدولها.</div>
+      {% else %}
+        {% set days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'] %}
+
+        <!-- Legend -->
+        <div class="flex items-center gap-3 text-sm text-gray-600 mb-3">
+          <span class="inline-flex items-center gap-2"><span class="inline-block w-3 h-3 rounded bg-yellow-400 border border-yellow-500"></span> موادي</span>
+          <span class="inline-flex items-center gap-2"><span class="inline-block w-3 h-3 rounded bg-gray-200 border border-gray-300"></span> مواد أخرى</span>
+        </div>
+
+        <!-- Single responsive grid with horizontal scroll on small screens -->
+        <div class="overflow-x-auto rounded-xl border border-gray-200">
+          <div class="min-w-[900px]">
+            <div class="grid" style="grid-template-columns: 150px repeat(8, minmax(90px,1fr));">
+              <!-- Header Row -->
+              <div class="bg-primary text-white font-bold text-center p-3 sticky top-0 z-10 rounded-tl-xl">اليوم / الحصة</div>
+              {% for p in range(1,9) %}
+                <div class="bg-primary/90 text-white font-bold text-center p-3 sticky top-0 z-10 {{ 'rounded-tr-xl' if loop.last }}">الحصة {{ p }}</div>
+              {% endfor %}
+
+              {% for day in days %}
+                <!-- Day label -->
+                <div class="bg-indigo-50 text-primary font-bold text-center p-4 border-l-4 border-primary sticky right-0 z-10">{{ day }}</div>
+                {% for p in range(1,9) %}
+                  {% set cell = (schedule.get(day, {}).get(p|string) if schedule else None) %}
+                  {% set sid = (cell.get('subject_id') if cell else None) %}
+                  {% set sid_str = sid|string if sid is not none else '' %}
+                  {% set is_mine = sid and (sid in teacher_subject_ids or sid_str in teacher_subject_ids) %}
+                  <div class="p-3 text-center border border-gray-100 {{ 'bg-yellow-50' if is_mine else 'bg-white' }}">
+                    {% if sid %}
+                      {% if is_mine %}
+                        <a class="block w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 rounded-lg" href="{{ url_for('teacher_portal.attendance', classroom_id=(selected_classroom.id if selected_classroom else None), subject_id=sid) }}" title="فتح صفحة الحضور لهذه المادة" aria-label="أخذ حضور {{ subject_map.get(sid_str, 'مادة') }}">
+                          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border bg-yellow-400 text-gray-900 border-yellow-500 hover:brightness-95 transition">
+                            {{ subject_map.get(sid_str, 'مادة') }}
+                          </span>
+                        </a>
+                      {% else %}
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border bg-gray-100 text-gray-700 border-gray-300">{{ subject_map.get(sid_str, 'مادة') }}</span>
+                      {% endif %}
+                    {% else %}
+                      <span class="text-gray-400 text-sm">غير مخصص</span>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              {% endfor %}
+
+              <!-- Period times row -->
+              <div class="bg-indigo-50 text-primary font-bold text-center p-3">الأوقات</div>
+              {% for p in range(1,9) %}
+                {% set t = period_times.get(p|string, {}) if period_times else {} %}
+                <div class="p-3 text-center text-gray-500 text-sm">{{ (t.get('start') or '') }} {% if t.get('start') and t.get('end') %}-{% endif %} {{ (t.get('end') or '') }}</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </section>
+  </main>
+</div>
+{% endblock %}

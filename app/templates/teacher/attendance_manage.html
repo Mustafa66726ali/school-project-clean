@@ -1,0 +1,377 @@
+{% extends 'base.html' %}
+{% block title %}إدارة الحضور{% endblock %}
+{% block header %}إدارة الحضور{% endblock %}
+
+{% block content %}
+<div class="layout">
+  <aside class="sidebar" aria-label="قائمة المدرّس">
+    <div class="sb-head">
+      <span class="logo">مدرّس</span>
+    </div>
+    <nav class="sb-nav">
+      <a class="sb-link" href="{{ url_for('teacher_portal.accounting') }}"><i class="fas fa-calculator"></i> المحاسبة</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.classes') }}"><i class="fas fa-chalkboard"></i> فصولي</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.timetables') }}"><i class="fas fa-table"></i> الجداول الدراسية</a>
+      <a class="sb-link active" href="{{ url_for('teacher_portal.attendance_manage') }}"><i class="fas fa-user-check"></i> إدارة الحضور</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.grades') }}"><i class="fas fa-marker"></i> النتائج</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.messages') }}"><i class="fas fa-paper-plane"></i> الرسائل</a>
+    </nav>
+  </aside>
+
+  <main class="content">
+    <header class="flex items-center gap-3 bg-white/80 backdrop-blur rounded-xl shadow-sm p-4 mb-4">
+      <a href="{{ url_for('teacher_portal.dashboard') }}" class="inline-flex items-center justify-center w-10 h-10 rounded-lg border hover:bg-gray-50" title="رجوع للوحة المدرّس">
+        <i class="fas fa-arrow-right"></i>
+      </a>
+      <h2 class="m-0 text-lg font-bold">إدارة الحضور</h2>
+      <div class="ms-auto"></div>
+    </header>
+
+    <section class="space-y-4">
+      <!-- Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl shadow p-4">
+          <div class="text-sm text-gray-500">اليوم</div>
+          <div class="text-3xl font-extrabold text-primary">{{ stats.today }}%</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4">
+          <div class="text-sm text-gray-500">الأسبوع</div>
+          <div class="text-3xl font-extrabold text-primary">{{ stats.week }}%</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4">
+          <div class="text-sm text-gray-500">الشهر</div>
+          <div class="text-3xl font-extrabold text-primary">{{ stats.month }}%</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4">
+          <div class="text-sm text-gray-500">الكلّي</div>
+          <div class="text-3xl font-extrabold text-primary">{{ stats.all }}%</div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <form id="filtersForm" method="get" class="bg-white rounded-xl shadow p-4 grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+        <div>
+          <label class="block text-sm font-bold text-primary mb-1">المادة</label>
+          <select id="filterSubject" name="subject_id" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+            <option value="">كل المواد</option>
+            {% for s in subjects %}
+              <option value="{{ s.id }}" {% if subject_id==s.id %}selected{% endif %}>{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-primary mb-1">التاريخ</label>
+          <input id="filterDay" type="date" name="day" value="{{ day }}" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-primary mb-1">الفصل</label>
+          <select id="filterClassroom" name="classroom_id" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+            <option value="">كل الفصول</option>
+            {% for c in classrooms %}
+              <option value="{{ c.id }}" {% if classroom_id==c.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-primary mb-1">الحالة</label>
+          <select id="filterStatus" name="status" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+            <option value="" {% if not status %}selected{% endif %}>كل الحالات</option>
+            <option value="present" {% if status=='present' %}selected{% endif %}>حاضر</option>
+            <option value="absent" {% if status=='absent' %}selected{% endif %}>غائب</option>
+            <option value="late" {% if status=='late' %}selected{% endif %}>متأخر</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-bold text-primary mb-1">بحث باسم الطالب</label>
+          <div class="relative">
+            <input id="searchBox" type="text" name="q" value="{{ q }}" placeholder="اكتب اسم الطالب للبحث" class="w-full border rounded-lg ps-9 pe-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary" />
+            <i class="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+          </div>
+        </div>
+        <div class="md:col-span-6 flex items-center gap-2">
+          <a href="{{ url_for('teacher_portal.attendance_manage') }}" class="px-4 py-2 rounded-lg border hover:bg-gray-50"><i class="fas fa-undo"></i> إعادة الضبط</a>
+          <a href="{{ url_for('teacher_portal.attendance_manage_export_csv', subject_id=subject_id, day=day, classroom_id=classroom_id, status=status, q=q) }}" class="px-4 py-2 rounded-lg border hover:bg-gray-50 text-emerald-700"><i class="fas fa-file-csv"></i> تصدير CSV</a>
+          <a href="{{ url_for('teacher_portal.attendance_manage_export_pdf', subject_id=subject_id, day=day, classroom_id=classroom_id, status=status, q=q) }}" class="px-4 py-2 rounded-lg border hover:bg-gray-50 text-red-700"><i class="fas fa-file-pdf"></i> تصدير PDF</a>
+        </div>
+      </form>
+
+      <!-- Table -->
+      <div class="bg-white rounded-xl shadow p-4">
+        <div class="overflow-x-auto">
+          <table class="min-w-[900px] w-full text-center">
+            <thead>
+              <tr class="bg-indigo-50 text-primary">
+                <th class="p-3 text-right">الطالب</th>
+                <th class="p-3">المادة</th>
+                <th class="p-3">الحالة</th>
+                <th class="p-3">الوقت</th>
+                <th class="p-3">الحصة</th>
+                <th class="p-3">اليوم</th>
+                <th class="p-3">التاريخ</th>
+                <th class="p-3">الفصل</th>
+                <th class="p-3">تفاصيل</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" id="recordsBody">
+              {% for r in records %}
+              <tr class="hover:bg-gray-50" data-st-name="{{ r.student.name|lower }}" data-st-name-plain="{{ r.student.name }}" data-st-id="{{ r.student_id }}">
+                <td class="p-3 text-right font-bold text-gray-700"><span class="nameText">{{ r.student.name }}</span></td>
+                <td class="p-3">{{ r.subject.name }}</td>
+                <td class="p-3">
+                  {% set color = 'text-emerald-700 bg-emerald-50 border-emerald-200' if r.status=='present' else ('text-red-700 bg-red-50 border-red-200' if r.status=='absent' else 'text-amber-700 bg-amber-50 border-amber-200') %}
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border {{ color }}">
+                    {{ 'حاضر' if r.status=='present' else ('غائب' if r.status=='absent' else 'متأخر') }}
+                  </span>
+                </td>
+                <td class="p-3">{{ r.created_at.strftime('%H:%M') if r.created_at else '-' }}</td>
+                <td class="p-3">-</td>
+                <td class="p-3">{{ r.day.strftime('%A') }}</td>
+                <td class="p-3">{{ r.day.strftime('%Y-%m-%d') }}</td>
+                <td class="p-3">{{ r.classroom.name if r.classroom else '-' }}</td>
+                <td class="p-3">
+                  <button type="button" class="px-3 py-1 rounded-lg border text-primary hover:bg-gray-50 btn-stats" data-st-id="{{ r.student_id }}" data-st-name="{{ r.student.name }}">
+                    <i class="fas fa-chart-pie"></i>
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="bg-white rounded-xl shadow p-4 space-y-6">
+        <h3 class="text-lg font-bold text-primary">الرسوم البيانية</h3>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div>
+            <div class="text-sm text-gray-500 mb-2">نسبة الحضور حسب المادة + توزيع حاضر/غائب/متأخر</div>
+            <div id="chartPerSubject" class="w-full h-[340px]"></div>
+          </div>
+          <div>
+            <div class="text-sm text-gray-500 mb-2">نسبة الحضور حسب شهور السنة الحالية</div>
+            <div id="chartMonths" class="w-full h-[340px]"></div>
+          </div>
+        </div>
+        <div>
+          <div class="text-sm text-gray-500 mb-2">نسبة الحضور حسب أيام الأسبوع</div>
+          <div id="chartWeekdays" class="w-full h-[320px]"></div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+</div>
+
+<!-- Modal -->
+<div id="statsModal" class="fixed inset-0 z-50 hidden items-center justify-center">
+  <div class="absolute inset-0 bg-black/40"></div>
+  <div class="relative bg-white rounded-2xl shadow-xl w-[95vw] max-w-3xl p-6">
+    <div class="flex items-center gap-2 mb-4">
+      <h3 class="text-xl font-extrabold text-primary" id="statsTitle">إحصاءات الطالب</h3>
+      <div class="ms-auto"></div>
+      <button type="button" id="closeModal" class="w-10 h-10 rounded-lg border hover:bg-gray-50"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="statsContent" class="space-y-4">
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-xl shadow p-4">
+          <div class="text-sm text-gray-500">تراكمي</div>
+          <div id="stOverall" class="text-2xl font-extrabold text-primary">-</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4">
+          <div class="text-sm text-gray-500">شهري</div>
+          <div id="stMonthly" class="text-2xl font-extrabold text-primary">-</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4">
+          <div class="text-sm text-gray-500">سنوي</div>
+          <div id="stYearly" class="text-2xl font-extrabold text-primary">-</div>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4 overflow-x-auto">
+        <table class="min-w-[500px] w-full text-center">
+          <thead>
+            <tr class="bg-indigo-50 text-primary">
+              <th class="p-3">المادة</th>
+              <th class="p-3">تراكمي</th>
+              <th class="p-3">شهري</th>
+              <th class="p-3">سنوي</th>
+            </tr>
+          </thead>
+          <tbody id="perSubjectBody" class="divide-y"></tbody>
+        </table>
+      </div>
+      <div class="flex items-center justify-end">
+        <button type="button" id="closeModal2" class="px-4 py-2 rounded-lg border hover:bg-gray-50">إغلاق</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="chartsData" type="application/json">{{ charts | tojson }}</script>
+<script>
+  // تصفية بالاسم أعلى الجدول دون إعادة تحميل
+  (function(){
+    const search = document.getElementById('searchBox');
+    const body = document.getElementById('recordsBody');
+    function highlight(textEl, original, q){
+      if(!q){ textEl.textContent = original; return; }
+      const idx = original.toLowerCase().indexOf(q);
+      if(idx === -1){ textEl.textContent = original; return; }
+      const before = original.slice(0, idx);
+      const match = original.slice(idx, idx + q.length);
+      const after = original.slice(idx + q.length);
+      textEl.innerHTML = `${before}<span class="bg-yellow-200">${match}</span>${after}`;
+    }
+    if(search && body){
+      let t;
+      search.addEventListener('input', function(){
+        clearTimeout(t);
+        t = setTimeout(()=>{
+          const q = (search.value || '').trim().toLowerCase();
+          body.querySelectorAll('tr').forEach(tr => {
+            const name = (tr.getAttribute('data-st-name') || '').toLowerCase();
+            const visible = (!q || name.includes(q));
+            tr.style.display = visible ? '' : 'none';
+            const plain = tr.getAttribute('data-st-name-plain') || '';
+            const nameEl = tr.querySelector('.nameText');
+            if(nameEl){ highlight(nameEl, plain, q); }
+          });
+        }, 100);
+      });
+    }
+  })();
+
+  // مودال إحصاءات الطالب
+  (function(){
+    const modal = document.getElementById('statsModal');
+    function openModal(){ modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    function closeModal(){ modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    document.getElementById('closeModal')?.addEventListener('click', closeModal);
+    document.getElementById('closeModal2')?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e)=>{ if(e.target === modal) closeModal(); });
+
+    document.querySelectorAll('.btn-stats').forEach(btn => {
+      btn.addEventListener('click', async function(){
+        const stId = this.getAttribute('data-st-id');
+        const stName = this.getAttribute('data-st-name');
+        document.getElementById('statsTitle').textContent = 'إحصاءات: ' + stName;
+        try{
+          const url = "{{ url_for('teacher_portal.api_student_stats') }}" + '?student_id=' + encodeURIComponent(stId);
+          const res = await fetch(url, { headers: { 'Accept': 'application/json' }});
+          const json = await res.json();
+          if(!json.ok){ throw new Error(json.error || 'error'); }
+          const d = json.data || {};
+          document.getElementById('stOverall').textContent = (d.overall ?? 0) + '%';
+          document.getElementById('stMonthly').textContent = (d.monthly ?? 0) + '%';
+          document.getElementById('stYearly').textContent = (d.yearly ?? 0) + '%';
+          const tbody = document.getElementById('perSubjectBody');
+          tbody.innerHTML = '';
+          (d.per_subject || []).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td class="p-3 text-right">${item.subject_name}</td>
+              <td class="p-3">${item.overall}%</td>
+              <td class="p-3">${item.monthly}%</td>
+              <td class="p-3">${item.yearly}%</td>
+            `;
+            tbody.appendChild(tr);
+          });
+          openModal();
+        }catch(err){
+          alert('تعذّر جلب بيانات الطالب');
+        }
+      });
+    });
+  })();
+
+  // فلاتر فورية للمواد والتاريخ والفصل والحالة
+  (function(){
+    const form = document.getElementById('filtersForm');
+    const sub = document.getElementById('filterSubject');
+    const day = document.getElementById('filterDay');
+    const cls = document.getElementById('filterClassroom');
+    const st  = document.getElementById('filterStatus');
+    if(form && sub){ sub.addEventListener('change', ()=> form.submit()); }
+    if(form && day){ day.addEventListener('change', ()=> form.submit()); }
+    if(form && cls){ cls.addEventListener('change', ()=> form.submit()); }
+    if(form && st){  st.addEventListener('change',  ()=> form.submit()); }
+  })();
+
+  // Plotly charts
+  (function(){
+    var chartsEl = document.getElementById('chartsData');
+    var CHARTS = {};
+    try { CHARTS = JSON.parse(chartsEl ? chartsEl.textContent : '{}'); } catch(e) { CHARTS = {}; }
+    function get(obj, path, fallback){
+      try{
+        var cur = obj; for(var i=0;i<path.length;i++){ cur = cur[path[i]]; if(cur === undefined || cur === null) return fallback; }
+        return cur;
+      }catch(e){ return fallback; }
+    }
+    function renderCharts(){
+      // Per subject grouped bars: present/absent/late + line overall
+      var labels = get(CHARTS, ['per_subject','labels'], []);
+      var present = get(CHARTS, ['per_subject','present'], []);
+      var absent  = get(CHARTS, ['per_subject','absent'], []);
+      var late    = get(CHARTS, ['per_subject','late'], []);
+      var overall = get(CHARTS, ['per_subject','overall'], []);
+      var tPresent = { x: labels, y: present, name: 'حاضر', type: 'bar', marker: {color: '#10b981', line:{color:'#059669', width:1}}, text: present.map(v=>v+'%'), textposition:'auto', texttemplate:'%{y:.0f}%'};
+      var tAbsent  = { x: labels, y: absent,  name: 'غائب', type: 'bar', marker: {color: '#ef4444', line:{color:'#dc2626', width:1}}, text: absent.map(v=>v+'%'), textposition:'auto', texttemplate:'%{y:.0f}%'};
+      var tLate    = { x: labels, y: late,    name: 'متأخر', type: 'bar', marker: {color: '#f59e0b', line:{color:'#d97706', width:1}}, text: late.map(v=>v+'%'), textposition:'auto', texttemplate:'%{y:.0f}%'};
+      var tOverall = { x: labels, y: overall, name: 'الإجمالي', type: 'scatter', mode: 'lines+markers', yaxis: 'y2', line: {color: '#4f46e5', width:3}, marker:{size:6} };
+      Plotly.newPlot('chartPerSubject', [tPresent, tAbsent, tLate, tOverall], {
+        barmode: 'group', bargap: 0.18, bargroupgap: 0.06,
+        legend: {orientation: 'h', x:0, y:1.15, font:{family:'Tajawal, Cairo, Segoe UI', size:12}},
+        margin: {t: 40, r: 20, l: 40, b: 70},
+        font: {family:'Tajawal, Cairo, Segoe UI', size:12, color:'#111827'},
+        paper_bgcolor:'#ffffff', plot_bgcolor:'#ffffff',
+        xaxis: {tickangle: -20, showgrid:true, gridcolor:'#f3f4f6', zeroline:false},
+        yaxis: {title: '% حضور', showgrid:true, gridcolor:'#e5e7eb', rangemode:'tozero'},
+        yaxis2: {overlaying: 'y', side: 'right', visible: false},
+        hovermode:'x unified', hoverlabel:{namelength:-1, bgcolor:'#111827', font:{color:'#fff'}},
+      }, {displayModeBar: false, responsive: true});
+
+      // Months chart
+      var mLabels = get(CHARTS, ['months','labels'], []);
+      var mValues = get(CHARTS, ['months','values'], []);
+      Plotly.newPlot('chartMonths', [{
+        x: mLabels, y: mValues, type: 'bar', name:'% حضور',
+        marker:{color: '#38bdf8', line:{color:'#0ea5e9', width:1}},
+        text: mValues.map(v=>v+'%'), textposition:'auto', texttemplate:'%{y:.0f}%',
+        hovertemplate:'الشهر: %{x}<br>الحضور: %{y:.0f}%<extra></extra>'
+      }], {
+        margin: {t: 40, r: 20, l: 40, b: 40},
+        font: {family:'Tajawal, Cairo, Segoe UI', size:12, color:'#111827'},
+        paper_bgcolor:'#ffffff', plot_bgcolor:'#ffffff',
+        xaxis:{showgrid:true, gridcolor:'#f3f4f6'},
+        yaxis: {title: '% حضور', showgrid:true, gridcolor:'#e5e7eb', rangemode:'tozero'},
+        hoverlabel:{bgcolor:'#111827', font:{color:'#fff'}},
+      }, {displayModeBar: false, responsive: true});
+
+      // Weekdays chart
+      var wLabels = get(CHARTS, ['weekdays','labels'], []);
+      var wValues = get(CHARTS, ['weekdays','values'], []);
+      Plotly.newPlot('chartWeekdays', [{
+        x: wLabels, y: wValues, type: 'bar', name:'% حضور',
+        marker:{color: '#34d399', line:{color:'#10b981', width:1}},
+        text: wValues.map(v=>v+'%'), textposition:'auto', texttemplate:'%{y:.0f}%',
+        hovertemplate:'اليوم: %{x}<br>الحضور: %{y:.0f}%<extra></extra>'
+      }], {
+        margin: {t: 40, r: 20, l: 40, b: 40},
+        font: {family:'Tajawal, Cairo, Segoe UI', size:12, color:'#111827'},
+        paper_bgcolor:'#ffffff', plot_bgcolor:'#ffffff',
+        xaxis:{showgrid:true, gridcolor:'#f3f4f6'},
+        yaxis: {title: '% حضور', showgrid:true, gridcolor:'#e5e7eb', rangemode:'tozero'},
+        hoverlabel:{bgcolor:'#111827', font:{color:'#fff'}},
+      }, {displayModeBar: false, responsive: true});
+    }
+    function ensurePlotly(cb){
+      if(window.Plotly){ cb(); return; }
+      var s = document.createElement('script');
+      s.src = 'https://cdn.plot.ly/plotly-2.35.2.min.js';
+      s.onload = cb; document.head.appendChild(s);
+    }
+    try{ ensurePlotly(renderCharts); }catch(e){}
+  })();
+</script>
+{% endblock %}

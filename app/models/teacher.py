@@ -22,6 +22,8 @@ class Teacher(db.Model):
     photo_filename = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # فرع اختياري
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
     
     def get_total_earned(self):
         """حساب إجمالي المرتبات المستحقة منذ تاريخ التعيين"""

@@ -17,9 +17,9 @@
     <nav class="sb-nav">
       <a class="sb-link" href="{{ url_for('teacher_portal.accounting') }}"><i class="fas fa-calculator"></i> المحاسبة</a>
       <a class="sb-link" href="{{ url_for('teacher_portal.classes') }}"><i class="fas fa-chalkboard"></i> فصولي</a>
-      <a class="sb-link" href="#" aria-disabled="true"><i class="fas fa-table"></i> الجداول الدراسية</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.timetables') }}"><i class="fas fa-table"></i> الجداول الدراسية</a>
       <a class="sb-link" href="#" aria-disabled="true"><i class="fas fa-calendar-alt"></i> جداول الامتحانات</a>
-      <a class="sb-link" href="{{ url_for('teacher_portal.attendance') }}"><i class="fas fa-user-check"></i> الحضور</a>
+      <a class="sb-link" href="{{ url_for('teacher_portal.attendance_manage') }}"><i class="fas fa-user-check"></i> الحضور</a>
       <a class="sb-link" href="{{ url_for('teacher_portal.grades') }}"><i class="fas fa-marker"></i> النتائج</a>
       <a class="sb-link" href="{{ url_for('teacher_portal.translator') }}"><i class="fas fa-language"></i> المترجم الذكي</a>
     </nav>
@@ -84,7 +84,7 @@
 
     <!-- إجراءات سريعة -->
     <section class="quick" aria-label="إجراءات سريعة">
-      <a class="qbtn q-att" href="{{ url_for('teacher_portal.attendance') }}"><i class="fas fa-user-check"></i> تسجيل الحضور</a>
+      <a class="qbtn q-att" href="{{ url_for('teacher_portal.attendance_manage') }}"><i class="fas fa-user-check"></i> إدارة الحضور</a>
       <a class="qbtn q-grd" href="{{ url_for('teacher_portal.grades') }}"><i class="fas fa-marker"></i> إدخال الدرجات</a>
       <a class="qbtn q-cls" href="{{ url_for('teacher_portal.classes') }}"><i class="fas fa-chalkboard"></i> فصولي وموادي</a>
       <a class="qbtn q-msg" href="{{ url_for('teacher_portal.messages') }}"><i class="fas fa-paper-plane"></i> مراسلة الإدارة</a>
@@ -152,10 +152,10 @@
       <div class="card">
         <div class="card-h"><h3>روابط مهمة</h3></div>
         <div class="card-b links">
-          <a href="{{ url_for('teacher_portal.attendance') }}" class="link"><i class="fas fa-user-check"></i> إدارة الحضور</a>
+          <a href="{{ url_for('teacher_portal.attendance_manage') }}" class="link"><i class="fas fa-user-check"></i> إدارة الحضور</a>
           <a href="{{ url_for('teacher_portal.grades') }}" class="link"><i class="fas fa-marker"></i> إدارة الدرجات</a>
           <a href="{{ url_for('teacher_portal.classes') }}" class="link"><i class="fas fa-chalkboard"></i> فصولي وموادي</a>
-          <a href="#" class="link" aria-disabled="true"><i class="fas fa-table"></i> الجداول الدراسية</a>
+          <a href="{{ url_for('teacher_portal.timetables') }}" class="link"><i class="fas fa-table"></i> الجداول الدراسية</a>
         </div>
       </div>
     </section>

@@ -145,6 +145,7 @@ def index():
     search = request.args.get('search', '')
     degree_filter = request.args.get('degree', '')
     contract_filter = request.args.get('contract', '')
+    sel_branch = (request.args.get('branch_id') or '').strip()
     
     query = Teacher.query
     
@@ -159,14 +160,25 @@ def index():
     
     if contract_filter:
         query = query.filter(Teacher.contract_type == contract_filter)
+    if sel_branch:
+        try:
+            query = query.filter(Teacher.branch_id == int(sel_branch))
+        except Exception:
+            pass
     
     teachers = query.all()
+    
+    # فروع للفلترة
+    from app.models import Branch
+    branches = Branch.query.order_by(Branch.name.asc()).all()
     
     return render_template('teachers/index.html', 
                          teachers=teachers,
                          search=search,
                          degree_filter=degree_filter,
-                         contract_filter=contract_filter)
+                         contract_filter=contract_filter,
+                         branches=branches,
+                         selected_branch=sel_branch)
 
 @teacher_bp.route('/add', methods=['GET', 'POST'])
 @login_required

@@ -20,8 +20,18 @@ def index():
     if current_user.role != 'admin':
         flash('غير مصرح لك بالدخول لهذه الصفحة', 'danger')
         return redirect(url_for('main.home'))
-    workers = Worker.query.order_by(Worker.id.desc()).all()
-    return render_template('workers/index_standalone.html', workers=workers)
+    sel_branch = (request.args.get('branch_id') or '').strip()
+    q = Worker.query
+    if sel_branch:
+        try:
+            q = q.filter(Worker.branch_id == int(sel_branch))
+        except Exception:
+            pass
+    workers = q.order_by(Worker.id.desc()).all()
+    # فروع للفلترة
+    from app.models import Branch
+    branches = Branch.query.order_by(Branch.name.asc()).all()
+    return render_template('workers/index_standalone.html', workers=workers, branches=branches, selected_branch=sel_branch)
 
 @bp.route('/add', methods=['GET', 'POST'])
 @login_required

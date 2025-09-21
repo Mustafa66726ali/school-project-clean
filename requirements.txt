@@ -4,7 +4,8 @@ Flask-Migrate==4.0.7
 python-dotenv==1.0.1
 WeasyPrint==61.2
 cairocffi==1.7.1
-Pillow==10.4.0
+Pillow==10.4.0; python_version < "3.13"
+Pillow; python_version >= "3.13"
 plotly==5.22.0
 kaleido==0.2.1
 # Optional: PostgreSQL driver (skip on Python 3.13+ where wheels may be unavailable on Windows)
@@ -26,3 +27,12 @@ pdfkit==1.0.0
 
 # Chromium-based PDF fallback
 playwright
+ 
+# Symbolic math for scientific tools
+sympy==1.12
+
+# AI Math Assistant (Local LLM support)
+transformers>=4.44,<5
+accelerate>=1.0
+safetensors>=0.4
+torch>=2.0

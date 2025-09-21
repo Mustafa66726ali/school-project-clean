@@ -1,0 +1,46 @@
+{% set flashes = get_flashed_messages(with_categories=True) %}
+<div id="flashToastContainer" style="position:fixed; inset-inline-end: 16px; inset-block-start: 16px; z-index: 5000; display:flex; flex-direction:column; gap:10px;"></div>
+<script id="flashToastData" type="application/json">{{ flashes|tojson }}</script>
+<script>
+  (function(){
+    try{
+      const dataEl = document.getElementById('flashToastData');
+      const container = document.getElementById('flashToastContainer');
+      if(!dataEl || !container) return;
+      const raw = dataEl.textContent || '[]';
+      const msgs = JSON.parse(raw);
+      if(!Array.isArray(msgs) || msgs.length === 0) return;
+      msgs.forEach(function(pair){
+        var cat = Array.isArray(pair) ? String(pair[0]||'info') : 'info';
+        var msg = Array.isArray(pair) ? String(pair[1]||'') : String(pair||'');
+        addToast(msg, cat);
+      });
+      function addToast(text, cat){
+        var colors = {
+          success: {bg:'#ecfdf5', bd:'#a7f3d0', fg:'#065f46', ic:'✓'},
+          danger:  {bg:'#fff1f2', bd:'#fecdd3', fg:'#b91c1c', ic:'✖'},
+          warning: {bg:'#fffbeb', bd:'#fde68a', fg:'#92400e', ic:'⚠'},
+          info:    {bg:'#eff6ff', bd:'#bfdbfe', fg:'#1e40af', ic:'ℹ'}
+        };
+        var c = colors[cat] || colors.info;
+        var el = document.createElement('div');
+        el.setAttribute('dir','rtl');
+        el.style.cssText = 'min-width:280px; max-width: 92vw; padding:10px 12px; border-radius:12px; border:1px solid '+c.bd+'; background:'+c.bg+'; color:'+c.fg+'; box-shadow:0 8px 24px rgba(0,0,0,.12); display:flex; align-items:center; gap:10px;';
+        el.innerHTML = '<span style="font-weight:700;">'+c.ic+'</span><div style="flex:1;">'+escapeHtml(text)+'</div>';
+        container.appendChild(el);
+        setTimeout(function(){ fadeOutAndRemove(el); }, 2000);
+      }
+      function fadeOutAndRemove(el){
+        if(!el) return;
+        el.style.transition = 'opacity .35s ease, transform .35s ease';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(function(){ if(el && el.parentNode){ el.parentNode.removeChild(el); } }, 380);
+      }
+      function escapeHtml(s){
+        try{ return String(s).replace(/[&<>"']/g, function(ch){ return {"&":"&amp;","<":"&lt;",
+                                                    ">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]; }); }catch(e){ return s; }
+      }
+    }catch(err){ /* ignore */ }
+  })();
+  </script>

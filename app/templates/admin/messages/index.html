@@ -75,7 +75,7 @@
         </div>
       </div>
       <div class="search-wrap">
-        <input class="search" id="teacher-search" type="search" placeholder="ابحث باسم المدرس..." oninput="onSearchInput(this.value)" onfocus="onSearchFocus()" onblur="onSearchBlur()">
+        <input class="search" id="teacher-search" type="search" placeholder="ابحث باسم المدرس (كل النشطين)..." oninput="onSearchInput(this.value)" onfocus="onSearchFocus()" onblur="onSearchBlur()">
         <div class="s-controls">
           <label><input type="checkbox" id="suggest-unread-toggle" onchange="onSuggestToggle(this.checked)"> اقتراحات: غير المقروء فقط</label>
         </div>
@@ -139,6 +139,7 @@
   <script>
     // حالة البحث والاقتراحات
     let LATEST_THREADS = [];
+    let ALL_TEACHERS = [];
     let SUGGEST_UNREAD_ONLY = false;
     let hideTimer = null;
     function highlight(text, q){
@@ -163,19 +164,24 @@
       const box = document.getElementById('suggestions');
       if(!box) return;
       box.innerHTML = '';
-      const source = Array.isArray(LATEST_THREADS) ? LATEST_THREADS : [];
-      const filtered = source
-        .filter(t => (t.teacher_name||'').toLowerCase().includes((q||'').toLowerCase()))
+      const threads = Array.isArray(LATEST_THREADS) ? LATEST_THREADS : [];
+      const teachers = Array.isArray(ALL_TEACHERS) ? ALL_TEACHERS : [];
+      const ql = (q||'').toLowerCase();
+      const filteredThreads = threads
+        .filter(t => (t.teacher_name||'').toLowerCase().includes(ql))
         .filter(t => !SUGGEST_UNREAD_ONLY || Number(t.unread_count||0) > 0)
         .sort((a,b)=>{
           const au = Number(a.unread_count||0)>0, bu = Number(b.unread_count||0)>0;
-          if (au !== bu) return bu - au; // غير المقروء أولاً
+          if (au !== bu) return bu - au;
           const at = a.last_message_at ? new Date(a.last_message_at).getTime() : 0;
           const bt = b.last_message_at ? new Date(b.last_message_at).getTime() : 0;
-          return bt - at; // الأحدث أولاً
+          return bt - at;
         });
-      if(!filtered.length){ box.style.display = 'none'; return; }
-      filtered.forEach(t => {
+      const filteredTeachers = teachers
+        .filter(t => (t.teacher_name||'').toLowerCase().includes(ql));
+      if(!filteredThreads.length && !filteredTeachers.length){ box.style.display = 'none'; return; }
+      // أولاً: نتائج المحادثات الحالية
+      filteredThreads.forEach(t => {
         const name = t.teacher_name||'';
         const a = document.createElement('a');
         a.className = 's-item';
@@ -204,6 +210,29 @@
           </div>
         `;
         box.appendChild(a);
+      });
+      // ثانياً: جميع المدرسين النشطين (لبدء مراسلة جديدة)
+      filteredTeachers.forEach(t => {
+        // إذا كان لديه محادثة ضمن النتائج أعلاه، لا نكرره ثانيةً
+        if (filteredThreads.some(th => th.teacher_user_id === t.teacher_user_id)) return;
+        const name = t.teacher_name||'';
+        const btn = document.createElement('a');
+        btn.className = 's-item';
+        btn.href = `{{ url_for('admin.messages_thread', teacher_user_id=0) }}`.replace('0', String(t.teacher_user_id));
+        btn.innerHTML = `
+          <div class="s-avatar">${name.slice(0,2)}</div>
+          <div class="s-col">
+            <div class="s-row">
+              <div class="s-name">${highlight(name, q||'')}</div>
+              <div class="s-meta">
+                <span class="state-ic ic-read" title="مراسلة جديدة"><i class="fas fa-pen"></i></span>
+                <span>مراسلة جديدة</span>
+              </div>
+            </div>
+            <div class="s-preview">ابدأ محادثة مع هذا المدرس</div>
+          </div>
+        `;
+        box.appendChild(btn);
       });
       box.style.display = 'block';
     }
@@ -295,6 +324,21 @@
     // ابدأ فوراً ثم كل 5 ثوانٍ
     fetchThreads();
     setInterval(fetchThreads, 5000);
+
+    // جلب جميع المدرسين النشطين (للبحث والإرسال الجديد)
+    async function fetchTeachers(){
+      try{
+        const res = await fetch(`{{ url_for('admin.api_teachers') }}`);
+        if(!res.ok) return;
+        const data = await res.json();
+        ALL_TEACHERS = data.teachers || [];
+      }catch(e){ /* تجاهل */ }
+    }
+    fetchTeachers();
+
+    // لا نحتاج مودال مخصص؛ ننتقل مباشرةً لصفحة المحادثة التي تحتوي صندوق الرسائل القياسي
   </script>
+  {# Flash toast notifications #}
+  {% include 'partials/flash_toast.html' %}
 </body>
 </html>

@@ -84,6 +84,11 @@
           </div>
           <div class="c-mail"><a href="mailto:{{ teacher_user.email }}">{{ teacher_user.email }}</a></div>
         </div>
+        <div>
+          <button id="delete-thread-btn" title="حذف المحادثة" aria-label="حذف المحادثة" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:10px; border:1px solid #fecdd3; background:#fff1f2; color:#b91c1c; cursor:pointer">
+            <i class="fas fa-trash"></i> حذف المحادثة
+          </button>
+        </div>
       </div>
     </aside>
     <section class="content">
@@ -380,6 +385,24 @@
       });
     }
 
+    // حذف المحادثة بالكامل
+    (function(){
+      const btn = document.getElementById('delete-thread-btn');
+      if(!btn) return;
+      btn.addEventListener('click', async ()=>{
+        if(!confirm('هل أنت متأكد من حذف هذه المحادثة بالكامل؟ لا يمكن التراجع.')) return;
+        try{
+          const res = await fetch(`{{ url_for('admin.api_delete_thread', teacher_user_id=teacher_user.id) }}`, { method: 'POST' });
+          if(res.ok){
+            // عودة إلى الوارد بعد الحذف
+            window.location.href = `{{ url_for('admin.messages_inbox') }}`;
+          } else {
+            alert('تعذر حذف المحادثة');
+          }
+        }catch(e){ alert('حدث خطأ أثناء الحذف'); }
+      });
+    })();
+
     // تحضير طابع آخر نشاط للمدرّس من الرسائل الحالية (يتم حقنه من Jinja كسلسلة)
     let lastTeacherISO = "{{ last_teacher_iso }}";
 
@@ -416,5 +439,7 @@
     updateStatusUI();
     setInterval(updateStatusUI, 60000);
   </script>
+  {# Flash toast notifications #}
+  {% include 'partials/flash_toast.html' %}
 </body>
 </html>

@@ -14,8 +14,18 @@ except Exception:
     alembic_command = None
     AlembicConfig = None
 
-# تحميل متغيرات البيئة
-load_dotenv()
+# تحميل متغيرات البيئة من جذر المشروع لضمان القراءة الصحيحة بغض النظر عن دليل التشغيل
+try:
+    BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    env_path = os.path.join(BASE_DIR, '.env')
+    if os.path.isfile(env_path):
+        load_dotenv(env_path)
+    else:
+        # fallback للبحث الافتراضي
+        load_dotenv()
+except Exception:
+    # في حال أي خطأ، نستمر بالافتراضي
+    load_dotenv()
 
 db = SQLAlchemy()
 migrate = Migrate()
@@ -72,6 +82,7 @@ def create_app():
     from app.controllers.admin_controller import admin_bp
     from app.controllers.teacher_controller import teacher_bp, api_bp
     from app.controllers.exam_controller import exam_bp
+    from app.controllers.ai_math_controller import ai_math_bp
     # أضف هنا أي Blueprints أخرى جديدة عندك
 
     app.register_blueprint(main_bp)
@@ -80,13 +91,24 @@ def create_app():
     app.register_blueprint(teacher_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(exam_bp)
+    app.register_blueprint(ai_math_bp)
 
     # إنشاء الجداول عند التشغيل إذا لم تكن موجودة
     with app.app_context():
-        insp = inspect(db.engine)
-        if not insp.get_table_names():
-            db.create_all()
-            print('[INIT] Created all database tables.')
+        try:
+            insp = inspect(db.engine)
+            if not insp.get_table_names():
+                db.create_all()
+                print('[INIT] Created all database tables.')
+        except Exception as e:
+            print(f'[INIT] Database inspection failed: {e}')
+            print('[INIT] Creating all tables...')
+            try:
+                db.create_all()
+                print('[INIT] Created all database tables.')
+            except Exception as create_error:
+                print(f'[INIT] Failed to create tables: {create_error}')
+                print('[INIT] Continuing without database initialization.')
         
     # تسجيل بلوبرينت إدارة المدرسين (مُسجل أعلاه)
     

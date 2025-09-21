@@ -131,6 +131,13 @@
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
         }
+        /* تمييز الأحرف المطابقة أثناء البحث بالاسم */
+        .search-highlight {
+            background: linear-gradient(120deg, #fff59d 0%, #ffeb3b 100%);
+            color: #333;
+            padding: 0 2px;
+            border-radius: 3px;
+        }
         .action-buttons {
             display: flex;
             gap: 15px;
@@ -227,7 +234,10 @@
         .students-table-container {
             background: rgba(255, 255, 255, 0.9);
             border-radius: 12px;
-            overflow: hidden;
+            /* اجعل القائمة لها ممرر داخلي بدلاً من تمديد الصفحة */
+            max-height: 60vh;
+            overflow-y: auto;
+            overflow-x: hidden;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
             border: 1px solid rgba(0, 0, 0, 0.1);
         }
@@ -240,6 +250,9 @@
         .students-table thead {
             background: linear-gradient(135deg, var(--primary-color) 0%, #2980b9 100%);
             color: white;
+            position: sticky;
+            top: 0;
+            z-index: 5;
         }
         
         .students-table th {
@@ -483,6 +496,21 @@
                         البحث بالاسم
                     </label>
                     <input type="text" name="q" class="filter-input" id="search-input" placeholder="ابحث باسم الطالب..." value="{{ request.args.get('q', '') }}">
+                </div>
+
+                <div class="filter-group">
+                    <label class="filter-label">
+                        <i class="fas fa-code-branch"></i>
+                        الفرع
+                    </label>
+                    <select class="filter-select" name="branch_id" id="branchFilter">
+                        <option value="">جميع الفروع</option>
+                        {% if branches %}
+                            {% for b in branches %}
+                                <option value="{{ b.id }}" {% if selected_branch == (b.id|string) %}selected{% endif %}>{{ b.name }}</option>
+                            {% endfor %}
+                        {% endif %}
+                    </select>
                 </div>
                 
                 <div class="filter-group">
@@ -883,8 +911,51 @@
             }, 300);
         }
         
-        // Add event listeners for instant filtering
-        searchInput.addEventListener('input', applyFilters);
+        // إبراز الأحرف المطابقة في أسماء الطلاب أثناء الكتابة
+        function clearHighlights(el){
+            const original = el.getAttribute('data-original')
+            if (original !== null) {
+                el.innerHTML = original;
+            } else {
+                // خزّن النص الأصلي أول مرة
+                el.setAttribute('data-original', el.innerHTML);
+            }
+        }
+        function highlightMatches(term){
+            const rows = document.querySelectorAll('.students-table tbody tr');
+            const safe = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = term ? new RegExp(`(${safe})`, 'gi') : null;
+            rows.forEach(tr => {
+                const nameEl = tr.querySelector('.student-name');
+                if (!nameEl) return;
+                clearHighlights(nameEl);
+                if (regex){
+                    const src = nameEl.innerHTML;
+                    // اعمل على النص فقط وليس على الوسوم إن وُجدت؛ هنا الاسم نص بسيط
+                    nameEl.innerHTML = src.replace(regex, '<span class="search-highlight">$1</span>');
+                }
+            });
+        }
+        function filterRowsByName(term){
+            const rows = document.querySelectorAll('.students-table tbody tr');
+            const t = term.trim().toLowerCase();
+            rows.forEach(tr => {
+                const emptyState = tr.querySelector('.empty-state');
+                if (emptyState) return; // لا تعبث بسطر الحالة الفارغ
+                const nameEl = tr.querySelector('.student-name');
+                if (!nameEl) return;
+                const text = nameEl.textContent.toLowerCase();
+                tr.style.display = t ? (text.includes(t) ? '' : 'none') : '';
+            });
+        }
+        // حدّث التمييز مباشرة ثم أرسل الفلاتر بعد مهلة قصيرة
+        searchInput.addEventListener('input', function(){
+            highlightMatches(this.value.trim());
+            // بحث فوري محلي بدون إرسال للسيرفر
+            filterRowsByName(this.value);
+        });
+        
+        // الإرسال الحقيقي من قاعدة البيانات فقط عند تغيير القوائم المنسدلة
         classroomFilter.addEventListener('change', applyFilters);
         feesFilter.addEventListener('change', applyFilters);
         registrationFilter.addEventListener('change', applyFilters);

@@ -49,7 +49,13 @@ def _subjects_data(q: str | None, min_classes: int | None):
 @reports_bp.route('/')
 @admin_required
 def index():
-    return render_template('admin/reports/index.html')
+    # اجلب بيانات حقيقية للوحة التحكم لعرضها فوراً في الصفحة
+    try:
+        data = _dashboard_data()
+    except Exception:
+        logging.exception("فشل تجهيز بيانات لوحة التقارير")
+        data = None
+    return render_template('admin/reports/index.html', dash=data)
 
 
 # صفحة معاينة عامة لعرض أي تقرير PDF داخل التطبيق مع أزرار طباعة/تنزيل

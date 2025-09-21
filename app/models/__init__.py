@@ -15,6 +15,7 @@ from .test_schedule import TestSchedule
 from .financial import StudentFee, Revenue, Expense, FinancialSummary
 from .attendance import Attendance
 from .grade import Grade
+from .teacher_attendance import TeacherAttendance
 from .approved_result import ApprovedResult
 from .message import Message
 from .teacher_notification import TeacherNotification
@@ -25,6 +26,7 @@ from .notification_setting import NotificationSetting
 from .school_settings import SchoolSettings
 from .archive import ArchiveBatch, ArchiveSnapshot
 from .online_registration import OnlineRegistration
+from .branch import Branch
 from .landing import (
     LandingPage,
     LandingActivity,

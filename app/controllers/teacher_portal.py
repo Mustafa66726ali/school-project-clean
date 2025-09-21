@@ -2,6 +2,8 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from flask_login import login_required, current_user
 from app import db
 from app.models import Teacher, Student, Classroom, Subject, ExamSchedule, Attendance, Grade, Message, TeacherNotification
+from app.models.timetable import Timetable
+from app.models.teacher_attendance import TeacherAttendance
 from app.models.employee_salary import EmployeeSalary
 from app.models.salary_payment import SalaryPayment
 from app.models.teacher_advance import TeacherAdvance
@@ -16,6 +18,29 @@ from app.utils.decorators import teacher_required as teacher_only
 
 teacher_portal_bp = Blueprint('teacher_portal', __name__, url_prefix='/teacher')
 
+@teacher_portal_bp.before_request
+def _ensure_clean_session():
+    """يضمن تنظيف أي معاملة فاشلة قبل معالجة طلبات بوابة المدرّس.
+
+    في بعض الحالات، قد تترك استثناءات سابقة جلسة SQLAlchemy في حالة "aborted",
+    مما يؤدي إلى ProgrammingError عند أي عملية لاحقة (حتى أثناء render_template
+    عندما يحاول Jinja الوصول إلى current_user). هذه الدالة تقوم بعمل rollback
+    في بداية كل طلب خاص ببوابة المدرّس لضمان جلسة نظيفة.
+    """
+    try:
+        db.session.rollback()
+    except Exception:
+        pass
+
+@teacher_portal_bp.teardown_request
+def _cleanup_session_on_teardown(exc):
+    # في نهاية الطلب، إذا وُجد استثناء، نعيد الجلسة لحالة نظيفة
+    try:
+        if exc is not None:
+            db.session.rollback()
+    except Exception:
+        pass
+
 def get_current_teacher() -> Teacher | None:
     # الربط بالبريد أولاً
     t = Teacher.query.filter(Teacher.email == current_user.email).first()
@@ -28,6 +53,38 @@ def get_current_teacher() -> Teacher | None:
     return None
 
 
+# مساعد آمن لجلب مواد المدرّس يشمل العلاقات المباشرة وmany-to-many
+def _get_subjects_for_teacher(teacher: Teacher):
+    from app import db as _db
+    subjects_m2m = set()
+    # محاولة قراءة علاقة many-to-many مع معالجة حالة transaction aborted
+    try:
+        subjects_m2m = set(list(teacher.subjects or []))
+    except Exception:
+        try:
+            _db.session.rollback()
+        except Exception:
+            pass
+        try:
+            subjects_m2m = set(list(teacher.subjects or []))
+        except Exception:
+            subjects_m2m = set()
+
+    return list(subjects_m2m)
+
+
+def _safe_query(run_fn):
+    """يشغّل استعلاماً مع محاولة تلقائية لإصلاح حالة المعاملة (rollback) ثم إعادة المحاولة مرة واحدة."""
+    try:
+        return run_fn()
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return run_fn()
+
+
 @teacher_portal_bp.route('/')
 @teacher_only
 def dashboard():
@@ -37,19 +94,23 @@ def dashboard():
         return redirect(url_for('main.home'))
 
     # تجميع ملخص بسيط
-    subjects = teacher.subjects
+    # يشمل المواد المرتبطة عبر many-to-many وكذلك المواد التي تحمل teacher_id مباشرة
+    subjects = _get_subjects_for_teacher(teacher)
     classrooms = set()
     for s in subjects:
-        for c in s.classrooms:
+        for c in (getattr(s, 'classrooms', []) or []):
             classrooms.add(c)
     classrooms = list(classrooms)
 
     # اليوم
     today = date.today()
-    upcoming_exams = ExamSchedule.query.filter(
-        ExamSchedule.teacher_id == teacher.id,
-        ExamSchedule.exam_date >= today
-    ).order_by(ExamSchedule.exam_date.asc()).limit(5).all()
+    try:
+        upcoming_exams = _safe_query(lambda: ExamSchedule.query.filter(
+            ExamSchedule.teacher_id == teacher.id,
+            ExamSchedule.exam_date >= today
+        ).order_by(ExamSchedule.exam_date.asc()).limit(5).all())
+    except Exception:
+        upcoming_exams = []
 
     # حسابات مالية (محفظة): صياغة متناسقة مع صفحة المحاسبة accounting()
     # تهيئة آمنة لقيم افتراضية لضمان عدم وقوع NameError في أي مسار تنفيذي
@@ -677,9 +738,30 @@ def classes():
 
     # الفصول المرتبطة بمواد المدرس
     classes_map = {}
-    for s in teacher.subjects:
-        for c in s.classrooms:
+    _subjects_all = _get_subjects_for_teacher(teacher)
+    for s in _subjects_all:
+        for c in (getattr(s, 'classrooms', []) or []):
             classes_map.setdefault(c.id, {'classroom': c, 'subjects': set()})['subjects'].add(s)
+
+    # تعزيز: في حال عدم وجود روابط كافية عبر المواد، نعتمد على جداول الامتحانات لاستنتاج الفصول والمواد
+    try:
+        scheds = _safe_query(lambda: ExamSchedule.query.filter_by(teacher_id=teacher.id).all())
+    except Exception:
+        scheds = []
+    if scheds:
+        # جمع فصول ومواد من جداول الامتحانات
+        for ex in scheds:
+            try:
+                c = Classroom.query.get(ex.classroom_id) if ex.classroom_id else None
+                s = Subject.query.get(ex.subject_id) if ex.subject_id else None
+            except Exception:
+                c = None
+                s = None
+            if c is None:
+                continue
+            entry = classes_map.setdefault(c.id, {'classroom': c, 'subjects': set()})
+            if s is not None:
+                entry['subjects'].add(s)
 
     # تحويل المجموعات إلى قوائم
     classes_list = [{
@@ -690,6 +772,425 @@ def classes():
     return render_template('teacher/classes.html', classes_list=classes_list)
 
 
+@teacher_portal_bp.route('/timetables')
+@teacher_only
+def timetables():
+    """صفحة الجداول الدراسية للمدرّس مع إمكانية اختيار الفصل.
+    يتم تمييز المواد الخاصة بالمدرّس بلون مميز داخل الشبكة.
+    """
+    teacher = get_current_teacher()
+    if not teacher:
+        flash('تعذّر تحديد حساب المدرس المرتبط بهذا المستخدم', 'danger')
+        return redirect(url_for('main.home'))
+
+    # مواد وفصول المدرّس
+    subjects = _get_subjects_for_teacher(teacher)
+    teacher_subject_ids = {str(s.id) for s in subjects}
+    classrooms = []
+    for s in subjects:
+        for c in (getattr(s, 'classrooms', []) or []):
+            if c not in classrooms:
+                classrooms.append(c)
+
+    # اختيار الفصل
+    classroom_id = request.args.get('classroom_id', type=int)
+    selected_classroom = None
+    if classrooms:
+        if classroom_id:
+            selected_classroom = next((c for c in classrooms if c.id == classroom_id), classrooms[0])
+        else:
+            selected_classroom = classrooms[0]
+
+    # تحميل أحدث جدول للفصل المختار
+    schedule = {}
+    period_times = {}
+    subject_map = {}
+    if selected_classroom:
+        tt = Timetable.query.filter_by(classroom_id=selected_classroom.id).order_by(Timetable.created_at.desc()).first()
+        if tt:
+            try:
+                schedule = json.loads(tt.schedule) if tt.schedule else {}
+            except Exception:
+                schedule = {}
+            try:
+                period_times = json.loads(tt.period_times) if tt.period_times else {}
+            except Exception:
+                period_times = {}
+        # خريطة معرف→اسم للمواد الموجودة في الفصل لتسريع العرض
+        subject_map = {str(s.id): s.name for s in (selected_classroom.subjects or [])}
+
+    return render_template(
+        'teacher/timetables.html',
+        teacher=teacher,
+        classrooms=classrooms,
+        selected_classroom=selected_classroom,
+        schedule=schedule,
+        period_times=period_times,
+        subject_map=subject_map,
+        teacher_subject_ids=list(teacher_subject_ids),
+    )
+
+@teacher_portal_bp.route('/attendance/manage')
+@teacher_only
+def attendance_manage():
+    """لوحة إدارة الحضور للمدرّس: بطاقات نسب وفلاتر وجدول ومودال تفاصيل طالب."""
+    teacher = get_current_teacher()
+    if not teacher:
+        flash('تعذّر تحديد حساب المدرس المرتبط بهذا المستخدم', 'danger')
+        return redirect(url_for('main.home'))
+
+    # مواد المدرس
+    subjects = _get_subjects_for_teacher(teacher)
+    subject_ids = [s.id for s in subjects]
+
+    # فلاتر
+    subject_id = request.args.get('subject_id', type=int)
+    day_str = request.args.get('day')
+    q = (request.args.get('q') or '').strip()
+    classroom_id = request.args.get('classroom_id', type=int)
+    status = (request.args.get('status') or '').strip().lower()  # present|absent|late|''
+
+    # نطاقات الوقت
+    today = date.today()
+    start_of_week = today - timedelta(days=today.weekday())  # الاثنين بداية الأسبوع
+    start_of_month = today.replace(day=1)
+
+    base_q = Attendance.query.filter(Attendance.teacher_id == teacher.id)
+    if subject_ids:
+        base_q = base_q.filter(Attendance.subject_id.in_(subject_ids))
+    if subject_id:
+        base_q = base_q.filter(Attendance.subject_id == subject_id)
+    if classroom_id:
+        base_q = base_q.filter(Attendance.classroom_id == classroom_id)
+    if status in ('present','absent','late'):
+        base_q = base_q.filter(Attendance.status == status)
+    if day_str:
+        try:
+            d = datetime.strptime(day_str, '%Y-%m-%d').date()
+            base_q = base_q.filter(Attendance.day == d)
+        except Exception:
+            pass
+    if q:
+        # تصفية بالاسم عبر join الطالب
+        base_q = base_q.join(Student).filter(Student.name.ilike(f"%{q}%"))
+
+    # السجلات للعرض
+    records = base_q.order_by(Attendance.day.desc(), Attendance.created_at.desc()).limit(500).all()
+
+    # حساب النسب
+    def calc_ratio(query):
+        total = query.count()
+        if total == 0:
+            return 0
+        present = query.filter(Attendance.status == 'present').count()
+        return round((present / total) * 100)
+
+    q_all = Attendance.query.filter(Attendance.teacher_id == teacher.id)
+    if subject_ids:
+        q_all = q_all.filter(Attendance.subject_id.in_(subject_ids))
+    if classroom_id:
+        q_all = q_all.filter(Attendance.classroom_id == classroom_id)
+    if status in ('present','absent','late'):
+        q_all = q_all.filter(Attendance.status == status)
+    all_ratio = calc_ratio(q_all)
+
+    q_today = q_all.filter(Attendance.day == today)
+    today_ratio = calc_ratio(q_today)
+
+    q_week = q_all.filter(Attendance.day >= start_of_week)
+    week_ratio = calc_ratio(q_week)
+
+    q_month = q_all.filter(Attendance.day >= start_of_month)
+    month_ratio = calc_ratio(q_month)
+
+    # بيانات إضافية للقالب
+    # فصول المدرس: من علاقة مواد المدرس -> فصول المادة
+    classrooms = []
+    seen_cids = set()
+    for s in subjects:
+        for c in getattr(s, 'classrooms', []) or []:
+            if c.id not in seen_cids:
+                classrooms.append(c)
+                seen_cids.add(c.id)
+
+    # إعداد بيانات الرسوم البيانية
+    # 1) حسب المادة: نسبة إجمالية + ثلاثة أعمدة حاضر/غائب/متأخر
+    per_subject_labels = [s.name for s in subjects]
+    per_subject_overall = []
+    per_subject_present = []
+    per_subject_absent = []
+    per_subject_late = []
+    for s in subjects:
+        qsub = q_all.filter(Attendance.subject_id == s.id)
+        total = qsub.count()
+        if total == 0:
+            per_subject_overall.append(0)
+            per_subject_present.append(0)
+            per_subject_absent.append(0)
+            per_subject_late.append(0)
+        else:
+            p = qsub.filter(Attendance.status == 'present').count()
+            a = qsub.filter(Attendance.status == 'absent').count()
+            l = qsub.filter(Attendance.status == 'late').count()
+            per_subject_overall.append(round(p * 100 / total))
+            per_subject_present.append(round(p * 100 / total))
+            per_subject_absent.append(round(a * 100 / total))
+            per_subject_late.append(round(l * 100 / total))
+
+    # 2) حسب شهور السنة الحالية
+    start_of_year = today.replace(month=1, day=1)
+    months_labels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']
+    months_values = []
+    for m in range(1, 13):
+        m_start = today.replace(month=m, day=1)
+        # نهاية الشهر: الشهر التالي - يوم
+        if m == 12:
+            from datetime import date as _date
+            m_end = _date(today.year, 12, 31)
+        else:
+            from datetime import date as _date
+            m_end = _date(today.year, m + 1, 1) - timedelta(days=1)
+        qm = q_all.filter(Attendance.day >= m_start, Attendance.day <= m_end)
+        total = qm.count()
+        if total == 0:
+            months_values.append(0)
+        else:
+            p = qm.filter(Attendance.status == 'present').count()
+            months_values.append(round(p * 100 / total))
+
+    # 3) حسب أيام الأسبوع (الاثنين=0 ... الأحد=6 وفق date.weekday) نعرض بالعربية
+    weekdays_map = {0: 'الاثنين', 1: 'الثلاثاء', 2: 'الأربعاء', 3: 'الخميس', 4: 'الجمعة', 5: 'السبت', 6: 'الأحد'}
+    weekdays_labels = [weekdays_map[i] for i in range(0,7)]
+    weekdays_values = []
+    for i in range(0,7):
+        qw = q_all.filter(db.extract('dow', Attendance.day) == (i+1) % 7)  # PostgreSQL: 0=الأحد
+        total = qw.count()
+        if total == 0:
+            weekdays_values.append(0)
+        else:
+            p = qw.filter(Attendance.status == 'present').count()
+            weekdays_values.append(round(p * 100 / total))
+
+    return render_template(
+        'teacher/attendance_manage.html',
+        teacher=teacher,
+        subjects=subjects,
+        subject_id=subject_id,
+        day=day_str or today.strftime('%Y-%m-%d'),
+        classroom_id=classroom_id,
+        status=status,
+        q=q,
+        records=records,
+        stats={
+            'all': all_ratio,
+            'today': today_ratio,
+            'week': week_ratio,
+            'month': month_ratio,
+        },
+        classrooms=classrooms,
+        charts={
+            'per_subject': {
+                'labels': per_subject_labels,
+                'overall': per_subject_overall,
+                'present': per_subject_present,
+                'absent': per_subject_absent,
+                'late': per_subject_late,
+            },
+            'months': {
+                'labels': months_labels,
+                'values': months_values,
+            },
+            'weekdays': {
+                'labels': weekdays_labels,
+                'values': weekdays_values,
+            },
+        },
+    )
+
+@teacher_portal_bp.route('/attendance/manage/export/csv')
+@teacher_only
+def attendance_manage_export_csv():
+    teacher = get_current_teacher()
+    if not teacher:
+        flash('تعذّر تحديد حساب المدرس المرتبط بهذا المستخدم', 'danger')
+        return redirect(url_for('main.home'))
+    subjects = _get_subjects_for_teacher(teacher)
+    subject_ids = [s.id for s in subjects]
+    subject_id = request.args.get('subject_id', type=int)
+    day_str = request.args.get('day')
+    q = (request.args.get('q') or '').strip()
+    classroom_id = request.args.get('classroom_id', type=int)
+    status = (request.args.get('status') or '').strip().lower()
+
+    base_q = Attendance.query.filter(Attendance.teacher_id == teacher.id)
+    if subject_ids:
+        base_q = base_q.filter(Attendance.subject_id.in_(subject_ids))
+    if subject_id:
+        base_q = base_q.filter(Attendance.subject_id == subject_id)
+    if classroom_id:
+        base_q = base_q.filter(Attendance.classroom_id == classroom_id)
+    if day_str:
+        try:
+            d = datetime.strptime(day_str, '%Y-%m-%d').date()
+            base_q = base_q.filter(Attendance.day == d)
+        except Exception:
+            pass
+    if status in ('present','absent','late'):
+        base_q = base_q.filter(Attendance.status == status)
+    if q:
+        base_q = base_q.join(Student).filter(Student.name.ilike(f"%{q}%"))
+
+    rows = base_q.order_by(Attendance.day.desc(), Attendance.created_at.desc()).all()
+    # Build CSV
+    import csv
+    from io import StringIO
+    si = StringIO()
+    writer = csv.writer(si)
+    writer.writerow(['Student','Subject','Status','Time','Period','Weekday','Date','Classroom'])
+    for r in rows:
+        writer.writerow([
+            getattr(r.student, 'name', ''),
+            getattr(r.subject, 'name', ''),
+            r.status,
+            (r.created_at.strftime('%H:%M') if getattr(r, 'created_at', None) else ''),
+            '',
+            (r.day.strftime('%A') if getattr(r, 'day', None) else ''),
+            (r.day.strftime('%Y-%m-%d') if getattr(r, 'day', None) else ''),
+            getattr(r.classroom, 'name', ''),
+        ])
+    from flask import Response
+    filename = 'attendance_export.csv'
+    return Response(
+        si.getvalue(),
+        mimetype='text/csv; charset=utf-8',
+        headers={'Content-Disposition': f'attachment; filename={filename}'}
+    )
+
+@teacher_portal_bp.route('/attendance/manage/export/pdf')
+@teacher_only
+def attendance_manage_export_pdf():
+    teacher = get_current_teacher()
+    if not teacher:
+        flash('تعذّر تحديد حساب المدرس المرتبط بهذا المستخدم', 'danger')
+        return redirect(url_for('main.home'))
+    subjects = _get_subjects_for_teacher(teacher)
+    subject_ids = [s.id for s in subjects]
+    subject_id = request.args.get('subject_id', type=int)
+    day_str = request.args.get('day')
+    q = (request.args.get('q') or '').strip()
+    classroom_id = request.args.get('classroom_id', type=int)
+    status = (request.args.get('status') or '').strip().lower()
+
+    base_q = Attendance.query.filter(Attendance.teacher_id == teacher.id)
+    if subject_ids:
+        base_q = base_q.filter(Attendance.subject_id.in_(subject_ids))
+    if subject_id:
+        base_q = base_q.filter(Attendance.subject_id == subject_id)
+    if classroom_id:
+        base_q = base_q.filter(Attendance.classroom_id == classroom_id)
+    if day_str:
+        try:
+            d = datetime.strptime(day_str, '%Y-%m-%d').date()
+            base_q = base_q.filter(Attendance.day == d)
+        except Exception:
+            pass
+    if status in ('present','absent','late'):
+        base_q = base_q.filter(Attendance.status == status)
+    if q:
+        base_q = base_q.join(Student).filter(Student.name.ilike(f"%{q}%"))
+
+    rows = base_q.order_by(Attendance.day.desc(), Attendance.created_at.desc()).all()
+
+    # Render a simple HTML and convert to PDF via WeasyPrint
+    from flask import render_template_string
+    html = render_template_string(
+        '''<html dir="rtl"><head><meta charset="utf-8"><style>
+        body{font-family: DejaVu Sans, Arial, sans-serif}
+        table{width:100%; border-collapse: collapse}
+        th,td{border:1px solid #ddd; padding:6px; font-size:12px}
+        th{background:#eef}
+        </style></head><body>
+        <h3>تقرير الحضور</h3>
+        <table>
+          <thead><tr>
+            <th>الطالب</th><th>المادة</th><th>الحالة</th><th>الوقت</th><th>الحصة</th><th>اليوم</th><th>التاريخ</th><th>الفصل</th>
+          </tr></thead>
+          <tbody>
+            {% for r in rows %}
+              <tr>
+                <td>{{ r.student.name if r.student else '' }}</td>
+                <td>{{ r.subject.name if r.subject else '' }}</td>
+                <td>{{ r.status }}</td>
+                <td>{{ r.created_at.strftime('%H:%M') if r.created_at else '' }}</td>
+                <td></td>
+                <td>{{ r.day.strftime('%A') if r.day else '' }}</td>
+                <td>{{ r.day.strftime('%Y-%m-%d') if r.day else '' }}</td>
+                <td>{{ r.classroom.name if r.classroom else '' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </body></html>''', rows=rows)
+    from weasyprint import HTML
+    pdf = HTML(string=html).write_pdf()
+    from flask import Response
+    return Response(pdf, mimetype='application/pdf', headers={'Content-Disposition': 'attachment; filename=attendance_export.pdf'})
+
+@teacher_portal_bp.route('/teacher/api/attendance/student_stats')
+@teacher_only
+def api_student_stats():
+    """API يُعيد إحصاءات حضور طالب محدد لدى هذا المدرّس لمواده فقط."""
+    teacher = get_current_teacher()
+    if not teacher:
+        return jsonify({'ok': False, 'error': 'no-teacher'}), 400
+    student_id = request.args.get('student_id', type=int)
+    if not student_id:
+        return jsonify({'ok': False, 'error': 'missing-student'}), 400
+    subjects = _get_subjects_for_teacher(teacher)
+    subject_ids = [s.id for s in subjects]
+    if not subject_ids:
+        return jsonify({'ok': True, 'data': {}})
+
+    today = date.today()
+    start_of_month = today.replace(day=1)
+    start_of_year = today.replace(month=1, day=1)
+
+    def pct(q):
+        total = q.count()
+        if total == 0:
+            return 0
+        present = q.filter(Attendance.status == 'present').count()
+        return round(present * 100 / total)
+
+    q_base = Attendance.query.filter(
+        Attendance.teacher_id == teacher.id,
+        Attendance.student_id == student_id,
+        Attendance.subject_id.in_(subject_ids),
+    )
+    overall = pct(q_base)
+    monthly = pct(q_base.filter(Attendance.day >= start_of_month))
+    yearly = pct(q_base.filter(Attendance.day >= start_of_year))
+
+    # لكل مادة
+    per_subject = []
+    for s in subjects:
+        qb = q_base.filter(Attendance.subject_id == s.id)
+        per_subject.append({
+            'subject_id': s.id,
+            'subject_name': s.name,
+            'overall': pct(qb),
+            'monthly': pct(qb.filter(Attendance.day >= start_of_month)),
+            'yearly': pct(qb.filter(Attendance.day >= start_of_year)),
+        })
+
+    return jsonify({'ok': True, 'data': {
+        'overall': overall,
+        'monthly': monthly,
+        'yearly': yearly,
+        'per_subject': per_subject,
+    }})
+
+
 @teacher_portal_bp.route('/attendance', methods=['GET', 'POST'])
 @teacher_only
 def attendance():
@@ -698,11 +1199,11 @@ def attendance():
         flash('تعذّر تحديد حساب المدرس المرتبط بهذا المستخدم', 'danger')
         return redirect(url_for('teacher_portal.dashboard'))
 
-    # إعداد قوائم الفصول والمواد الخاصة بالمدرس
-    subjects = teacher.subjects
+    # إعداد قوائم الفصول والمواد الخاصة بالمدرس (بشكل آمن)
+    subjects = _get_subjects_for_teacher(teacher)
     classrooms = set()
     for s in subjects:
-        for c in s.classrooms:
+        for c in (getattr(s, 'classrooms', []) or []):
             classrooms.add(c)
     classrooms = list(classrooms)
 
@@ -735,6 +1236,16 @@ def attendance():
                 db.session.add(rec)
             rec.status = status
             rec.notes = notes or None
+        # حفظ حضور المدرس (upsert)
+        tch = TeacherAttendance.query.filter_by(teacher_id=teacher.id, subject_id=subject_id, day=day).first()
+        if not tch:
+            tch = TeacherAttendance(teacher_id=teacher.id, classroom_id=classroom_id, subject_id=subject_id, day=day)
+            db.session.add(tch)
+        # الحالة الافتراضية للمدرس "present"
+        tch.status = 'present'
+        # تأكد من ربط الفصل المختار
+        tch.classroom_id = classroom_id
+
         db.session.commit()
         flash('تم حفظ الحضور بنجاح', 'success')
         return redirect(url_for('teacher_portal.attendance', classroom_id=classroom_id, subject_id=subject_id, day=day.strftime('%Y-%m-%d')))
@@ -762,10 +1273,10 @@ def grades():
         flash('تعذّر تحديد حساب المدرس المرتبط بهذا المستخدم', 'danger')
         return redirect(url_for('teacher_portal.dashboard'))
 
-    subjects = teacher.subjects
+    subjects = _get_subjects_for_teacher(teacher)
     classrooms = set()
     for s in subjects:
-        for c in s.classrooms:
+        for c in (getattr(s, 'classrooms', []) or []):
             classrooms.add(c)
     classrooms = list(classrooms)
 

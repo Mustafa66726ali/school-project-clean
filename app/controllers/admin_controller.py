@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 admin_bp = Blueprint('admin', __name__)
 
 from app.models import Subject, Classroom
+from app.models import Branch
 from app.models.landing import LandingPage, LandingActivity, LandingStaff, LandingGallery
 from app import db
 
@@ -39,6 +40,19 @@ from app.services.whatsapp_bot_service import (
     parse_level_and_grade_from_text,
     send_whatsapp_reply,
 )
+
+# ============== Scientific tools (SymPy) imports ==============
+from sympy import (
+    symbols, Eq, simplify, solveset, S, Poly, solve, sqrt,
+    factor, expand, diff, integrate, limit, N
+)
+from sympy.parsing.sympy_parser import (
+    parse_expr,
+    standard_transformations,
+    convert_xor,
+    implicit_multiplication_application,
+)
+from sympy.printing.latex import latex as sympy_latex
 
 
 def admin_required(f):
@@ -450,6 +464,22 @@ def timetable_add():
     if request.method == 'POST':
         # استقبل البيانات من النموذج
         classroom_id = request.form.get('classroom')
+        # تحقق من اختيار الفصل
+        if not classroom_id:
+            flash('يرجى اختيار الفصل أولاً قبل تعيين المواد للحصص', 'danger')
+            # إعادة عرض الصفحة بنفس البيانات
+            # جهّز خريطة مواد كل فصل لإرسالها للواجهة
+            class_subjects_map = {}
+            for c in classes:
+                try:
+                    subs = getattr(c, 'subjects', []) or []
+                except Exception:
+                    subs = []
+                class_subjects_map[str(c.id)] = [
+                    {'id': str(s.id), 'name': s.name}
+                    for s in subs
+                ]
+            return render_template('admin/timetable_add.html', subjects=subjects, classes=classes, class_subjects_map=class_subjects_map)
         schedule = {}
         for key in request.form:
             if key.startswith('schedule['):
@@ -474,6 +504,51 @@ def timetable_add():
                 except Exception:
                     value_obj = {}
                 period_times[period] = value_obj
+        # تحقق خادمي: كل subject_id مخصصة ضمن الحصص يجب أن تنتمي للفصل المختار
+        try:
+            selected_class = Classroom.query.get(int(classroom_id)) if classroom_id else None
+        except Exception:
+            selected_class = None
+        if not selected_class:
+            flash('الفصل المحدد غير موجود', 'danger')
+            # إعادة عرض الصفحة
+            class_subjects_map = {}
+            for c in classes:
+                subs = getattr(c, 'subjects', []) or []
+                class_subjects_map[str(c.id)] = [
+                    {'id': str(s.id), 'name': s.name}
+                    for s in subs
+                ]
+            return render_template('admin/timetable_add.html', subjects=subjects, classes=classes, class_subjects_map=class_subjects_map)
+
+        # بناء مجموعة معرفات المواد المسموح بها لهذا الفصل
+        allowed_subject_ids = set(str(s.id) for s in (selected_class.subjects or []))
+        # امشِ عبر الجدول للتحقق من كل subject_id
+        invalid_subjects = []
+        for day, periods in (schedule or {}).items():
+            if not isinstance(periods, dict):
+                continue
+            for period, payload in periods.items():
+                try:
+                    sid = (payload or {}).get('subject_id')
+                except Exception:
+                    sid = None
+                if sid:
+                    sid_str = str(sid)
+                    if sid_str not in allowed_subject_ids:
+                        invalid_subjects.append(sid_str)
+        if invalid_subjects:
+            flash('توجد مواد محددة لا تنتمي للفصل المختار. يرجى اختيار مواد هذا الفصل فقط.', 'danger')
+            # إعادة عرض الصفحة مع نفس البيانات
+            class_subjects_map = {}
+            for c in classes:
+                subs = getattr(c, 'subjects', []) or []
+                class_subjects_map[str(c.id)] = [
+                    {'id': str(s.id), 'name': s.name}
+                    for s in subs
+                ]
+            return render_template('admin/timetable_add.html', subjects=subjects, classes=classes, class_subjects_map=class_subjects_map)
+
         # احفظ بيانات الجدول في حقل name بشكل JSON مؤقتاً
         import json
         timetable_data = {
@@ -502,7 +577,18 @@ def timetable_add():
         return redirect(url_for('admin.timetables_list'))
     subjects = Subject.query.all()
     classes = Classroom.query.all()
-    return render_template('admin/timetable_add.html', subjects=subjects, classes=classes)
+    # جهّز خريطة مواد كل فصل لإرسالها للواجهة
+    class_subjects_map = {}
+    for c in classes:
+        try:
+            subs = getattr(c, 'subjects', []) or []
+        except Exception:
+            subs = []
+        class_subjects_map[str(c.id)] = [
+            {'id': str(s.id), 'name': s.name}
+            for s in subs
+        ]
+    return render_template('admin/timetable_add.html', subjects=subjects, classes=classes, class_subjects_map=class_subjects_map)
 
 @admin_bp.route('/admin/timetable/<int:timetable_id>')
 @admin_required
@@ -623,6 +709,361 @@ def edit_timetable_cell(timetable_id):
         return jsonify({'success': True, 'period': period, 'start': start, 'end': end}), 200
     else:
         return jsonify({'success': False, 'error': 'Invalid edit type'}), 400
+
+# ===================== الأدوات العلمية: صفحة وحل المعادلات =====================
+@admin_bp.route('/admin/tools/science', methods=['GET'], endpoint='tools_science')
+@admin_required
+def tools_science():
+    """عرض صفحة الأدوات العلمية (حل المعادلات)."""
+    return render_template('admin/tools_science.html')
+
+
+@admin_bp.route('/admin/api/tools/solve_equation', methods=['POST'], endpoint='api_solve_equation')
+@admin_required
+def api_solve_equation():
+    """حل معادلة رمزية مبسطة باستخدام SymPy.
+
+    المدخلات JSON:
+      - equation: نص المعادلة، مثل "2x + 3 = 7" أو "x^2 - 5x + 6 = 0" أو تعبير بدون مساواة.
+      - variables: قائمة أسماء المتغيرات المراد الحل بالنسبة لها، مثل ["x"].
+
+    المخرجات JSON:
+      - ok: true/false
+      - rendered_equation: صيغة MathJax للمعادلة الأصلية
+      - steps: قائمة خطوات فيها: text, latex, rendered
+      - solutions: قائمة حلول نصية
+      - text_solutions, latex_solutions, rendered_solutions
+    """
+    try:
+        data = request.get_json(silent=True) or {}
+        eq_str = (data.get('equation') or '').strip()
+        var_names = data.get('variables') or ['x']
+        mode = (data.get('mode') or 'auto').strip().lower()  # auto|solve|simplify|factor|expand|diff|integrate|limit|evaluate
+        diff_var = (data.get('diff_var') or '').strip() or (var_names[0] if var_names else 'x')
+        diff_order = int(data.get('diff_order') or 1)
+        int_var = (data.get('int_var') or '').strip() or (var_names[0] if var_names else 'x')
+        limit_var = (data.get('limit_var') or '').strip() or (var_names[0] if var_names else 'x')
+        limit_point = data.get('limit_point')
+        substitutions = (data.get('substitutions') or '').strip()  # e.g. "x=2;y=3"
+        precision = int(data.get('precision') or 8)
+        if not eq_str:
+            return jsonify({'ok': False, 'error': 'نص المعادلة فارغ'}), 400
+
+        # إعداد التحويلات لقبول ^ للأسس والضرب الضمني
+        transformations = standard_transformations + (convert_xor, implicit_multiplication_application)
+
+        # تحضير المتغيرات المطلوبة
+        # نبقي الأسماء كما أرسلت مع تجاهل المكررات والقيم غير الصالحة
+        unique_vars = []
+        for n in var_names:
+            if not n:
+                continue
+            s = str(n)
+            if s not in unique_vars:
+                unique_vars.append(s)
+        if not unique_vars:
+            unique_vars = ['x']
+        sym_vars = symbols(' '.join(unique_vars)) if len(unique_vars) > 1 else (symbols(unique_vars[0]),)
+
+        # فرع المهام العامة (غير الحل) عندما يحدد المستخدم وضعاً واضحاً (ليس solve/auto مع معادلة)
+        if mode in ('simplify','factor','expand','diff','integrate','limit','evaluate'):
+            # حضّر متغيرات ورموز
+            ctx_syms = {}
+            for n in var_names:
+                try:
+                    ctx_syms[str(n)] = symbols(str(n))
+                except Exception:
+                    continue
+            expr = parse_expr(eq_str, transformations=transformations, local_dict=ctx_syms)
+            steps = []
+            result_expr = None
+            if mode == 'simplify':
+                result_expr = simplify(expr)
+                steps.append({'text':'تبسيط التعبير','latex': sympy_latex(result_expr), 'rendered': f"$$ {sympy_latex(result_expr)} $$"})
+            elif mode == 'factor':
+                result_expr = factor(expr)
+                steps.append({'text':'تحليل التعبير','latex': sympy_latex(result_expr), 'rendered': f"$$ {sympy_latex(result_expr)} $$"})
+            elif mode == 'expand':
+                result_expr = expand(expr)
+                steps.append({'text':'نشر التعبير','latex': sympy_latex(result_expr), 'rendered': f"$$ {sympy_latex(result_expr)} $$"})
+            elif mode == 'diff':
+                v = symbols(diff_var)
+                result_expr = diff(expr, v, diff_order)
+                steps.append({'text': f'اشتقاق بالنسبة إلى {diff_var} من رتبة {diff_order}','latex': sympy_latex(result_expr), 'rendered': f"$$ {sympy_latex(result_expr)} $$"})
+            elif mode == 'integrate':
+                v = symbols(int_var)
+                result_expr = integrate(expr, v)
+                steps.append({'text': f'تكامل غير محدد بالنسبة إلى {int_var}','latex': sympy_latex(result_expr), 'rendered': f"$$ {sympy_latex(result_expr)} $$"})
+            elif mode == 'limit':
+                v = symbols(limit_var)
+                try:
+                    pt = parse_expr(str(limit_point)) if (limit_point is not None and str(limit_point).strip() != '') else 0
+                except Exception:
+                    pt = 0
+                result_expr = limit(expr, v, pt)
+                steps.append({'text': f'النهاية عندما {limit_var} \u2192 {pt}','latex': sympy_latex(result_expr), 'rendered': f"$$ {sympy_latex(result_expr)} $$"})
+            elif mode == 'evaluate':
+                # طبق إحلالات إن وجدت
+                subs_map = {}
+                if substitutions:
+                    for part in substitutions.split(';'):
+                        if '=' in part:
+                            k, val = part.split('=',1)
+                            try:
+                                subs_map[symbols(k.strip())] = parse_expr(val.strip())
+                            except Exception:
+                                pass
+                try:
+                    result_expr = expr.subs(subs_map) if subs_map else expr
+                except Exception:
+                    result_expr = expr
+                try:
+                    numeric = N(result_expr, precision)
+                    steps.append({'text': f'تقييم عددي بدقة {precision}','latex': sympy_latex(numeric), 'rendered': f"$$ {sympy_latex(numeric)} $$"})
+                except Exception:
+                    steps.append({'text': 'تعذّر التقييم العددي، عرض التعبير بعد الإحلال','latex': sympy_latex(result_expr), 'rendered': f"$$ {sympy_latex(result_expr)} $$"})
+
+            return jsonify({
+                'ok': True,
+                'rendered_equation': f"$$ {sympy_latex(expr)} $$",
+                'steps': steps,
+                'solutions': [],
+                'text_solutions': sympy_latex(result_expr) if result_expr is not None else '',
+                'latex_solutions': sympy_latex(result_expr) if result_expr is not None else '',
+                'rendered_solutions': f"$$ {sympy_latex(result_expr)} $$" if result_expr is not None else '',
+            })
+
+        # دعم أنظمة المعادلات: إذا كان الإدخال يحتوي على أكثر من سطر/فاصلة منقوطة
+        raw_lines = [s.strip() for s in (
+            eq_str.replace('\r', '').replace(';', '\n').split('\n')
+        ) if s.strip()]
+        if len(raw_lines) > 1:
+            equations = []
+            for line in raw_lines:
+                if '=' in line:
+                    lhs_s, rhs_s = line.split('=', 1)
+                    lhs = parse_expr(lhs_s, transformations=transformations)
+                    rhs = parse_expr(rhs_s, transformations=transformations)
+                    equations.append(Eq(lhs, rhs))
+                else:
+                    expr = parse_expr(line, transformations=transformations)
+                    equations.append(Eq(expr, 0))
+
+            steps = []
+            # عرض النظام الأصلي
+            steps.append({
+                'text': 'النظام الأصلي من المعادلات:',
+                'latex': ' \\ '.join(sympy_latex(e) for e in equations),
+                'rendered': '\n'.join(f"$$ {sympy_latex(e)} $$" for e in equations),
+            })
+
+            # تحويل كل معادلة إلى الصورة القياسية
+            standard_eqs = []
+            for eq in equations:
+                try:
+                    f = simplify(eq.lhs - eq.rhs)
+                except Exception:
+                    f = eq.lhs - eq.rhs
+                standard_eqs.append(f)
+            steps.append({
+                'text': 'تحويل إلى الصورة القياسية (كل معادلة = 0):',
+                'latex': ' \\ '.join(sympy_latex(Eq(f, 0)) for f in standard_eqs),
+                'rendered': '\n'.join(f"$$ {sympy_latex(Eq(f, 0))} $$" for f in standard_eqs),
+            })
+
+            # حل النظام
+            try:
+                sol = solve([Eq(f, 0) for f in standard_eqs], symbols(' '.join(unique_vars)), dict=True)
+            except Exception as e:
+                sol = []
+                steps.append({'text': f'تعذّر حل النظام: {e}', 'latex': '', 'rendered': ''})
+
+            solutions_list = []
+            latex_solutions_parts = []
+            rendered_solutions_parts = []
+            sol_list = sol if isinstance(sol, list) else [sol]
+            if not sol_list:
+                solutions_list.append('لا توجد حلول فريدة للنظام (قد تكون لانهائية أو لا يوجد حل).')
+            for d in sol_list:
+                if not isinstance(d, dict):
+                    continue
+                parts_txt = []
+                parts_rendered = []
+                for vn in unique_vars:
+                    v = symbols(vn)
+                    val = d.get(v)
+                    if val is None:
+                        continue
+                    parts_txt.append(f"{vn} = {val}")
+                    latex_solutions_parts.append(sympy_latex(Eq(v, val)))
+                    parts_rendered.append(f"$$ {sympy_latex(Eq(v, val))} $$")
+                if parts_txt:
+                    solutions_list.append(', '.join(parts_txt))
+                if parts_rendered:
+                    rendered_solutions_parts.append('<br/>'.join(parts_rendered))
+
+            return jsonify({
+                'ok': True,
+                'rendered_equation': '\n'.join(f"$$ {sympy_latex(e)} $$" for e in equations),
+                'steps': steps,
+                'solutions': solutions_list,
+                'text_solutions': '\n'.join(solutions_list),
+                'latex_solutions': ' \\ '.join(latex_solutions_parts),
+                'rendered_solutions': '<br/>'.join(rendered_solutions_parts),
+            })
+
+        # في وضع auto: إذا لم توجد علامة مساواة وكان هناك سطر واحد فقط، تعامل كتعبير عام
+        if mode == 'auto' and len(raw_lines) == 1 and ('=' not in eq_str):
+            ctx_syms = {str(n): symbols(str(n)) for n in unique_vars}
+            expr = parse_expr(eq_str, transformations=transformations, local_dict=ctx_syms)
+            steps = []
+            simp = simplify(expr)
+            steps.append({'text':'تبسيط التعبير','latex': sympy_latex(simp), 'rendered': f"$$ {sympy_latex(simp)} $$"})
+            # محاولة تقييم عددي إذا كان بدون متغيرات أو بعد إحلال
+            try:
+                numeric = N(simp, precision)
+                # لا تكرر إذا لم يتغير
+                if str(numeric) != str(simp):
+                    steps.append({'text': f'تقييم عددي بدقة {precision}','latex': sympy_latex(numeric), 'rendered': f"$$ {sympy_latex(numeric)} $$"})
+                    rendered_solutions = f"$$ {sympy_latex(numeric)} $$"
+                    latex_solutions = sympy_latex(numeric)
+                    text_solutions = str(numeric)
+                else:
+                    rendered_solutions = f"$$ {sympy_latex(simp)} $$"
+                    latex_solutions = sympy_latex(simp)
+                    text_solutions = str(simp)
+            except Exception:
+                rendered_solutions = f"$$ {sympy_latex(simp)} $$"
+                latex_solutions = sympy_latex(simp)
+                text_solutions = str(simp)
+
+            return jsonify({
+                'ok': True,
+                'rendered_equation': f"$$ {sympy_latex(expr)} $$",
+                'steps': steps,
+                'solutions': [],
+                'text_solutions': text_solutions,
+                'latex_solutions': latex_solutions,
+                'rendered_solutions': rendered_solutions,
+            })
+
+        # تحليل المعادلة: إذا وُجد '=', افصل طرفين؛ وإلا اعتبرها expr = 0
+        if '=' in eq_str:
+            lhs_s, rhs_s = eq_str.split('=', 1)
+            lhs = parse_expr(lhs_s, transformations=transformations)
+            rhs = parse_expr(rhs_s, transformations=transformations)
+            equation = Eq(lhs, rhs)
+        else:
+            expr = parse_expr(eq_str, transformations=transformations)
+            equation = Eq(expr, 0)
+
+        # خطوة 1: عرض المعادلة الأصلية
+        rendered_equation = f"$$ {sympy_latex(equation)} $$"
+        steps = [
+            {
+                'text': 'المعادلة الأصلية:',
+                'latex': sympy_latex(equation),
+                'rendered': f"$$ {sympy_latex(equation)} $$",
+            }
+        ]
+
+        # خطوة 2: طرح الطرفين لنحصل على صورة قياسية f(x)=0
+        try:
+            f = simplify(equation.lhs - equation.rhs)
+        except Exception:
+            f = equation.lhs - equation.rhs
+        steps.append({
+            'text': 'نقل الحدود إلى طرف واحد للحصول على صفر بالطرف الآخر:',
+            'latex': sympy_latex(Eq(f, 0)),
+            'rendered': f"$$ {sympy_latex(Eq(f, 0))} $$",
+        })
+
+        # حاوِل الحل بالنسبة لأول متغير محدد
+        main_var = sym_vars[0]
+        # إن كانت تربيعية صريحة: قدّم خطوة التمييز وصيغة الحلول
+        sol_set = None
+        try:
+            poly_tmp = Poly(f, main_var)
+            if poly_tmp.degree() == 2:
+                a, b, c = poly_tmp.all_coeffs()
+                Delta = simplify(b**2 - 4*a*c)
+                steps.append({
+                    'text': 'تمييز المعادلة التربيعية: Δ = b^2 - 4ac',
+                    'latex': sympy_latex(Eq(symbols('\\Delta'), Delta)),
+                    'rendered': f"$$ {sympy_latex(Eq(symbols('\\Delta'), Delta))} $$",
+                })
+                x1 = simplify((-b + sqrt(Delta)) / (2*a))
+                x2 = simplify((-b - sqrt(Delta)) / (2*a))
+                sol_set = {x1, x2}
+            else:
+                raise Exception('not quadratic')
+        except Exception:
+            # عام: استخدم solveset
+            try:
+                sol_set = solveset(Eq(f, 0), main_var, domain=S.Complexes)
+            except Exception:
+                try:
+                    poly = Poly(f, main_var)
+                    roots = poly.nroots() if not poly.all_roots() else poly.all_roots()
+                    sol_set = set(roots)
+                except Exception:
+                    sol_set = S.EmptySet
+
+        # إن أمكن عامل f لإظهار خطوة توضيحية
+        try:
+            fact_latex = sympy_latex(Eq(f, 0))
+            # لا نستخدم factor() مباشرة في كل الحالات لتفادي بطء/تعقيد بعض التعابير
+            # سنعرض التعبير المبسط كما هو خطوة وسيطة
+            steps.append({
+                'text': 'الصيغة القياسية بعد التبسيط:',
+                'latex': fact_latex,
+                'rendered': f"$$ {fact_latex} $$",
+            })
+        except Exception:
+            pass
+
+        # تجهيز شكل الحلول
+        solutions_list = []
+        latex_solutions_parts = []
+        rendered_solutions_parts = []
+
+        try:
+            # sol_set قد يكون FiniteSet أو Union أو ImageSet...
+            if hasattr(sol_set, 'args') and sol_set.__class__.__name__ == 'FiniteSet':
+                sols = list(sol_set)
+            elif hasattr(sol_set, 'is_FiniteSet') and sol_set.is_FiniteSet:
+                sols = list(sol_set)
+            else:
+                # عرض كما هو
+                sols = []
+                if sol_set is not None and sol_set != S.EmptySet:
+                    solutions_list.append(str(sol_set))
+                    latex_solutions_parts.append(sympy_latex(sol_set))
+                    rendered_solutions_parts.append(f"$$ {sympy_latex(sol_set)} $$")
+            
+            if sols:
+                for s in sols:
+                    solutions_list.append(f"{main_var} = {s}")
+                    latex_solutions_parts.append(sympy_latex(Eq(main_var, s)))
+                    rendered_solutions_parts.append(f"$$ {sympy_latex(Eq(main_var, s))} $$")
+        except Exception:
+            pass
+
+        text_solutions = "\n".join(solutions_list) if solutions_list else 'لم يتم العثور على حلول مغلقة الشكل أو الحل مجموعة غير منتهية.'
+        latex_solutions = ' \\ '.join(latex_solutions_parts) if latex_solutions_parts else sympy_latex(sol_set) if sol_set is not None else ''
+        rendered_solutions = '<br/>'.join(rendered_solutions_parts) if rendered_solutions_parts else (f"$$ {sympy_latex(sol_set)} $$" if sol_set is not None else '')
+
+        return jsonify({
+            'ok': True,
+            'rendered_equation': rendered_equation,
+            'steps': steps,
+            'solutions': solutions_list,
+            'text_solutions': text_solutions,
+            'latex_solutions': latex_solutions,
+            'rendered_solutions': rendered_solutions,
+        })
+    except Exception as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
 
 @admin_bp.route('/admin/timetable/<int:timetable_id>/delete', methods=['POST'])
 @admin_required
@@ -3480,9 +3921,9 @@ def messages_thread(teacher_user_id):
         db.session.add(msg)
         db.session.commit()
         
-        # Send notification about admin reply
+        # Send notification about admin reply (notify the teacher's user id)
         from app.services.notification_service import NotificationTriggers
-        NotificationTriggers.admin_reply(teacher_user.name, current_user.id, teacher_user_id)
+        NotificationTriggers.admin_replied(teacher_user_id, current_user.id)
         
         flash('تم إرسال الرد للمدرس', 'success')
         return redirect(url_for('admin.messages_thread', teacher_user_id=teacher_user_id))
@@ -3658,6 +4099,40 @@ def api_messages_thread(teacher_user_id):
     data = [serialize(m) for m in rows]
     latest = data[-1]['created_at'] if data else since
     return jsonify({'messages': data, 'latest': latest})
+
+@admin_bp.route('/admin/api/messages/thread/<int:teacher_user_id>/delete', methods=['POST'])
+@admin_required
+def api_delete_thread(teacher_user_id: int):
+    """حذف كامل المحادثة بين المدير وهذا المستخدم (المدرس).
+    نحذف الرسائل:
+      - المرسلة من المدرس إلى الإدارة (to_role='admin')
+      - المرسلة من المدير إلى المدرس (to_role='teacher' مع recipient_user_id مطابق)
+    """
+    try:
+        from app.models.message import Message
+        # احذف رسائل المدرس المرسلة للإدارة
+        q1 = Message.query.filter(
+            (Message.sender_user_id == teacher_user_id) & (Message.to_role == 'admin')
+        )
+        # احذف رسائل الإدارة المرسلة لهذا المدرس
+        q2 = Message.query.filter(
+            (Message.sender_user_id == current_user.id) & (Message.recipient_user_id == teacher_user_id) & (Message.to_role == 'teacher')
+        )
+        deleted_count = 0
+        for m in q1.all():
+            db.session.delete(m)
+            deleted_count += 1
+        for m in q2.all():
+            db.session.delete(m)
+            deleted_count += 1
+        db.session.commit()
+        return jsonify({'success': True, 'deleted': deleted_count})
+    except Exception as e:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 # ===================== إشعارات الأدمن =====================
 @admin_bp.route('/admin/api/notifications/unread_count')
@@ -3858,9 +4333,16 @@ def subject_delete_compat(subject_id):
 @admin_bp.route('/admin/subjects/add', methods=['GET', 'POST'])
 @admin_required
 def subject_add():
-    from app.models import Teacher, Subject
+    from app.models import Teacher, Subject, Branch
     classrooms = Classroom.query.all()
     teachers = Teacher.query.all()
+    
+    # إعداد بيانات الفلترة
+    filter_data = {
+        'types': list(set([c.type for c in classrooms if c.type])),
+        'grades': list(set([c.grade for c in classrooms if c.grade])),
+        'branches': Branch.query.all()
+    }
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
         classroom_ids = request.form.get('classrooms', '')
@@ -3871,7 +4353,7 @@ def subject_add():
         teacher_ids = list(dict.fromkeys([tid for tid in teacher_ids if str(tid).strip()]))
         if not name or not classroom_ids or not teacher_ids:
             flash('يرجى إدخال اسم المادة واختيار فصل واحد على الأقل واختيار مدرس واحد على الأقل', 'danger')
-            return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers)
+            return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers, filter_data=filter_data)
         # إن كانت المادة موجودة بنفس الاسم نعيد استخدامها لتفادي التكرار
         subject = Subject.query.filter(Subject.name == name).first()
         created_new = False
@@ -3918,7 +4400,7 @@ def subject_add():
                 flash('هذه المادة مرتبطة بالفعل ببعض الفصول المحددة. لم يتم تكرار الربط المسبق.', 'warning')
             else:
                 flash('حدث خطأ أثناء حفظ المادة. يرجى المحاولة مرة أخرى.', 'danger')
-                return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers)
+                return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers, filter_data=filter_data)
         # تحديث عدد المواد لكل فصل تمت إضافة المادة له
         for class_id in classroom_ids:
             classroom = Classroom.query.get(int(class_id))
@@ -3970,8 +4452,56 @@ def subject_add():
             db.session.rollback()
         # تجهيز أسماء الفصول لعرضها في الرسالة
         classroom_names = [Classroom.query.get(int(cid)).name for cid in classroom_ids if Classroom.query.get(int(cid))]
-        return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers, success_subject=name, success_classrooms=classroom_names)
-    return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers)
+        return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers, filter_data=filter_data, success_subject=name, success_classrooms=classroom_names)
+    return render_template('admin/subject_add.html', classrooms=classrooms, teachers=teachers, filter_data=filter_data)
+
+@admin_bp.route('/admin/subjects/filter-classrooms', methods=['POST'])
+@admin_required
+def filter_classrooms():
+    """API endpoint للفلترة الفورية للفصول"""
+    from app.models import Branch
+    
+    data = request.get_json()
+    type_filter = data.get('type', '')
+    grade_filter = data.get('grade', '')
+    branch_filter = data.get('branch_id', '')
+    search_filter = data.get('search', '').lower()
+    
+    # بناء الاستعلام
+    query = Classroom.query
+    
+    if type_filter:
+        query = query.filter(Classroom.type == type_filter)
+    
+    if grade_filter:
+        query = query.filter(Classroom.grade == grade_filter)
+    
+    if branch_filter:
+        query = query.filter(Classroom.branch_id == int(branch_filter))
+    
+    classrooms = query.all()
+    
+    # تطبيق فلتر البحث النصي
+    if search_filter:
+        classrooms = [c for c in classrooms if search_filter in c.name.lower() or search_filter in c.grade.lower()]
+    
+    # تحويل النتائج إلى JSON
+    result = []
+    for classroom in classrooms:
+        result.append({
+            'id': classroom.id,
+            'name': classroom.name,
+            'grade': classroom.grade,
+            'type': classroom.type,
+            'branch_name': classroom.branch.name if classroom.branch else 'غير محدد',
+            'student_count': classroom.student_count,
+            'max_students': classroom.max_students
+        })
+    
+    return jsonify({
+        'classrooms': result,
+        'total': len(result)
+    })
 
 def admin_required(f):
     @wraps(f)
@@ -4144,12 +4674,13 @@ def student_add():
         return redirect(url_for('admin.students'))
     
     # GET request - show form
-    from app.models import Classroom
+    from app.models import Classroom, Branch
     classes = Classroom.query.all()
+    branches = Branch.query.order_by(Branch.name.asc()).all()
     print(f"DEBUG: Found {len(classes)} classrooms")
     for c in classes[:3]:
         print(f"DEBUG: Classroom {c.id}: {c.name}")
-    return render_template('admin/student_add.html', classes=classes)
+    return render_template('admin/student_add.html', classes=classes, branches=branches)
 
 @admin_bp.route('/admin/maps')
 @admin_required
@@ -4168,19 +4699,175 @@ classes = [
 @admin_bp.route('/admin/classes')
 @admin_required
 def classes_list():
-    from app.models import Classroom
-    classes = Classroom.query.all()
+    from app.models import Classroom, Branch
+    # فلاتر من الطلب
+    q = (request.args.get('q') or '').strip()
+    sel_type = (request.args.get('type') or '').strip()
+    sel_grade = (request.args.get('grade') or '').strip()
+    sel_branch = (request.args.get('branch_id') or '').strip()
+
+    # استعلام أساسي مع فلاتر اختيارية
+    query = Classroom.query
+    if sel_type:
+        query = query.filter(Classroom.type == sel_type)
+    if sel_grade:
+        query = query.filter(Classroom.grade == sel_grade)
+    if sel_branch:
+        try:
+            query = query.filter(Classroom.branch_id == int(sel_branch))
+        except Exception:
+            pass
+    if q:
+        # بحث بالاسم (جزئي)
+        query = query.filter(Classroom.name.ilike(f"%{q}%"))
+
+    classes = query.order_by(Classroom.id.asc()).all()
+
     # تحديث عدد المواد لكل فصل ديناميكياً من العلاقة
     for class_ in classes:
         class_.subject_count = len(class_.subjects)
     
-    # إعداد بيانات الرسم البياني
+    # قوائم المستويات والصفوف من قاعدة البيانات
+    try:
+        types_q = db.session.query(Classroom.type).distinct().order_by(Classroom.type.asc()).all()
+        types = [t[0] for t in types_q if t[0]]
+        if sel_type:
+            grades_q = db.session.query(Classroom.grade).filter(Classroom.type == sel_type).distinct().order_by(Classroom.grade.asc()).all()
+        else:
+            grades_q = db.session.query(Classroom.grade).distinct().order_by(Classroom.grade.asc()).all()
+        grades = [g[0] for g in grades_q if g[0]]
+    except Exception:
+        types = []
+        grades = []
+
+    # إعداد بيانات الرسم البياني (معتمدة على الفلاتر الحالية)
     chart_data = {
         'labels': [class_.name for class_ in classes],
         'data': [class_.student_count or 0 for class_ in classes]
     }
     
-    return render_template('admin/classes.html', classes=classes, chart_data=chart_data)
+    branches = Branch.query.order_by(Branch.name.asc()).all()
+    return render_template(
+        'admin/classes.html',
+        classes=classes,
+        chart_data=chart_data,
+        types=types,
+        grades=grades,
+        selected_type=sel_type,
+        selected_grade=sel_grade,
+        branches=branches,
+        selected_branch=sel_branch,
+        query_text=q,
+    )
+
+# ===================== إدارة الفروع =====================
+@admin_bp.route('/admin/branches', methods=['GET', 'POST'])
+@admin_required
+def branches_index():
+    # إضافة فرع جديد عبر المودال
+    if request.method == 'POST':
+        name = (request.form.get('name') or '').strip()
+        description = (request.form.get('description') or '').strip() or None
+        address = (request.form.get('address') or '').strip() or None
+        map_location = (request.form.get('map_location') or '').strip() or None
+        gender_type = (request.form.get('gender_type') or 'بنين').strip()
+        if not name:
+            flash('يرجى إدخال اسم الفرع', 'warning')
+            return redirect(url_for('admin.branches_index'))
+        try:
+            br = Branch(name=name, description=description, address=address, map_location=map_location, gender_type=gender_type)
+            db.session.add(br)
+            db.session.commit()
+            flash('تمت إضافة الفرع بنجاح', 'success')
+        except Exception:
+            db.session.rollback()
+            flash('تعذر إضافة الفرع. تحقق من الاسم أو حاول لاحقاً', 'danger')
+        return redirect(url_for('admin.branches_index'))
+
+    # فلاتر بسيطة
+    q = (request.args.get('q') or '').strip()
+    gender = (request.args.get('gender') or '').strip()
+    query = Branch.query
+    if q:
+        query = query.filter(Branch.name.ilike(f'%{q}%'))
+    if gender:
+        query = query.filter(Branch.gender_type == gender)
+    branches = query.order_by(Branch.id.asc()).all()
+
+    # إحصائيات: عدد الطلاب والفصول لكل فرع
+    stats = []
+    for b in branches:
+        try:
+            class_ids = [c.id for c in b.classrooms.all()]
+        except Exception:
+            class_ids = []
+        students_count = 0
+        classrooms_count = len(class_ids)
+        if class_ids:
+            from app.models import Student
+            students_count = Student.query.filter(Student.classroom_id.in_(class_ids)).count()
+        stats.append({
+            'branch_id': b.id,
+            'students': students_count,
+            'classrooms': classrooms_count,
+        })
+
+    # لإحصاءات عامة حسب النوع بنين/بنات
+    gender_stats = {
+        'بنين': Branch.query.filter_by(gender_type='بنين').count(),
+        'بنات': Branch.query.filter_by(gender_type='بنات').count(),
+    }
+    return render_template('admin/branches/index.html', branches=branches, stats=stats, gender_stats=gender_stats)
+
+@admin_bp.route('/admin/branch/<int:branch_id>')
+@admin_required
+def branch_show(branch_id):
+    br = Branch.query.get_or_404(branch_id)
+    # جمع تفاصيل الفصول والطلاب
+    cls = br.classrooms.order_by(Classroom.name.asc()).all() if hasattr(br.classrooms, 'order_by') else []
+    from app.models import Student
+    students_total = 0
+    for c in cls:
+        students_total += Student.query.filter_by(classroom_id=c.id).count()
+    return render_template('admin/branches/show.html', branch=br, classrooms=cls, students_total=students_total)
+
+@admin_bp.route('/admin/branch/<int:branch_id>/delete', methods=['POST'])
+@admin_required
+def branch_delete(branch_id):
+    br = Branch.query.get_or_404(branch_id)
+    try:
+        db.session.delete(br)
+        db.session.commit()
+        flash('تم حذف الفرع', 'success')
+    except Exception:
+        db.session.rollback()
+        flash('لا يمكن حذف الفرع حالياً (قد تكون هناك بيانات مرتبطة)', 'danger')
+    return redirect(url_for('admin.branches_index'))
+
+@admin_bp.route('/admin/branch/<int:branch_id>/edit', methods=['POST'])
+@admin_required
+def branch_edit(branch_id):
+    br = Branch.query.get_or_404(branch_id)
+    name = (request.form.get('name') or '').strip()
+    description = (request.form.get('description') or '').strip() or None
+    address = (request.form.get('address') or '').strip() or None
+    map_location = (request.form.get('map_location') or '').strip() or None
+    gender_type = (request.form.get('gender_type') or 'بنين').strip()
+    if not name:
+        flash('يرجى إدخال اسم الفرع', 'warning')
+        return redirect(url_for('admin.branch_show', branch_id=br.id))
+    try:
+        br.name = name
+        br.description = description
+        br.address = address
+        br.map_location = map_location
+        br.gender_type = gender_type
+        db.session.commit()
+        flash('تم تعديل بيانات الفرع', 'success')
+    except Exception:
+        db.session.rollback()
+        flash('تعذر تعديل بيانات الفرع', 'danger')
+    return redirect(url_for('admin.branch_show', branch_id=br.id))
 
 @admin_bp.route('/admin/timetables')
 @admin_required
@@ -4260,7 +4947,7 @@ def delete_class(class_id):
 @admin_bp.route('/admin/class/<int:class_id>/edit', methods=['GET', 'POST'])
 @admin_required
 def edit_class(class_id):
-    from app.models import Classroom
+    from app.models import Classroom, Branch
     from app import db
     class_ = Classroom.query.get_or_404(class_id)
     # استخراج الاسم الإضافي من الاسم الحالي (إن وُجد)
@@ -4281,15 +4968,22 @@ def edit_class(class_id):
         class_.grade = grade
         class_.fee = int(request.form.get('fee', 0))
         class_.max_students = int(request.form.get('max_students', 0))
+        # فرع اختياري
+        branch_id_val = request.form.get('branch_id')
+        try:
+            class_.branch_id = int(branch_id_val) if branch_id_val else None
+        except Exception:
+            class_.branch_id = None
         db.session.commit()
         flash('تم تحديث معلومات الفصل بنجاح', 'success')
         return redirect(url_for('admin.classes_list'))
-    return render_template('admin/edit_class.html', class_=class_, extra_name=extra_name)
+    branches = Branch.query.order_by(Branch.name.asc()).all()
+    return render_template('admin/edit_class.html', class_=class_, extra_name=extra_name, branches=branches)
 
 @admin_bp.route('/admin/classes/add', methods=['GET', 'POST'])
 @admin_required
 def add_class():
-    from app.models import Classroom
+    from app.models import Classroom, Branch
     from app import db
     if request.method == 'POST':
         extra_name = request.form.get('name', '').strip()
@@ -4300,12 +4994,18 @@ def add_class():
             name = f"{name} - {extra_name}"
         fee = int(request.form.get('fee', 0))
         max_students = int(request.form.get('max_students', 0))
+        branch_id_val = request.form.get('branch_id')
+        try:
+            branch_id = int(branch_id_val) if branch_id_val else None
+        except Exception:
+            branch_id = None
         new_class = Classroom(
             name=name,
             type=class_type,
             grade=grade,
             fee=fee,
-            max_students=max_students
+            max_students=max_students,
+            branch_id=branch_id
         )
         db.session.add(new_class)
         db.session.commit()
@@ -4314,7 +5014,8 @@ def add_class():
     
     # جلب الفصول الموجودة لعرضها في القائمة المنسدلة
     existing_classes = Classroom.query.all()
-    return render_template('admin/add_class.html', existing_classes=existing_classes)
+    branches = Branch.query.order_by(Branch.name.asc()).all()
+    return render_template('admin/add_class.html', existing_classes=existing_classes, branches=branches)
 
 
 @admin_bp.route('/admin/students')
@@ -4326,6 +5027,7 @@ def students():
     registration_method = request.args.get('registration_method', '').strip()
     level_type = request.args.get('level_type', '').strip()
     class_grade = request.args.get('class_grade', '').strip()
+    sel_branch = (request.args.get('branch_id') or '').strip()
     query = Student.query
     if q:
         query = query.filter(Student.name.ilike(f'%{q}%'))
@@ -4339,13 +5041,18 @@ def students():
             query = query.filter_by(classroom_id=0)  # لا يوجد فصل بهذا الاسم
 
     # فلترة بحسب المستوى/الصف عبر join على Classroom
-    if level_type or class_grade:
+    if level_type or class_grade or sel_branch:
         from app.models import Classroom
         query = query.join(Classroom, Student.classroom_id == Classroom.id)
         if level_type:
             query = query.filter(Classroom.type == level_type)
         if class_grade:
             query = query.filter(Classroom.grade == class_grade)
+        if sel_branch:
+            try:
+                query = query.filter(Classroom.branch_id == int(sel_branch))
+            except Exception:
+                pass
     if fees_paid == '1':
         query = query.filter_by(fees_paid=True)
     elif fees_paid == '0':
@@ -4355,7 +5062,21 @@ def students():
 
     students = query.order_by(Student.id.asc()).all()
     from app.models import Classroom
-    classrooms = Classroom.query.all()
+    # طبّق فلاتر المستوى/الصف على قائمة الفصول المعروضة في الفلترة لتكون متعددة الطبقات
+    class_q = Classroom.query
+    if level_type:
+        class_q = class_q.filter(Classroom.type == level_type)
+    if class_grade:
+        class_q = class_q.filter(Classroom.grade == class_grade)
+    if sel_branch:
+        try:
+            class_q = class_q.filter(Classroom.branch_id == int(sel_branch))
+        except Exception:
+            pass
+    classrooms = class_q.order_by(Classroom.name.asc()).all()
+    # فروع للاختيار
+    from app.models import Branch
+    branches = Branch.query.order_by(Branch.name.asc()).all()
 
     # Distinct levels and grades (grades optionally filtered by selected level)
     try:
@@ -4382,6 +5103,8 @@ def students():
         grades=grades,
         selected_level=level_type,
         selected_grade=class_grade,
+        branches=branches,
+        selected_branch=sel_branch,
     )
 
 @admin_bp.route('/admin/student/<int:student_id>')
@@ -4525,12 +5248,26 @@ def api_mark_notification_read(notification_id):
         from app.models.notification import Notification
         notification = Notification.query.filter_by(
             id=notification_id,
-            recipient_user_id=current_user.id
-        ).first_or_404()
-        
-        notification.mark_as_read()
-        db.session.commit()
-        return jsonify({'success': True})
+            recipient_id=current_user.id
+        ).first()
+        if notification:
+            notification.mark_as_read()
+            db.session.commit()
+            return jsonify({'success': True})
+        # دعم الجدول القديم AdminNotification
+        try:
+            from app.models.admin_notification import AdminNotification
+            legacy = AdminNotification.query.filter_by(
+                id=notification_id,
+                recipient_user_id=current_user.id
+            ).first()
+            if not legacy:
+                return jsonify({'success': False, 'error': 'notification not found'}), 404
+            legacy.is_read = True
+            db.session.commit()
+            return jsonify({'success': True})
+        except Exception:
+            return jsonify({'success': False, 'error': 'notification not found'}), 404
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -4543,12 +5280,26 @@ def api_delete_notification(notification_id):
         from app.models.notification import Notification
         notification = Notification.query.filter_by(
             id=notification_id,
-            recipient_user_id=current_user.id
-        ).first_or_404()
-        
-        db.session.delete(notification)
-        db.session.commit()
-        return jsonify({'success': True})
+            recipient_id=current_user.id
+        ).first()
+        if notification:
+            db.session.delete(notification)
+            db.session.commit()
+            return jsonify({'success': True})
+        # دعم الجدول القديم AdminNotification
+        try:
+            from app.models.admin_notification import AdminNotification
+            legacy = AdminNotification.query.filter_by(
+                id=notification_id,
+                recipient_user_id=current_user.id
+            ).first()
+            if not legacy:
+                return jsonify({'success': False, 'error': 'notification not found'}), 404
+            db.session.delete(legacy)
+            db.session.commit()
+            return jsonify({'success': True})
+        except Exception:
+            return jsonify({'success': False, 'error': 'notification not found'}), 404
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -4564,7 +5315,7 @@ def api_bulk_mark_read():
         
         notifications = Notification.query.filter(
             Notification.id.in_(notification_ids),
-            Notification.recipient_user_id == current_user.id
+            Notification.recipient_id == current_user.id
         ).all()
         
         for notification in notifications:
@@ -4587,7 +5338,7 @@ def api_bulk_delete():
         
         notifications = Notification.query.filter(
             Notification.id.in_(notification_ids),
-            Notification.recipient_user_id == current_user.id
+            Notification.recipient_id == current_user.id
         ).all()
         
         for notification in notifications:

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بيانات الفرع</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-2 text-slate-800">
+        <i class="fa-solid fa-code-branch text-indigo-600 text-xl"></i>
+        <h1 class="text-2xl font-extrabold">{{ branch.name }}</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/admin/branches" class="inline-flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg px-3 py-2 shadow-sm">
+          <i class="fa-solid fa-arrow-right"></i>
+          رجوع لإدارة الفروع
+        </a>
+      </div>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="text-slate-500 text-sm mb-1">نوع الفرع</div>
+        {% if branch.gender_type == 'بنين' %}
+          <div class="inline-flex items-center gap-2 bg-blue-100 text-blue-700 px-2 py-1 rounded-full text-sm font-bold">بنين</div>
+        {% else %}
+          <div class="inline-flex items-center gap-2 bg-pink-100 text-pink-700 px-2 py-1 rounded-full text-sm font-bold">بنات</div>
+        {% endif %}
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="text-slate-500 text-sm mb-1">عدد الفصول</div>
+        <div class="text-2xl font-extrabold text-slate-800">{{ classrooms|length }}</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="text-slate-500 text-sm mb-1">عدد الطلاب</div>
+        <div class="text-2xl font-extrabold text-slate-800">{{ students_total }}</div>
+      </div>
+    </div>
+
+    <!-- Description & Address -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="text-slate-700 font-bold mb-2"><i class="fa-solid fa-align-left text-indigo-600"></i> وصف الفرع</div>
+        <div class="text-slate-600 leading-7">{{ branch.description or '—' }}</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="text-slate-700 font-bold mb-2"><i class="fa-solid fa-location-dot text-indigo-600"></i> العنوان</div>
+        <div class="text-slate-600">{{ branch.address or '—' }}</div>
+      </div>
+    </div>
+
+    <!-- Map (Leaflet + OpenStreetMap to avoid Google iframe blocking) -->
+    {% if branch.map_location or branch.address %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm mb-6">
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-slate-700 font-bold"><i class="fa-solid fa-map-location-dot text-indigo-600"></i> موقع الفرع على الخريطة</div>
+        {% if branch.map_location %}
+          <a href="{{ branch.map_location }}" target="_blank" class="text-indigo-600 hover:text-indigo-700 text-sm inline-flex items-center gap-1"><i class="fa-solid fa-arrow-up-right-from-square"></i> فتح في الخرائط</a>
+        {% elif branch.address %}
+          <a href="https://www.google.com/maps/search/?api=1&query={{ branch.address|urlencode }}" target="_blank" class="text-indigo-600 hover:text-indigo-700 text-sm inline-flex items-center gap-1"><i class="fa-solid fa-arrow-up-right-from-square"></i> فتح في الخرائط</a>
+        {% endif %}
+      </div>
+      <div id="branch-map" class="w-full h-80 rounded-lg border"></div>
+      <script>
+        (function(){
+          const mapEl = document.getElementById('branch-map');
+          if (!mapEl) return;
+          function initMap(lat, lng){
+            const map = L.map('branch-map').setView([lat, lng], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              maxZoom: 19,
+              attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+            L.marker([lat, lng]).addTo(map);
+          }
+          {% if branch.map_location %}
+            const raw = {{ branch.map_location|tojson }};
+            // إذا كانت إحداثيات
+            const parts = typeof raw === 'string' ? raw.split(',') : [];
+            if (parts.length === 2) {
+              const lat = parseFloat(parts[0]);
+              const lng = parseFloat(parts[1]);
+              if (!isNaN(lat) && !isNaN(lng)) {
+                initMap(lat, lng);
+                return;
+              }
+            }
+            // إذا كان رابط، لا يمكن أخذه كإحداثيات: جرّب geocode للنص الكامل كعنوان
+            const q = raw;
+            fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q) + '&accept-language=ar')
+              .then(r => r.json())
+              .then(arr => {
+                if (arr && arr.length) {
+                  initMap(parseFloat(arr[0].lat), parseFloat(arr[0].lon));
+                }
+              })
+              .catch(()=>{});
+          {% elif branch.address %}
+            const addr = {{ branch.address|tojson }};
+            fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(addr) + '&accept-language=ar')
+              .then(r => r.json())
+              .then(arr => {
+                if (arr && arr.length) {
+                  initMap(parseFloat(arr[0].lat), parseFloat(arr[0].lon));
+                }
+              })
+              .catch(()=>{});
+          {% endif %}
+        })();
+      </script>
+    </div>
+    {% endif %}
+
+    <!-- Classrooms table -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <div class="font-bold text-slate-700"><i class="fa-solid fa-door-open text-indigo-600"></i> فصول الفرع</div>
+        <a href="/admin/classes" class="text-indigo-600 hover:text-indigo-700 text-sm">إدارة الفصول</a>
+      </div>
+      <table class="min-w-full">
+        <thead class="bg-slate-800 text-white">
+          <tr>
+            <th class="px-4 py-3 text-center text-sm font-bold">#</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">اسم الفصل</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">المستوى</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">الصف</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">عدد الطلاب</th>
+            <th class="px-4 py-3 text-center text-sm font-bold">إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in classrooms %}
+          <tr class="border-b border-slate-100 hover:bg-indigo-50/30">
+            <td class="px-4 py-3 text-center">{{ loop.index }}</td>
+            <td class="px-4 py-3 text-center font-semibold">{{ c.name }}</td>
+            <td class="px-4 py-3 text-center">{{ c.type }}</td>
+            <td class="px-4 py-3 text-center">{{ c.grade }}</td>
+            <td class="px-4 py-3 text-center">{{ c.student_count }}</td>
+            <td class="px-4 py-3">
+              <div class="flex items-center justify-center gap-2">
+                <a href="/admin/class/{{ c.id }}" class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 px-3 py-1.5 rounded text-sm" title="عرض"><i class="fa-solid fa-eye"></i> عرض</a>
+                <a href="/admin/class/{{ c.id }}/edit" class="inline-flex items-center gap-1 bg-amber-100 text-amber-700 hover:bg-amber-200 px-3 py-1.5 rounded text-sm" title="تعديل"><i class="fa-solid fa-pen"></i> تعديل</a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="px-4 py-6 text-center text-slate-500">لا توجد فصول مرتبطة بهذا الفرع</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

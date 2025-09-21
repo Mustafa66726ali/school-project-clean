@@ -14,5 +14,8 @@ class Classroom(db.Model):
     student_count = db.Column(db.Integer, default=0, nullable=False)
     subjects_count = db.Column(db.Integer, default=0, nullable=False)  # عدد المواد المرتبطة بالفصل
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    # العلاقة مع الفرع
+    branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
+    branch = db.relationship('Branch', back_populates='classrooms')
     students = db.relationship('Student', backref='classroom', lazy=True)
     subjects = db.relationship('Subject', secondary=classroom_subjects, back_populates='classrooms', collection_class=set)

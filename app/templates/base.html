@@ -174,6 +174,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'admin.tools_science' %}active{% endif %}"
+                           href="{{ url_for('admin.tools_science') }}">
+                            <i class="fas fa-flask"></i> الأدوات العلمية
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.archive') %}active{% endif %}"
                            href="{{ url_for('admin.archive_index') }}">
                             <i class="fas fa-archive"></i> الأرشيف
@@ -181,7 +187,7 @@
                     </li>
                 </ul>
                 <ul class="navbar-nav gap-1 md:gap-2">
-                    {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                    {% if not (request.endpoint and request.endpoint.startswith('teacher_portal.')) and current_user.is_authenticated and current_user.role == 'admin' %}
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.messages') %}active{% endif %} position-relative" href="{{ url_for('admin.messages_inbox') }}" title="الرسائل">
                             <i class="fas fa-envelope"></i>
@@ -215,16 +221,9 @@
     {% endif %}
     
     <div class="container">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            <div class="messages">
-              {% for category, message in messages %}
-                <div class="alert alert-{{ category }}">{{ message }}</div>
-              {% endfor %}
-            </div>
-          {% endif %}
-        {% endwith %}
         {% block content %}{% endblock %}
+        {# Global Flash toast notifications #}
+        {% include 'partials/flash_toast.html' %}
         <script>
           // Auto-wrap tables in a responsive scroll container on small screens
           document.addEventListener('DOMContentLoaded', function(){
@@ -283,7 +282,9 @@
         updateDateTime();
         setInterval(updateDateTime, 60000);
     </script>
-    {% if current_user.is_authenticated and current_user.role == 'teacher' %}
+    {% if request.endpoint and request.endpoint.startswith('teacher_portal.') %}
+    {# نتجنب تشغيل سكربت المدرّس العام داخل صفحات بوابة المدرّس لتقليل الوصول لـ current_user #}
+    {% elif current_user.is_authenticated and current_user.role == 'teacher' %}
     <script>
       // استطلاع شارة رسائل المدرّس
       async function pollTeacherUnread(){
@@ -447,7 +448,7 @@
     </script>
     {% endif %}
 
-    {% if current_user.is_authenticated and current_user.role == 'admin' %}
+    {% if not (request.endpoint and request.endpoint.startswith('teacher_portal.')) and current_user.is_authenticated and current_user.role == 'admin' %}
     <script>
       // ===== إشعارات الأدمن =====
       const adminBell = document.getElementById('adminNotifBell');
@@ -583,7 +584,7 @@
     {% endif %}
     
     {% block scripts %}{% endblock %}
-    {% if current_user.is_authenticated %}
+    {% if not (request.endpoint and request.endpoint.startswith('teacher_portal.')) and current_user.is_authenticated %}
     <script>
       // أدوات توست بسيطة + صوت تنبيه
       (function(){

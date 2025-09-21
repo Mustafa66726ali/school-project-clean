@@ -319,9 +319,6 @@
             <label for="subject-select">اختر المادة:</label>
             <select id="subject-select">
                 <option value="">-- اختر المادة --</option>
-                {% for subject in subjects %}
-                    <option value="{{ subject.id }}">{{ subject.name }}</option>
-                {% endfor %}
             </select>
             <div class="modal-actions">
                 <button class="btn save" id="modal-save-btn" onclick="saveModal()" type="button">حفظ</button>
@@ -338,6 +335,9 @@
             highlightCurrentPeriod(now);
         }
         setInterval(updateClock, 1000); updateClock();
+
+        // خريطة مواد كل فصل (JSON جاهز من الخادم)
+        const CLASS_SUBJECTS = {{ class_subjects_map | tojson | safe }};
 
         // Highlight current period
         function highlightCurrentPeriod(now) {
@@ -369,6 +369,35 @@
         // Modal logic
         let currentDay = '', currentPeriod = '';
         function openModal(day, period) {
+            // تحقق من اختيار الفصل أولاً
+            const classSelect = document.getElementById('classroom');
+            const selectedClassId = (classSelect && classSelect.value) ? String(classSelect.value) : '';
+            if (!selectedClassId) {
+                alert('الرجاء اختيار الفصل أولاً');
+                return;
+            }
+
+            // حضّر قائمة المواد الخاصة بالفصل المختار
+            const subjectSelect = document.getElementById('subject-select');
+            // إعادة تهيئة القائمة
+            subjectSelect.innerHTML = '';
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = '-- اختر المادة --';
+            subjectSelect.appendChild(placeholder);
+
+            const subjectsForClass = CLASS_SUBJECTS[selectedClassId] || [];
+            if (!subjectsForClass.length) {
+                alert('لا توجد مواد مرتبطة بهذا الفصل');
+                return;
+            }
+            for (const s of subjectsForClass) {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = s.name;
+                subjectSelect.appendChild(opt);
+            }
+
             currentDay = day;
             currentPeriod = period;
             document.getElementById('modal').classList.add('active');

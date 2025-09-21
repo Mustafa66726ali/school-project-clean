@@ -293,6 +293,10 @@
             <button class="filter-btn" data-filter="low">
                 <i class="fas fa-check-circle"></i> منخفضة الأولوية
             </button>
+            <div style="flex:1"></div>
+            <button class="filter-btn" style="background: var(--danger); border-color: var(--danger);" onclick="deleteAll()">
+                <i class="fas fa-trash"></i> حذف جميع الإشعارات
+            </button>
         </div>
 
         <div class="bulk-actions" id="bulkActions">
@@ -608,10 +612,39 @@
             }
         }
 
+        async function deleteAll() {
+            if (notifications.length === 0) {
+                alert('لا توجد إشعارات لحذفها');
+                return;
+            }
+            if (!confirm(`هل أنت متأكد من حذف جميع (${notifications.length}) الإشعارات؟`)) return;
+            try {
+                const ids = notifications.map(n => n.id);
+                const response = await fetch('/admin/api/notifications/bulk-delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ notification_ids: ids })
+                });
+                if (response.ok) {
+                    notifications = [];
+                    selectedNotifications.clear();
+                    renderNotifications();
+                    updateBulkActions();
+                } else {
+                    showError('فشل في حذف جميع الإشعارات');
+                }
+            } catch (error) {
+                console.error('Error deleting all notifications:', error);
+                showError('حدث خطأ في حذف جميع الإشعارات');
+            }
+        }
+
         function showError(message) {
             // يمكن تحسين هذا بإضافة نظام toast notifications
             alert(message);
         }
     </script>
+    {# Flash toast notifications #}
+    {% include 'partials/flash_toast.html' %}
 </body>
 </html>
